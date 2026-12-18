@@ -1,0 +1,9 @@
+# 모든 환경에서 공통으로 쓰는 설정
+spring:
+  application:
+    name: kimkimkimjeonjeoni
+  profiles:
+    default: local
+  jpa:
+    # 화면(View) 렌더링까지 DB 연결을 붙잡고 있지 않도록 끈다.
+    open-in-view: false

@@ -1,0 +1,53 @@
+name: Discord Notify
+
+on:
+  pull_request:
+    types: [ opened, reopened, ready_for_review ]
+  workflow_run:
+    workflows: [ CI ]
+    types: [ completed ]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-opened:
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send PR notification
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
+          TITLE: ${{ github.event.pull_request.title }}
+          URL: ${{ github.event.pull_request.html_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          payload=$(jq -n \
+            --arg title "📬 PR #$NUMBER: $TITLE" \
+            --arg url "$URL" \
+            --arg desc "$(printf '**%s** 님이 PR을 올렸어요\n`%s` → `%s`' "$AUTHOR" "$HEAD" "$BASE")" \
+            '{embeds: [{title: $title, url: $url, description: $desc, color: 5793266}]}')
+          curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
+
+  ci-passed:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send CI success notification
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          first_line=$(printf '%s' "$COMMIT_MSG" | head -n1)
+          payload=$(jq -n \
+            --arg title "✅ CI 통과: $BRANCH" \
+            --arg url "$RUN_URL" \
+            --arg desc "$(printf '%s\nby **%s**' "$first_line" "$ACTOR")" \
+            '{embeds: [{title: $title, url: $url, description: $desc, color: 5763719}]}')
+          curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
