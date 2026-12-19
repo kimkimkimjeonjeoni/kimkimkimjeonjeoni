@@ -1,0 +1,49 @@
+# 운영 환경 설정
+# 실제 값은 AWS Parameter Store의 /kimkimkimjeonjeoni/prod/ 아래에서 읽어온다.
+# 예) /kimkimkimjeonjeoni/prod/DB_PASSWORD → ${DB_PASSWORD}
+# AWS 인증은 서버(EC2 등)에 연결된 IAM 역할을 사용하므로 키를 적지 않는다.
+spring:
+  config:
+    import: aws-parameterstore:/kimkimkimjeonjeoni/prod/
+
+  # MySQL
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # JPA
+  jpa:
+    hibernate:
+      # 운영 DB 테이블은 자동으로 바꾸지 않고, 엔티티와 맞는지만 검사한다.
+      ddl-auto: validate
+    show-sql: false
+
+  # Redis
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD:}
+
+  # AWS
+  cloud:
+    aws:
+      region:
+        static: ap-northeast-2
+
+# JWT
+jwt:
+  secret: ${JWT_SECRET}
+
+# PortOne
+portone:
+  store-id: ${PORTONE_STORE_ID}
+  api-secret: ${PORTONE_API_SECRET}
+  webhook-secret: ${PORTONE_WEBHOOK_SECRET}
+
+# S3
+aws:
+  s3:
+    bucket: ${AWS_S3_BUCKET}
