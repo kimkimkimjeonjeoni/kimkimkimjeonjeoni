@@ -1,0 +1,82 @@
+package com.kimkimkimjeonjeoni.common.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter;
+
+import com.kimkimkimjeonjeoni.common.exception.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.filter.JwtAuthFilter;
+import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
+import com.kimkimkimjeonjeoni.common.util.JwtUtil;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Configuration
+@RequiredArgsConstructor
+@EnableWebSecurity
+@EnableMethodSecurity(securedEnabled = true)
+public class SecurityConfig {
+
+	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
+	public static final String[] AUTH_WHITELIST = {
+		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login",
+		"/member/auth/signup", "/member/auth/login",
+		"/admin/auth/signup", "/admin/auth/login",
+		"/ws/**", "/error"
+	};
+
+	private final JwtUtil jwtUtil;
+	private final SecurityErrorResponder securityErrorResponder;
+
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
+
+	@Bean
+	public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+		return httpSecurity
+			.csrf(AbstractHttpConfigurer::disable)
+			.httpBasic(AbstractHttpConfigurer::disable)
+			.formLogin(AbstractHttpConfigurer::disable)
+			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder),
+				SecurityContextHolderAwareRequestFilter.class)
+			.exceptionHandling(exception -> exception
+				// 토큰 없이 보호된 URL에 접근: 401
+				.authenticationEntryPoint((request, response, authException) -> {
+					log.warn("Unauthorized: {} {}", request.getMethod(), request.getRequestURI());
+					securityErrorResponder.write(response, AuthErrorCode.UNAUTHORIZED);
+				})
+				// 인증은 됐지만 URL 권한 부족 (예: SELLER가 /admin/** 접근): 403
+				// @Secured, @PreAuthorize 권한 부족은 GlobalExceptionHandler가 처리한다
+				.accessDeniedHandler((request, response, accessDeniedException) -> {
+					log.warn("Access denied: {} {}", request.getMethod(), request.getRequestURI());
+					securityErrorResponder.write(response, AuthErrorCode.FORBIDDEN);
+				}))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(AUTH_WHITELIST)
+				.permitAll()
+				// 검색, 상품, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
+				.requestMatchers(HttpMethod.GET, "/v1/products/search", "/v2/products/search",
+					"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
+					"/brands", "/brands/*")
+				.permitAll()
+				.requestMatchers("/seller/**").hasRole("SELLER")
+				.requestMatchers("/admin/**").hasRole("ADMIN")
+				.requestMatchers("/member/**").hasRole("CONSUMER")
+				// 위 규칙에 없는 나머지 요청은 로그인만 하면 허용
+				.anyRequest().authenticated())
+			.build();
+	}
+
+}
