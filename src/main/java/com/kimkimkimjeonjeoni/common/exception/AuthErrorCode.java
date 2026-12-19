@@ -1,0 +1,19 @@
+package com.kimkimkimjeonjeoni.common.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum AuthErrorCode implements ErrorCode {
+
+	UNAUTHORIZED("AUTH-001", "인증이 필요합니다.", 401),
+	FORBIDDEN("AUTH-002", "접근 권한이 없습니다.", 403),
+	EXPIRED_TOKEN("AUTH-003", "만료된 JWT 토큰입니다.", 401),
+	INVALID_TOKEN("AUTH-004", "유효하지 않은 JWT 토큰입니다.", 401);
+
+	private final String code;
+	private final String message;
+	private final int status;
+
+}

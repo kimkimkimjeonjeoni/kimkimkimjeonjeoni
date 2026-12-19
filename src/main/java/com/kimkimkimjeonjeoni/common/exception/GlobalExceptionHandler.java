@@ -50,7 +50,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(AccessDeniedException.class)
 	public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
 		log.warn("Access denied: {}", ex.getMessage());
-		return toResponse(CommonErrorCode.FORBIDDEN, null);
+		return toResponse(AuthErrorCode.FORBIDDEN, null);
 	}
 
 	// DB 제약 조건 위반 (unique 중복, NOT NULL, FK 등): 동시 요청으로 사전 검사(exists)를 통과한 경우를 대비해 409로 응답한다
@@ -114,8 +114,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	private ErrorCode toErrorCode(HttpStatusCode statusCode) {
 		return switch (statusCode.value()) {
 			case 400 -> CommonErrorCode.INVALID_INPUT;
-			case 401 -> CommonErrorCode.UNAUTHORIZED;
-			case 403 -> CommonErrorCode.FORBIDDEN;
+			case 401 -> AuthErrorCode.UNAUTHORIZED;
+			case 403 -> AuthErrorCode.FORBIDDEN;
 			case 404 -> CommonErrorCode.NOT_FOUND;
 			case 405 -> CommonErrorCode.METHOD_NOT_ALLOWED;
 			case 406 -> CommonErrorCode.NOT_ACCEPTABLE;

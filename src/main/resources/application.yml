@@ -7,3 +7,7 @@ spring:
   jpa:
     # 화면(View) 렌더링까지 DB 연결을 붙잡고 있지 않도록 끈다.
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 30MB

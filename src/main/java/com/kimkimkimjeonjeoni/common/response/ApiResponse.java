@@ -73,9 +73,7 @@ public class ApiResponse<T> {
 		return new ApiResponse<>(errorCode, validationErrors);
 	}
 
-	/**
-	 * Bean Validation 실패 항목. field는 실패한 필드(또는 파라미터) 이름, message는 실패 사유.
-	 */
+	// Bean Validation 실패 항목. field는 실패한 필드(또는 파라미터) 이름, message는 실패 사유.
 	@Getter
 	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 	public static class ValidationError {
