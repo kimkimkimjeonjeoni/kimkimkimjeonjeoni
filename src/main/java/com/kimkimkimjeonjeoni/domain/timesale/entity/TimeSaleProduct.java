@@ -1,0 +1,62 @@
+package com.kimkimkimjeonjeoni.domain.timesale.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "time_sale_products", uniqueConstraints = @UniqueConstraint(name = "uk_time_sale_product", columnNames = {
+	"time_sale_id", "product_id"}))
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class TimeSaleProduct {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	// 같은 도메인(timesale) → LAZY 단방향
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "time_sale_id", nullable = false)
+	private TimeSale timeSale;
+
+	// 다른 도메인(product) → ID 참조
+	@Column(nullable = false)
+	private Long productId;
+
+	// 한정 수량 (1 이상)
+	@Column(nullable = false)
+	private int limitQuantity;
+
+	// 판매 수량 (동시성 제어 대상)
+	@Column(nullable = false)
+	private int soldQuantity;
+
+	@Builder(access = AccessLevel.PRIVATE)
+	private TimeSaleProduct(TimeSale timeSale, Long productId, int limitQuantity, int soldQuantity) {
+		this.timeSale = timeSale;
+		this.productId = productId;
+		this.limitQuantity = limitQuantity;
+		this.soldQuantity = soldQuantity;
+	}
+
+	public static TimeSaleProduct create(TimeSale timeSale, Long productId, int limitQuantity) {
+		return TimeSaleProduct.builder()
+			.timeSale(timeSale)
+			.productId(productId)
+			.limitQuantity(limitQuantity)
+			.soldQuantity(0)
+			.build();
+	}
+}
