@@ -1,6 +1,10 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
-import com.kimkimkimjeonjeoni.common.entity.BaseEntity;
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.Column;
@@ -24,7 +28,7 @@ import lombok.NoArgsConstructor;
 	@Index(name = "idx_ord_status_created", columnList = "status, created_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Order extends BaseEntity {
+public class Order {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -52,6 +56,14 @@ public class Order extends BaseEntity {
 	private String deliveryAddress;
 
 	private Long platformCouponId;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
 
 	@Builder
 	private Order(String orderNumber, Long userId, long totalProductAmount, long totalDiscountAmount,

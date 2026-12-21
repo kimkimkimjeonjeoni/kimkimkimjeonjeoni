@@ -2,9 +2,10 @@ package com.kimkimkimjeonjeoni.domain.order.entity;
 
 import java.time.LocalDateTime;
 
-import com.kimkimkimjeonjeoni.common.entity.BaseEntity;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
-import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -28,12 +29,12 @@ import lombok.NoArgsConstructor;
 	@Index(name = "idx_oi_brand_id", columnList = "brand_id")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class OrderItem extends BaseEntity {
+public class OrderItem {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false)
+	@Column(name = "order_id", nullable = false)
 	private Long orderId;
 
 	@Embedded
@@ -53,6 +54,14 @@ public class OrderItem extends BaseEntity {
 
 	private LocalDateTime deliveredAt;
 	private LocalDateTime confirmedAt;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long discountAmount, Long marketCouponId) {
@@ -92,7 +101,7 @@ public class OrderItem extends BaseEntity {
 		return product.getUnitPrice() * quantity;
 	}
 
-	public long getFinalPrice() {
+	public long getPaymentAmount() {
 		return getProductAmount() - discountAmount;
 	}
 }
