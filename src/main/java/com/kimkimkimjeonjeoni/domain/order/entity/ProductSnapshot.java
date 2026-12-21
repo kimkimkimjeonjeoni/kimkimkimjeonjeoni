@@ -26,11 +26,15 @@ public class ProductSnapshot {
 	@Column(nullable = false)
 	private long unitPrice;
 
-	private ProductSnapshot(Long productId, Long brandId, String productName, long unitPrice) {
+	private String thumbnailUrl;
+
+	private ProductSnapshot(Long productId, Long brandId, String productName, long unitPrice, String thumbnailUrl) {
 		this.productId = productId;
 		this.brandId = brandId;
 		this.productName = productName;
 		this.unitPrice = unitPrice;
+		this.thumbnailUrl = thumbnailUrl;
+		validate();
 	}
 
 	// TODO
