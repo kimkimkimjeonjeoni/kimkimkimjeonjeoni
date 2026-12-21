@@ -3,6 +3,8 @@ package com.kimkimkimjeonjeoni.domain.coupon.entity;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
@@ -129,5 +131,28 @@ public class Coupon {
 			.stackable(stackable)
 			.status(CouponStatus.ACTIVE)
 			.build();
+	}
+
+	// 발급 가능한지 검사 (발급 중지·발급 기간)
+	public void validateIssuable(LocalDateTime now) {
+		if (status == CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.COUPON_STOPPED);
+		}
+		if (now.isBefore(issueStartAt) || now.isAfter(issueEndAt)) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_OPENED);
+		}
+	}
+
+	// 발급 수량 +1 (동시성 제어 대상)
+	public void increaseIssuedQuantity() {
+		if (issuedQuantity >= totalQuantity) {
+			throw new BusinessException(CouponErrorCode.COUPON_SOLD_OUT);
+		}
+		issuedQuantity++;
+	}
+
+	// 발급 중지 (ACTIVE → STOPPED)
+	public void stop() {
+		status = CouponStatus.STOPPED;
 	}
 }
