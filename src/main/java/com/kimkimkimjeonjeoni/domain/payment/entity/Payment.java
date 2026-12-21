@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.payment.entity;
 
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentStatus;
 
 import jakarta.persistence.Column;
@@ -66,10 +68,10 @@ public class Payment {
 
 	private void validate() {
 		if (orderId == null || portonePaymentId == null) {
-			// throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT);
 		}
 		if (amount <= 0) {
-			// throw new BusinessException(ErrorCode.INVALID_PAYMENT_AMOUNT);
+			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_AMOUNT);
 		}
 	}
 }
