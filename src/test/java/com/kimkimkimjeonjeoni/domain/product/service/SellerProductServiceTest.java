@@ -1,0 +1,162 @@
+package com.kimkimkimjeonjeoni.domain.product.service;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.*;
+
+import java.util.Optional;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.category.entity.Category;
+import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.product.repository.SellerBrandRepository;
+
+@ExtendWith(MockitoExtension.class)
+class SellerProductServiceTest {
+
+	private static final Long SELLER_ID = 1L;
+	private static final Long OTHER_SELLER_ID = 2L;
+	private static final Long BRAND_ID = 10L;
+	private static final Long LEAF_CATEGORY_ID = 3L;
+
+	@Mock
+	private ProductRepository productRepository;
+
+	@Mock
+	private CategoryRepository categoryRepository;
+
+	@Mock
+	private SellerBrandRepository sellerBrandRepository;
+
+	@InjectMocks
+	private SellerProductService sellerProductService;
+
+	@Test
+	@DisplayName("상품을 등록하면 토큰의 셀러와 그 셀러의 브랜드로 승인 대기 상태가 된다")
+	void createProduct_savesPendingProductWithSellerBrand() {
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+		given(sellerBrandRepository.findBrandIdBySellerId(SELLER_ID)).willReturn(Optional.of(BRAND_ID));
+		given(productRepository.save(any(Product.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+		SellerProductResponse response = sellerProductService.createProduct(SELLER_ID,
+			createRequest(LEAF_CATEGORY_ID));
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.PENDING);
+		assertThat(response.getBrandId()).isEqualTo(BRAND_ID);
+	}
+
+	@Test
+	@DisplayName("소분류가 아닌 카테고리에는 상품을 등록할 수 없다")
+	void createProduct_nonLeafCategory_throwsBadRequest() {
+		Category top = category(1L, "상의", null);
+		given(categoryRepository.findById(1L)).willReturn(Optional.of(top));
+
+		assertThatThrownBy(() -> sellerProductService.createProduct(SELLER_ID, createRequest(1L)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_CATEGORY_NOT_LEAF);
+		then(productRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("다른 셀러의 상품은 수정할 수 없고 존재 여부를 숨기기 위해 404를 던진다")
+	void updateProduct_otherSellersProduct_throwsNotFound() {
+		Product othersProduct = product(100L, OTHER_SELLER_ID);
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(othersProduct));
+
+		assertThatThrownBy(() -> sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest()))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+		assertThat(othersProduct.getName()).isEqualTo("반소매 티셔츠");
+	}
+
+	@Test
+	@DisplayName("거절된 상품을 수정하면 다시 승인 대기 상태가 된다")
+	void updateProduct_rejectedProduct_becomesPending() {
+		Product product = product(100L, SELLER_ID);
+		product.reject("상품 설명이 부족합니다.");
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.PENDING);
+		assertThat(response.getRejectReason()).isNull();
+		assertThat(response.getName()).isEqualTo("오버핏 티셔츠");
+	}
+
+	@Test
+	@DisplayName("상품을 삭제하면 소프트 삭제된다")
+	void removeProduct_softDeletes() {
+		Product product = product(100L, SELLER_ID);
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+
+		sellerProductService.removeProduct(SELLER_ID, 100L);
+
+		assertThat(product.isDeleted()).isTrue();
+		then(productRepository).should(never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("상태를 지정하면 해당 상태의 내 상품만 조회한다")
+	void findMyProductList_withStatus_filtersByStatus() {
+		PageRequest pageable = PageRequest.of(0, 10);
+		given(productRepository.findAllBySellerIdAndStatusAndDeletedAtIsNull(SELLER_ID, ProductStatus.REJECTED,
+			pageable)).willReturn(new PageImpl<>(java.util.List.of(product(100L, SELLER_ID)), pageable, 1));
+
+		var response = sellerProductService.findMyProductList(SELLER_ID, ProductStatus.REJECTED, pageable);
+
+		assertThat(response.getTotalElements()).isEqualTo(1);
+		then(productRepository).should(never()).findAllBySellerIdAndDeletedAtIsNull(any(), any());
+	}
+
+	private Category leafCategory() {
+		Category top = category(1L, "상의", null);
+		Category middle = category(2L, "티셔츠", top);
+		return category(LEAF_CATEGORY_ID, "반소매 티셔츠", middle);
+	}
+
+	private Category category(Long id, String name, Category parent) {
+		Category category = Category.create(name, parent, 0);
+		ReflectionTestUtils.setField(category, "id", id);
+		return category;
+	}
+
+	private Product product(Long id, Long sellerId) {
+		Product product = Product.create(sellerId, BRAND_ID, LEAF_CATEGORY_ID, "반소매 티셔츠", 19000, "설명", 10,
+			null);
+		ReflectionTestUtils.setField(product, "id", id);
+		return product;
+	}
+
+	private ProductCreateRequest createRequest(Long categoryId) {
+		ProductCreateRequest request = new ProductCreateRequest();
+		ReflectionTestUtils.setField(request, "categoryId", categoryId);
+		ReflectionTestUtils.setField(request, "name", "반소매 티셔츠");
+		ReflectionTestUtils.setField(request, "price", 19000);
+		ReflectionTestUtils.setField(request, "stock", 10);
+		return request;
+	}
+
+	private ProductUpdateRequest updateRequest() {
+		ProductUpdateRequest request = new ProductUpdateRequest();
+		ReflectionTestUtils.setField(request, "categoryId", LEAF_CATEGORY_ID);
+		ReflectionTestUtils.setField(request, "name", "오버핏 티셔츠");
+		return request;
+	}
+}
