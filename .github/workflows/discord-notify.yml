@@ -18,36 +18,109 @@ jobs:
       - name: Send PR notification
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
-          TITLE: ${{ github.event.pull_request.title }}
-          URL: ${{ github.event.pull_request.html_url }}
-          NUMBER: ${{ github.event.pull_request.number }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          HEAD: ${{ github.event.pull_request.head.ref }}
-          BASE: ${{ github.event.pull_request.base.ref }}
         run: |
-          payload=$(jq -n \
-            --arg title "📬 PR #$NUMBER: $TITLE" \
-            --arg url "$URL" \
-            --arg desc "$(printf '**%s** 님이 PR을 올렸어요\n`%s` → `%s`' "$AUTHOR" "$HEAD" "$BASE")" \
-            '{embeds: [{title: $title, url: $url, description: $desc, color: 5793266}]}')
+          payload=$(jq '
+            def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
+            def clip($n): if length > $n then .[0:$n] + "…" else . end;
+            def orElse($d): if . == "" or . == "-" then $d else . end;
+
+            .action as $action
+            | .pull_request as $pr
+            | ($pr.body // "" | gsub("\r"; "") | gsub("<!--(.|\n)*?-->"; "")) as $body
+            # PR 템플릿의 "## 제목" 섹션 본문만 꺼낸다
+            | def section($name):
+                ("\n" + $body) | split("\n## ")
+                | map(select(contains($name))) | first // ""
+                | sub("^[^\n]*"; "") | gsub("\n\\s*-\\s*(?=\n|$)"; "") | strip;
+            {
+              embeds: [{
+                title: ((
+                  if $action == "reopened" then "🔄 PR 다시 열림"
+                  elif $action == "ready_for_review" then "👀 리뷰 요청 (Draft 해제)"
+                  else "📬 새 PR" end
+                ) + " #\($pr.number): \($pr.title)" | clip(250)),
+                url: $pr.html_url,
+                color: 5793266,
+                author: { name: $pr.user.login, icon_url: $pr.user.avatar_url, url: $pr.user.html_url },
+                description: (section("작업 내용") | orElse("_작업 내용이 비어 있어요_") | clip(1000)),
+                fields: [
+                  { name: "브랜치", value: "`\($pr.head.ref)` → `\($pr.base.ref)`", inline: false },
+                  { name: "변경 규모",
+                    value: "커밋 \($pr.commits)개 · 파일 \($pr.changed_files)개 · `+\($pr.additions)` / `-\($pr.deletions)`",
+                    inline: false },
+                  { name: "관련 이슈",
+                    value: ([$body | scan("(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#(\\d+)") | .[0] | "#" + .]
+                            | unique | join(", ") | orElse("없음")),
+                    inline: true },
+                  { name: "리뷰어",
+                    value: ([$pr.requested_reviewers[]?.login] | join(", ") | orElse("지정 안 됨")),
+                    inline: true },
+                  { name: "라벨",
+                    value: ([$pr.labels[]?.name] | join(", ") | orElse("없음")),
+                    inline: true },
+                  { name: "리뷰 요청 사항",
+                    value: (section("리뷰 요청") | orElse("없음") | clip(1000)),
+                    inline: false }
+                ],
+                timestamp: $pr.updated_at
+              }]
+            }' "$GITHUB_EVENT_PATH")
           curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
 
-  ci-passed:
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+  ci-result:
+    if: >
+      github.event_name == 'workflow_run' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
-      - name: Send CI success notification
+      - name: Send CI result notification
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_CI_WEBHOOK_URL }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-          ACTOR: ${{ github.event.workflow_run.actor.login }}
-          COMMIT_MSG: ${{ github.event.workflow_run.head_commit.message }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
-          first_line=$(printf '%s' "$COMMIT_MSG" | head -n1)
-          payload=$(jq -n \
-            --arg title "✅ CI 통과: $BRANCH" \
-            --arg url "$RUN_URL" \
-            --arg desc "$(printf '%s\nby **%s**' "$first_line" "$ACTOR")" \
-            '{embeds: [{title: $title, url: $url, description: $desc, color: 5763719}]}')
+          # 실패했으면 어떤 job의 어떤 step에서 실패했는지 가져온다
+          failed=""
+          if [ "$CONCLUSION" = "failure" ]; then
+            failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '
+              [.jobs[] | select(.conclusion == "failure")
+                | "• **\(.name)** → \([.steps[] | select(.conclusion == "failure") | "`\(.name)`"] | join(", "))"]
+              | join("\n")') || failed="(실패 단계를 불러오지 못했어요)"
+          fi
+
+          payload=$(jq --arg failed "$failed" '
+            def clip($n): if length > $n then .[0:$n] + "…" else . end;
+
+            .workflow_run as $run
+            | $run.repository.html_url as $repo
+            | ($run.conclusion == "success") as $ok
+            | (($run.updated_at | fromdateiso8601) - ($run.run_started_at | fromdateiso8601)) as $sec
+            | ($run.pull_requests[0].number // null) as $prNum
+            | {
+                embeds: [{
+                  title: "\(if $ok then "✅ CI 통과" else "❌ CI 실패" end): \($run.head_branch)",
+                  url: $run.html_url,
+                  color: (if $ok then 5763719 else 15548997 end),
+                  author: { name: $run.actor.login, icon_url: $run.actor.avatar_url, url: $run.actor.html_url },
+                  description: ($run.head_commit.message // "" | split("\n")[0] | clip(300)),
+                  fields: ([
+                    { name: "트리거",
+                      value: (if $prNum then "PR [#\($prNum)](\($repo)/pull/\($prNum))" else $run.event end),
+                      inline: true },
+                    { name: "커밋",
+                      value: "[`\($run.head_sha[0:7])`](\($repo)/commit/\($run.head_sha))",
+                      inline: true },
+                    { name: "소요 시간",
+                      value: "\($sec / 60 | floor)분 \($sec % 60)초",
+                      inline: true }
+                  ] + (if $ok then [] else [
+                    { name: "실패한 단계", value: ($failed | clip(1000)), inline: false }
+                  ] end)),
+                  timestamp: $run.updated_at
+                }]
+              }' "$GITHUB_EVENT_PATH")
           curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
