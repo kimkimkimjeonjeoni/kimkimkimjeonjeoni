@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.product.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 
 import jakarta.persistence.Column;
@@ -23,6 +25,8 @@ import lombok.NoArgsConstructor;
 	@Index(name = "idx_product_category_status", columnList = "category_id, status"),
 	@Index(name = "idx_product_seller_id", columnList = "seller_id")
 })
+// 변경 감지 시 바뀐 컬럼만 UPDATE 해서, 다른 트랜잭션이 바꾼 재고·좋아요 수를 덮어쓰지 않는다
+@DynamicUpdate
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Product {
@@ -51,12 +55,12 @@ public class Product {
 	@Column(columnDefinition = "TEXT")
 	private String description;
 
-	// 차감은 동시성 때문에 Repository 의 원자적 UPDATE 로 처리
+	// 주문 시 차감은 비관적 락으로 행을 잠근 뒤 처리한다
 	@Column(nullable = false)
 	private int stock;
 
-	// 증감은 동시성 때문에 Repository 의 원자적 UPDATE 로 처리
-	@Column(nullable = false)
+	// 증감은 동시성 때문에 Repository 의 원자적 UPDATE 로만 처리, 엔티티 변경 감지로는 수정되지 않는다
+	@Column(nullable = false, updatable = false)
 	private int likeCount;
 
 	@Enumerated(EnumType.STRING)
