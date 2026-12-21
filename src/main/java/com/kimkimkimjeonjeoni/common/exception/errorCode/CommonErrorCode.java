@@ -1,4 +1,6 @@
-package com.kimkimkimjeonjeoni.common.exception;
+package com.kimkimkimjeonjeoni.common.exception.errorCode;
+
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

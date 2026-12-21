@@ -13,7 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter;
 
-import com.kimkimkimjeonjeoni.common.exception.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorCode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.filter.JwtAuthFilter;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.util.JwtUtil;

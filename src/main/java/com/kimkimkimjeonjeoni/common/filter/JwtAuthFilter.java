@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.kimkimkimjeonjeoni.common.config.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
-import com.kimkimkimjeonjeoni.common.exception.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorCode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.util.JwtUtil;
