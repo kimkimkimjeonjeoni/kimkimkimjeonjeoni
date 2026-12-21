@@ -6,5 +6,5 @@ import com.kimkimkimjeonjeoni.domain.product.entity.ProductLike;
 
 public interface ProductLikeRepository extends JpaRepository<ProductLike, Long> {
 
-	boolean existsByMemberIdAndProductId(Long memberId, Long productId);
+	boolean existsByCustomerIdAndProductId(Long customerId, Long productId);
 }
