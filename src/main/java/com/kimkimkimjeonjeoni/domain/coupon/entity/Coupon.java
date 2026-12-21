@@ -1,0 +1,133 @@
+package com.kimkimkimjeonjeoni.domain.coupon.entity;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "coupons", indexes = @Index(name = "idx_coupon_issue_type_status", columnList = "issue_type, status"))
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Coupon {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CouponIssueType issueType;
+
+	// SELLER 쿠폰일 때만 값이 있음 (다른 도메인 → ID 참조)
+	private Long brandId;
+
+	// PLATFORM 쿠폰을 만든 관리자 (다른 도메인 → ID 참조)
+	private Long createdByAdminId;
+
+	@Column(nullable = false, length = 50)
+	private String name;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CouponDiscountType discountType;
+
+	@Column(nullable = false)
+	private BigDecimal discountValue;
+
+	// 정률 쿠폰의 최대 할인액 (선택)
+	private BigDecimal maxDiscountAmount;
+
+	@Column(nullable = false)
+	private BigDecimal minOrderAmount;
+
+	@Column(nullable = false)
+	private int totalQuantity;
+
+	// 발급된 수량 (동시성 제어 대상)
+	@Column(nullable = false)
+	private int issuedQuantity;
+
+	@Column(nullable = false)
+	private LocalDateTime issueStartAt;
+
+	@Column(nullable = false)
+	private LocalDateTime issueEndAt;
+
+	@Column(nullable = false)
+	private LocalDateTime validStartAt;
+
+	@Column(nullable = false)
+	private LocalDateTime validEndAt;
+
+	@Column(nullable = false)
+	private boolean stackable;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CouponStatus status;
+
+	@Builder(access = AccessLevel.PRIVATE)
+	private Coupon(CouponIssueType issueType, Long brandId, Long createdByAdminId, String name,
+		CouponDiscountType discountType, BigDecimal discountValue, BigDecimal maxDiscountAmount,
+		BigDecimal minOrderAmount, int totalQuantity, int issuedQuantity, LocalDateTime issueStartAt,
+		LocalDateTime issueEndAt, LocalDateTime validStartAt, LocalDateTime validEndAt, boolean stackable,
+		CouponStatus status) {
+		this.issueType = issueType;
+		this.brandId = brandId;
+		this.createdByAdminId = createdByAdminId;
+		this.name = name;
+		this.discountType = discountType;
+		this.discountValue = discountValue;
+		this.maxDiscountAmount = maxDiscountAmount;
+		this.minOrderAmount = minOrderAmount;
+		this.totalQuantity = totalQuantity;
+		this.issuedQuantity = issuedQuantity;
+		this.issueStartAt = issueStartAt;
+		this.issueEndAt = issueEndAt;
+		this.validStartAt = validStartAt;
+		this.validEndAt = validEndAt;
+		this.stackable = stackable;
+		this.status = status;
+	}
+
+	public static Coupon create(CouponIssueType issueType, Long brandId, Long createdByAdminId, String name,
+		CouponDiscountType discountType, BigDecimal discountValue, BigDecimal maxDiscountAmount,
+		BigDecimal minOrderAmount, int totalQuantity, LocalDateTime issueStartAt, LocalDateTime issueEndAt,
+		LocalDateTime validStartAt, LocalDateTime validEndAt, boolean stackable) {
+		return Coupon.builder()
+			.issueType(issueType)
+			.brandId(brandId)
+			.createdByAdminId(createdByAdminId)
+			.name(name)
+			.discountType(discountType)
+			.discountValue(discountValue)
+			.maxDiscountAmount(maxDiscountAmount)
+			.minOrderAmount(minOrderAmount == null ? BigDecimal.ZERO : minOrderAmount)
+			.totalQuantity(totalQuantity)
+			.issuedQuantity(0)
+			.issueStartAt(issueStartAt)
+			.issueEndAt(issueEndAt)
+			.validStartAt(validStartAt)
+			.validEndAt(validEndAt)
+			.stackable(stackable)
+			.status(CouponStatus.ACTIVE)
+			.build();
+	}
+}
