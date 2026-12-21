@@ -1,0 +1,86 @@
+package com.kimkimkimjeonjeoni.domain.order.entity;
+
+import com.kimkimkimjeonjeoni.common.entity.BaseEntity;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Getter
+@Table(name = "orders", indexes = {
+	@Index(name = "idx_ord_user_created", columnList = "user_id, created_at"),
+	@Index(name = "idx_ord_status_created", columnList = "status, created_at")
+})
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Order extends BaseEntity {
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(nullable = false, unique = true, length = 30)
+	private String orderNumber;
+
+	@Column(name = "user_id", nullable = false)
+	private Long userId;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private OrderStatus status;
+
+	@Column(nullable = false)
+	private long totalProductAmount;    // 주문 상품 금액 합계
+
+	@Column(nullable = false)
+	private long totalDiscountAmount; // 마켓 쿠폰 + 플랫폼 쿠폰 할인 합계
+
+	@Column(nullable = false)
+	private long deliveryFee;
+
+	@Column(nullable = false)
+	private String deliveryAddress;
+
+	private Long platformCouponId;
+
+	@Builder
+	private Order(String orderNumber, Long userId, long totalProductAmount, long totalDiscountAmount,
+		long deliveryFee, String deliveryAddress, Long platformCouponId) {
+		this.orderNumber = orderNumber;
+		this.userId = userId;
+		this.status = OrderStatus.PENDING_PAYMENT;
+		this.totalProductAmount = totalProductAmount;
+		this.totalDiscountAmount = totalDiscountAmount;
+		this.deliveryFee = deliveryFee;
+		this.deliveryAddress = deliveryAddress;
+		this.platformCouponId = platformCouponId;
+		validate();
+	}
+
+	// ===================================== Helper ============================================
+
+	public long getPaymentAmount() {
+		return totalProductAmount - totalDiscountAmount + deliveryFee;
+	}
+
+	private void validate() {
+		if (orderNumber == null || userId == null || deliveryAddress == null) {
+			// throw new BusinessException(ErrorCode.INVALID_ORDER);
+		}
+		if (totalProductAmount < 0 || totalDiscountAmount < 0 || deliveryFee < 0
+			|| totalDiscountAmount > totalProductAmount) {
+			// throw new BusinessException(ErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+
+}
