@@ -27,12 +27,8 @@ import lombok.NoArgsConstructor;
  */
 @Getter
 @Entity
-@Table(
-	name = "purchase_histories",
-	uniqueConstraints = @UniqueConstraint(
-		name = "uk_purchase_history_order_claim", columnNames = {"order_id", "claim_id"}
-	)
-)
+@Table(name = "purchase_histories", uniqueConstraints = @UniqueConstraint(name = "uk_purchase_history_order_claim", columnNames = {
+	"order_id", "claim_id"}))
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PurchaseHistory {
