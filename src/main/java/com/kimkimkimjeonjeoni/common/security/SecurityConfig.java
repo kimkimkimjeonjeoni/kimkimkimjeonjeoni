@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.config;
+package com.kimkimkimjeonjeoni.common.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,9 +14,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
-import com.kimkimkimjeonjeoni.common.filter.JwtAuthFilter;
-import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
-import com.kimkimkimjeonjeoni.common.util.JwtUtil;
+import com.kimkimkimjeonjeoni.common.security.jwt.JwtAuthFilter;
+import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

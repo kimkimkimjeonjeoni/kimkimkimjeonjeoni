@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.util;
+package com.kimkimkimjeonjeoni.common.security.jwt;
 
 import java.util.Base64;
 import java.util.Date;

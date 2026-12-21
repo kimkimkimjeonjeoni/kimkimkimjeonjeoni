@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.filter;
+package com.kimkimkimjeonjeoni.common.security.jwt;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -11,12 +11,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.kimkimkimjeonjeoni.common.config.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
-import com.kimkimkimjeonjeoni.common.util.JwtUtil;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
