@@ -32,15 +32,19 @@ public class AdminCouponEventController {
 
 	@PostMapping
 	public ResponseEntity<ApiResponse<CouponEventCreateResponse>> createCouponEvent(
-		@AuthenticationPrincipal AuthUser authUser,
-		@Valid @RequestBody CouponEventCreateRequest request) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CouponEventCreateRequest request) {
 		CouponEventCreateResponse response = couponService.createCouponEvent(authUser.getId(), request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
 	}
 
 	@GetMapping
 	public ResponseEntity<ApiResponse<PageResponse<CouponEventListResponse>>> findCouponEventList(
-		@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+		@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC)
+		Pageable pageable) {
 		return ResponseEntity.ok(ApiResponse.ok(couponService.findCouponEventList(pageable)));
 	}
 }
