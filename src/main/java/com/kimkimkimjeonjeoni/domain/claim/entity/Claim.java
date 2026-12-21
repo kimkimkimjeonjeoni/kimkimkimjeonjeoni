@@ -1,0 +1,142 @@
+package com.kimkimkimjeonjeoni.domain.claim.entity;
+
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
+import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimReasonType;
+import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
+import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Getter
+@Table(
+	name = "claims",
+	indexes = {
+		@Index(name = "idx_clm_order_id", columnList = "order_id"),
+		@Index(name = "idx_clm_user_created", columnList = "user_id, created_at"),
+		@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
+	}
+)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Claim {
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(nullable = false, unique = true, length = 30)
+	private String claimNumber;
+
+	@Column(name = "order_id", nullable = false)
+	private Long orderId;
+
+	@Column(name = "user_id", nullable = false)
+	private Long userId;
+
+	@Column(name = "brand_id", nullable = false)
+	private Long brandId;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private ClaimType claimType;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private ClaimStatus status;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private ClaimReasonType claimReasonType;
+
+	@Column(length = 500)
+	private String reason;
+
+	@Column(length = 500)
+	private String rejectReason;
+
+	@Column(nullable = false)
+	private long shippingFee;
+
+	private String pickupAddress;
+
+	private LocalDateTime completedAt;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@Builder
+	private Claim(String claimNumber, Long orderId, Long userId, Long brandId, ClaimType claimType,
+		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		this.claimNumber = claimNumber;
+		this.orderId = orderId;
+		this.userId = userId;
+		this.brandId = brandId;
+		this.claimType = claimType;
+		this.status = ClaimStatus.REQUESTED;
+		this.claimReasonType = claimReasonType;
+		this.reason = reason;
+		this.pickupAddress = pickupAddress;
+		validate();
+		this.shippingFee = calculateShippingFee();
+	}
+
+	public static Claim create(String claimNumber, Long orderId, Long userId, Long brandId,
+		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		return Claim.builder()
+			.claimNumber(claimNumber)
+			.orderId(orderId)
+			.userId(userId)
+			.brandId(brandId)
+			.claimType(claimType)
+			.claimReasonType(claimReasonType)
+			.reason(reason)
+			.pickupAddress(pickupAddress)
+			.build();
+	}
+
+	public void complete() {
+		if (status != ClaimStatus.REQUESTED) {
+			throw new BusinessException(ClaimErrorCode.INVALID_STATUS_TRANSITION);
+		}
+		this.status = ClaimStatus.COMPLETED;
+		this.completedAt = LocalDateTime.now();
+	}
+
+	// ================================== Helper =========================================
+
+	private static final long RETURN_SHIPPING_FEE = 3_000L;
+
+	private long calculateShippingFee() {
+		if (claimType == ClaimType.CANCEL || !claimReasonType.isBuyerFault()) {
+			return 0; // 취소 + 판매자 귀책은 배송비 무료
+		}
+		return RETURN_SHIPPING_FEE;
+	}
+
+	private void validate() {
+		if (claimNumber == null || orderId == null || userId == null || brandId == null
+			|| claimType == null || claimReasonType == null) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM);
+		}
+		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
+			throw new BusinessException(ClaimErrorCode.PICKUP_ADDRESS_REQUIRED);
+		}
+	}
+}
