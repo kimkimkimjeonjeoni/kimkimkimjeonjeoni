@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -35,6 +36,12 @@ public class SecurityConfig {
 		"/ws/**", "/error"
 	};
 
+	public static final String[] PUBLIC_GET_URLS = {
+		"/v1/products/search", "/v2/products/search",
+		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
+		"/brands", "/brands/*"
+	};
+
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
 
@@ -49,6 +56,7 @@ public class SecurityConfig {
 			.csrf(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
+			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder),
 				SecurityContextHolderAwareRequestFilter.class)
 			.exceptionHandling(exception -> exception
@@ -67,9 +75,7 @@ public class SecurityConfig {
 				.requestMatchers(AUTH_WHITELIST)
 				.permitAll()
 				// 검색, 상품, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
-				.requestMatchers(HttpMethod.GET, "/v1/products/search", "/v2/products/search",
-					"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
-					"/brands", "/brands/*")
+				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				.requestMatchers("/admin/**").hasRole("ADMIN")

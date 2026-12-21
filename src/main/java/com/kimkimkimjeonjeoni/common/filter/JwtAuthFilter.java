@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -50,6 +51,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			.anyMatch(pattern -> PATH_MATCHER.match(pattern, requestUri));
 	}
 
+	// 공개 GET 경로인지 확인
+	private boolean isPublicRequest(HttpServletRequest request) {
+		if (!HttpMethod.GET.matches(request.getMethod())) {
+			return false;
+		}
+		String requestUri = request.getRequestURI();
+		return Arrays.stream(SecurityConfig.PUBLIC_GET_URLS)
+			.anyMatch(pattern -> PATH_MATCHER.match(pattern, requestUri));
+	}
+
+	// 토큰 검사 시 오류가 나면 url 경로가 공개인지 아닌지 확인 / 공개 url -> 통과 아니면 에러 응답
+	private void handleInvalidToken(HttpServletRequest request, HttpServletResponse response,
+		FilterChain filterChain, AuthErrorCode errorCode) throws ServletException, IOException {
+		if (isPublicRequest(request)) {
+			filterChain.doFilter(request, response);
+			return;
+		}
+		securityErrorResponder.write(response, errorCode);
+	}
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
 		FilterChain filterChain) throws ServletException, IOException {
@@ -66,7 +87,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		// "Bearer "로 시작하지 않으면 잘못된 토큰
 		if (!authorizationHeader.startsWith(BEARER_PREFIX)) {
 			log.warn("Invalid JWT token, Bearer 형식이 아닙니다.");
-			securityErrorResponder.write(response, AuthErrorCode.INVALID_TOKEN);
+			handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
 			return;
 		}
 
@@ -86,14 +107,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			Long userId = Long.parseLong(claims.getSubject());
 			UserRole userRole = UserRole.valueOf(claims.get("role", String.class));
 			authUser = new AuthUser(userId, userRole);
+
 		} catch (ExpiredJwtException e) {
 			log.warn("Expired JWT token, 만료된 JWT 토큰입니다.");
-			securityErrorResponder.write(response, AuthErrorCode.EXPIRED_TOKEN);
+			handleInvalidToken(request, response, filterChain, AuthErrorCode.EXPIRED_TOKEN);
 			return;
 		} catch (JwtException | IllegalArgumentException | NullPointerException e) {
 			// 서명 위조, 형식 오류, subject/role 값이 이상한 경우
 			log.warn("Invalid JWT token, 유효하지 않은 JWT 토큰입니다: {}", e.getMessage());
-			securityErrorResponder.write(response, AuthErrorCode.INVALID_TOKEN);
+			handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
 			return;
 		}
 
