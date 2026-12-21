@@ -111,6 +111,11 @@ public class Product {
 		this.description = description;
 		this.categoryId = categoryId;
 		this.thumbnailUrl = thumbnailUrl;
+		// 거절된 상품을 고치면 다시 승인을 요청한다
+		if (status == ProductStatus.REJECTED) {
+			this.status = ProductStatus.PENDING;
+			this.rejectReason = null;
+		}
 	}
 
 	public void updatePriceAndStock(int price, int stock) {
