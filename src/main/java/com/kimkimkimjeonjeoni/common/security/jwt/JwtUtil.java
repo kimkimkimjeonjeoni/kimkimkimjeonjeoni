@@ -1,0 +1,80 @@
+package com.kimkimkimjeonjeoni.common.security.jwt;
+
+import java.util.Base64;
+import java.util.Date;
+
+import javax.crypto.SecretKey;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.kimkimkimjeonjeoni.common.enums.UserRole;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j(topic = "JwtUtil")
+@Component
+public class JwtUtil {
+
+	private static final String BEARER_PREFIX = "Bearer ";
+	private static final String ROLE_CLAIM = "role";
+	private static final String TOKEN_TYPE_CLAIM = "type";
+	// TODO : 최종 배포 전 시간 변경
+	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간
+	private static final long REFRESH_TOKEN_TIME = 14 * 24 * 60 * 60 * 1000L; // 14일
+
+	public static final String ACCESS_TOKEN = "ACCESS";
+	public static final String REFRESH_TOKEN = "REFRESH";
+
+	@Value("${jwt.secret}")
+	private String secretKey;
+	private SecretKey key;
+
+	@PostConstruct
+	public void init() {
+		byte[] bytes = Base64.getDecoder().decode(secretKey);
+		key = Keys.hmacShaKeyFor(bytes);
+	}
+
+	public String createAccessToken(Long userId, UserRole userRole) {
+		return BEARER_PREFIX + createToken(userId, userRole, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
+	}
+
+	public String createRefreshToken(Long userId, UserRole userRole) {
+		return createToken(userId, userRole, REFRESH_TOKEN, REFRESH_TOKEN_TIME);
+	}
+
+	public String createToken(Long userId, UserRole userRole, String tokenType, long tokenTime) {
+		Date date = new Date();
+
+		return Jwts.builder()
+			.subject(String.valueOf(userId))
+			.claim(ROLE_CLAIM, userRole)
+			.claim(TOKEN_TYPE_CLAIM, tokenType)
+			.issuedAt(date)
+			.expiration(new Date(date.getTime() + tokenTime))
+			.signWith(key)
+			.compact();
+	}
+
+	public Claims extractClaims(String token) {
+		return Jwts.parser()
+			.verifyWith(key)
+			.build()
+			.parseSignedClaims(token)
+			.getPayload();
+	}
+
+	public boolean isAccessToken(Claims claims) {
+		return ACCESS_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+	}
+
+	public boolean isRefreshToken(Claims claims) {
+		return REFRESH_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+	}
+
+}

@@ -1,0 +1,53 @@
+# 로컬 개발 환경 설정
+# 실제 값은 프로젝트 루트의 .env 파일에서 읽어온다. (.env.example 참고)
+spring:
+  config:
+    import: optional:file:.env[.properties]
+
+  # MySQL
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # JPA
+  jpa:
+    hibernate:
+      # 앱을 켤 때마다 테이블을 지우고 엔티티에 맞춰 새로 만든다. (로컬 전용, 기존 데이터 삭제됨)
+      ddl-auto: create
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Redis
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD:}
+
+  # AWS
+  cloud:
+    aws:
+      region:
+        static: ${AWS_REGION}
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID}
+        secret-key: ${AWS_SECRET_ACCESS_KEY}
+
+# JWT
+jwt:
+  secret: ${JWT_SECRET}
+
+# PortOne
+portone:
+  store-id: ${PORTONE_STORE_ID}
+  api-secret: ${PORTONE_API_SECRET}
+  webhook-secret: ${PORTONE_WEBHOOK_SECRET}
+
+# S3
+aws:
+  s3:
+    bucket: ${AWS_S3_BUCKET}
