@@ -34,8 +34,7 @@ public enum OrderItemStatus {
 		ORDERED, Set.of(PREPARING, CANCELLED),
 		PREPARING, Set.of(DELIVERING),
 		DELIVERING, Set.of(DELIVERED),
-		DELIVERED, Set.of(CONFIRMED, RETURNED)
-	);
+		DELIVERED, Set.of(CONFIRMED, RETURNED));
 
 	public boolean canTransitionTo(OrderItemStatus next) {
 		return NEXT.getOrDefault(this, Set.of()).contains(next);

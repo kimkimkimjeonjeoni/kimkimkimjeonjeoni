@@ -46,7 +46,7 @@ public class Order {
 	private OrderStatus status;
 
 	@Column(nullable = false)
-	private long totalProductAmount;    // 주문 상품 금액 합계
+	private long totalProductAmount; // 주문 상품 금액 합계
 
 	@Column(nullable = false)
 	private long totalDiscountAmount; // 마켓 쿠폰 + 플랫폼 쿠폰 할인 합계

@@ -27,8 +27,7 @@ public enum OrderStatus {
 
 	private static final Map<OrderStatus, Set<OrderStatus>> NEXT = Map.of(
 		PENDING_PAYMENT, Set.of(PAID, CANCELLED),
-		PAID, Set.of(COMPLETED, CANCELLED)
-	);
+		PAID, Set.of(COMPLETED, CANCELLED));
 
 	public boolean canTransitionTo(OrderStatus next) {
 		return NEXT.getOrDefault(this, Set.of()).contains(next);
