@@ -26,7 +26,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @Table(name = "orders", indexes = {
-	@Index(name = "idx_ord_user_created", columnList = "user_id, created_at"),
+	@Index(name = "idx_ord_customer_created", columnList = "customer_id, created_at"),
 	@Index(name = "idx_ord_status_created", columnList = "status, created_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -38,8 +38,13 @@ public class Order {
 	@Column(nullable = false, unique = true, length = 30)
 	private String orderNumber;
 
-	@Column(name = "user_id", nullable = false)
-	private Long userId;
+	@Column(nullable = false)
+	private String orderName;
+
+	private String thumbnailUrl;
+
+	@Column(name = "customer_id", nullable = false)
+	private Long customerId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -68,10 +73,13 @@ public class Order {
 	private LocalDateTime updatedAt;
 
 	@Builder
-	private Order(String orderNumber, Long userId, long totalProductAmount, long totalDiscountAmount,
+	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId, long totalProductAmount,
+		long totalDiscountAmount,
 		long deliveryFee, String deliveryAddress, Long platformCouponId) {
 		this.orderNumber = orderNumber;
-		this.userId = userId;
+		this.orderName = orderName;
+		this.thumbnailUrl = thumbnailUrl;
+		this.customerId = customerId;
 		this.status = OrderStatus.PENDING_PAYMENT;
 		this.totalProductAmount = totalProductAmount;
 		this.totalDiscountAmount = totalDiscountAmount;
@@ -88,7 +96,7 @@ public class Order {
 	// ===================================== Helper ============================================
 
 	private void validate() {
-		if (orderNumber == null || userId == null || deliveryAddress == null) {
+		if (orderNumber == null || customerId == null || deliveryAddress == null) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
 		}
 		if (totalProductAmount < 0 || totalDiscountAmount < 0 || deliveryFee < 0
