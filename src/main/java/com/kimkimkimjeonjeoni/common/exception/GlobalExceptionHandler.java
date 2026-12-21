@@ -15,8 +15,8 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import com.kimkimkimjeonjeoni.common.exception.errorCode.AuthErrorCode;
-import com.kimkimkimjeonjeoni.common.exception.errorCode.CommonErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CommonErrorCode;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse.ValidationError;
 

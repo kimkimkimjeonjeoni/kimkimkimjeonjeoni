@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.exception.errorCode;
+package com.kimkimkimjeonjeoni.common.exception.errorcode;
 
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 
