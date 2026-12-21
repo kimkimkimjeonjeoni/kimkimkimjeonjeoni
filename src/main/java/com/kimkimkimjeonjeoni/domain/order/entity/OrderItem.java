@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 
 import jakarta.persistence.Column;
@@ -74,26 +76,26 @@ public class OrderItem {
 		validate();
 	}
 
-	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long marketCouponId,
-		long discountAmount) {
-
-		return OrderItem.builder()
-			.orderId(orderId)
-			.product(ProductSnapshot.from(info))
-			.quantity(quantity)
-			.discountAmount(discountAmount)
-			.marketCouponId(marketCouponId)
-			.build();
-	}
+	// public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long marketCouponId,
+	// 	long discountAmount) {
+	//
+	// 	return OrderItem.builder()
+	// 		.orderId(orderId)
+	// 		.product(ProductSnapshot.from(info))
+	// 		.quantity(quantity)
+	// 		.discountAmount(discountAmount)
+	// 		.marketCouponId(marketCouponId)
+	// 		.build();
+	// }
 
 	// ==================================== Helper ================================================
 
 	private void validate() {
 		if (quantity <= 0) {
-			// throw new BusinessException(ErrorCode.INVALID_ORDER_QUANTITY);
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_QUANTITY);
 		}
 		if (discountAmount < 0 || discountAmount > getProductAmount()) {
-			// throw new BusinessException(ErrorCode.INVALID_ORDER_AMOUNT);
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
 		}
 	}
 

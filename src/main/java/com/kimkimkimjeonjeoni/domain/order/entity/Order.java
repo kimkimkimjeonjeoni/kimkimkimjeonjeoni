@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.Column;
@@ -87,11 +89,11 @@ public class Order {
 
 	private void validate() {
 		if (orderNumber == null || userId == null || deliveryAddress == null) {
-			// throw new BusinessException(ErrorCode.INVALID_ORDER);
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
 		}
 		if (totalProductAmount < 0 || totalDiscountAmount < 0 || deliveryFee < 0
 			|| totalDiscountAmount > totalProductAmount) {
-			// throw new BusinessException(ErrorCode.INVALID_ORDER_AMOUNT);
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
 		}
 	}
 
