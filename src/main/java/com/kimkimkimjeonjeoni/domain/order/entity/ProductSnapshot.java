@@ -1,5 +1,8 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import lombok.AccessLevel;
@@ -35,4 +38,14 @@ public class ProductSnapshot {
 	// 	return new ProductSnapshot(info.getProductId(), info.getBrandId(), info.getName(), info.getPrice());
 	// }
 
+	// ==================================== Helper ========================================
+
+	private void validate() {
+		if (productId == null || brandId == null || productName == null || productName.isBlank()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
+		}
+		if (unitPrice < 0) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
 }

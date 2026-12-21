@@ -81,11 +81,11 @@ public class Order {
 		validate();
 	}
 
-	// ===================================== Helper ============================================
-
 	public long getPaymentAmount() {
 		return totalProductAmount - totalDiscountAmount + deliveryFee;
 	}
+
+	// ===================================== Helper ============================================
 
 	private void validate() {
 		if (orderNumber == null || userId == null || deliveryAddress == null) {

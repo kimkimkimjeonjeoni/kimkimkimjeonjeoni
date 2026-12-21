@@ -88,22 +88,26 @@ public class OrderItem {
 	// 		.build();
 	// }
 
-	// ==================================== Helper ================================================
-
-	private void validate() {
-		if (quantity <= 0) {
-			throw new BusinessException(OrderErrorCode.INVALID_ORDER_QUANTITY);
-		}
-		if (discountAmount < 0 || discountAmount > getProductAmount()) {
-			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
-		}
-	}
-
 	public long getProductAmount() {
 		return product.getUnitPrice() * quantity;
 	}
 
 	public long getPaymentAmount() {
 		return getProductAmount() - discountAmount;
+	}
+
+	// ==================================== Helper ================================================
+
+	private void validate() {
+
+		if (orderId == null || product == null) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
+		}
+		if (quantity <= 0) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_QUANTITY);
+		}
+		if (discountAmount < 0 || discountAmount > getProductAmount()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
 	}
 }
