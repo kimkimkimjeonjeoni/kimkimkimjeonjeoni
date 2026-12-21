@@ -51,7 +51,7 @@ class CategoryControllerTest {
 		Category top = Category.create("상의", null, 0);
 		given(categoryService.findCategoryTree()).willReturn(List.of(CategoryTreeResponse.of(top, List.of())));
 
-		mockMvc.perform(get("/categories").with(user("customer").roles("CUSTOMER")))
+		mockMvc.perform(get("/customer/categories").with(user("customer").roles("CUSTOMER")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.code").value("SUCCESS"))
 			.andExpect(jsonPath("$.data[0].name").value("상의"))
