@@ -37,7 +37,9 @@ public class SecurityConfig {
 	public static final String[] PUBLIC_GET_URLS = {
 		"/v1/products/search", "/v2/products/search",
 		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
-		"/brands", "/brands/*"
+		"/brands", "/brands/*",
+		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
+		"/customer/categories"
 	};
 
 	private final JwtUtil jwtUtil;
@@ -72,7 +74,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(AUTH_WHITELIST)
 				.permitAll()
-				// 검색, 상품, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
+				// 검색, 상품, 카테고리, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
