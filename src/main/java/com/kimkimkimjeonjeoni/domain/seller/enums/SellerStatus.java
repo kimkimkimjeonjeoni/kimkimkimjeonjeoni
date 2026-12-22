@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.user.enums;
+package com.kimkimkimjeonjeoni.domain.seller.enums;
 
 /**
  * 셀러 계정 상태
