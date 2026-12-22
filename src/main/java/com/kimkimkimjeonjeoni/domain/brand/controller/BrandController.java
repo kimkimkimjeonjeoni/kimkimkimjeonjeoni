@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
@@ -52,7 +51,8 @@ public class BrandController {
 	// 브랜드 생성
 	@PostMapping("/seller/brands")
 	public ResponseEntity<ApiResponse<BrandResponse>> createBrand(
-		@AuthenticationPrincipal AuthUser authUser,
+		@AuthenticationPrincipal
+		AuthUser authUser,
 		@Valid
 		@RequestBody
 		BrandCreateRequest request) {
@@ -63,7 +63,8 @@ public class BrandController {
 	// 브랜드 삭제 (소프트 딜리트)
 	@DeleteMapping("/seller/brands/{brandId}")
 	public ResponseEntity<ApiResponse<Void>> deleteBrand(
-		@AuthenticationPrincipal AuthUser authUser,
+		@AuthenticationPrincipal
+		AuthUser authUser,
 		@PathVariable
 		Long brandId) {
 		brandService.deleteBrand(authUser.getId(), brandId);
