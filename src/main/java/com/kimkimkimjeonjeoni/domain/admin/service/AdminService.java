@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
@@ -43,5 +44,20 @@ public class AdminService {
 		AdminCreateResponse response = AdminCreateResponse.from(saveAdmin);
 
 		return response;
+	}
+
+	// 관리자 비밀번호 초기화
+	@Transactional
+	public void resetPassword(Long adminId, AdminPasswordResetRequest request) {
+
+		// 1. 존재하는 adminId인지, x -> 에러
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 2. 비밀번호 암호화
+		String encodedPassword = passwordEncoder.encode(request.getNewPassword());
+
+		// 3. 엔티티에 바뀐 비밀번호 저장
+		admin.updatePassword(encodedPassword);
 	}
 }

@@ -89,4 +89,8 @@ public class Admin {
 			.status(AdminStatus.ACTIVE)
 			.build();
 	}
+
+	public void updatePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
 }
