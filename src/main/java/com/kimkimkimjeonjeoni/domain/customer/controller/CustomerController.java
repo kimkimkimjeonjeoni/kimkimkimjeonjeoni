@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.customer.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
@@ -63,6 +65,19 @@ public class CustomerController {
 		@RequestBody
 		CustomerPasswordUpdateRequest request) {
 		customerService.updatePassword(authUser, request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
+	// 회원 탈퇴
+	@DeleteMapping
+	public ResponseEntity<ApiResponse<Void>> removeCustomer(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CustomerDeleteRequest request) {
+		customerService.removeCustomer(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok());
 	}

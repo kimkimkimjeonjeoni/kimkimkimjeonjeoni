@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
@@ -80,6 +81,24 @@ public class CustomerService {
 		customer.updatePassword(newPassword);
 
 		customerRepository.flush();
+	}
+
+	// 회원 탈퇴
+	@Transactional
+	public void removeCustomer(AuthUser authUser, CustomerDeleteRequest request) {
+
+		// 1. 존재하는 id 인지 (탙퇴한 회원 조회 x)
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 2. 비밀번호 검증
+		if (!(passwordEncoder.matches(request.getPassword(), customer.getPassword()))) {
+			throw new BusinessException(CustomerErrorCode.INVALID_CURRENT_PASSWORD);
+		}
+
+		// 3. 회원 소프트 삭제
+		customer.remove();
+
 	}
 
 }

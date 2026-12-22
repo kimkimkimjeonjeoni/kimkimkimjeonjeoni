@@ -109,4 +109,8 @@ public class Customer {
 	public void updatePassword(String newPassword) {
 		this.password = newPassword;
 	}
+
+	public void remove() {
+		this.deletedAt = LocalDateTime.now();
+	}
 }
