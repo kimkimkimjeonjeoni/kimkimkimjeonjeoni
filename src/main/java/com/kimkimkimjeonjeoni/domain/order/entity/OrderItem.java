@@ -8,6 +8,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -32,6 +33,9 @@ import lombok.NoArgsConstructor;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem {
+
+	private static final int RETURN_PERIOD_DAYS = 7;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -52,7 +56,7 @@ public class OrderItem {
 	@Column(nullable = false)
 	private long discountAmount;
 
-	private Long marketCouponId;
+	private Long sellerCouponId;
 
 	private LocalDateTime deliveredAt;
 	private LocalDateTime confirmedAt;
@@ -66,27 +70,26 @@ public class OrderItem {
 	private LocalDateTime updatedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long discountAmount, Long marketCouponId) {
+	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long discountAmount, Long sellerCouponId) {
 		this.orderId = orderId;
 		this.product = product;
 		this.quantity = quantity;
 		this.discountAmount = discountAmount;
-		this.marketCouponId = marketCouponId;
+		this.sellerCouponId = sellerCouponId;
 		this.status = OrderItemStatus.ORDERED;
 		validate();
 	}
 
-	// public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long marketCouponId,
-	// 	long discountAmount) {
-	//
-	// 	return OrderItem.builder()
-	// 		.orderId(orderId)
-	// 		.product(ProductSnapshot.from(info))
-	// 		.quantity(quantity)
-	// 		.discountAmount(discountAmount)
-	// 		.marketCouponId(marketCouponId)
-	// 		.build();
-	// }
+	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCouponId,
+		long discountAmount) {
+		return OrderItem.builder()
+			.orderId(orderId)
+			.product(ProductSnapshot.from(info))
+			.quantity(quantity)
+			.discountAmount(discountAmount)
+			.sellerCouponId(sellerCouponId)
+			.build();
+	}
 
 	public long getProductAmount() {
 		return product.getUnitPrice() * quantity;
@@ -94,6 +97,20 @@ public class OrderItem {
 
 	public long getPaymentAmount() {
 		return getProductAmount() - discountAmount;
+	}
+
+	public boolean isCancellable() {
+		return status == OrderItemStatus.ORDERED;
+	}
+
+	public boolean isConfirmable() {
+		return status == OrderItemStatus.DELIVERED;
+	}
+
+	public boolean isReturnable() {
+		return status == OrderItemStatus.DELIVERED
+			&& deliveredAt != null
+			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
 	}
 
 	// ==================================== Helper ================================================

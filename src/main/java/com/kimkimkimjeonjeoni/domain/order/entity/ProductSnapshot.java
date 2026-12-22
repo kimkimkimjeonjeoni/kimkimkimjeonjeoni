@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.order.entity;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -21,6 +22,9 @@ public class ProductSnapshot {
 	private Long brandId;
 
 	@Column(nullable = false)
+	private String brandName;
+
+	@Column(nullable = false)
 	private String productName;
 
 	@Column(nullable = false)
@@ -28,19 +32,21 @@ public class ProductSnapshot {
 
 	private String thumbnailUrl;
 
-	private ProductSnapshot(Long productId, Long brandId, String productName, long unitPrice, String thumbnailUrl) {
+	private ProductSnapshot(Long productId, Long brandId, String brandName, String productName, long unitPrice,
+		String thumbnailUrl) {
 		this.productId = productId;
 		this.brandId = brandId;
+		this.brandName = brandName;
 		this.productName = productName;
 		this.unitPrice = unitPrice;
 		this.thumbnailUrl = thumbnailUrl;
 		validate();
 	}
 
-	// TODO
-	// public static ProductSnapshot from(ProductOrderInfo info) {
-	// 	return new ProductSnapshot(info.getProductId(), info.getBrandId(), info.getName(), info.getPrice());
-	// }
+	public static ProductSnapshot from(ProductOrderInfo info) {
+		return new ProductSnapshot(info.getProductId(), info.getBrandId(), info.getBrandName(), info.getName(),
+			info.getPrice(), info.getThumbnailUrl());
+	}
 
 	// ==================================== Helper ========================================
 
