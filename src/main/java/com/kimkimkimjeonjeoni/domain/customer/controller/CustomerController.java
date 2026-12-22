@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/customer")
+@RequestMapping("/customer/me")
 public class CustomerController {
 
 	// 속성
@@ -30,12 +30,12 @@ public class CustomerController {
 
 	// 기능
 	// 내 정보 조회
-	@GetMapping("/me")
-	public ResponseEntity<ApiResponse<CustomerGetResponse>> getCustomer(
+	@GetMapping
+	public ResponseEntity<ApiResponse<CustomerGetResponse>> findCustomer(
 		@AuthenticationPrincipal
 		AuthUser authUser) {
 
-		CustomerGetResponse response = customerService.getCustomer(authUser);
+		CustomerGetResponse response = customerService.findCustomer(authUser);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

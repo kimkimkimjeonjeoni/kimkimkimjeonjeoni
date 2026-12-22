@@ -22,11 +22,11 @@ public class CustomerService {
 	private final CustomerRepository customerRepository;
 
 	// 내 정보 조회
-	public CustomerGetResponse getCustomer(AuthUser authUser) {
+	public CustomerGetResponse findCustomer(AuthUser authUser) {
 
 		// 1. 존재하는 id 인지 (탈퇴시 조회 x)
 		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.NOT_FOUND_CUSTOMER));
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 
 		// 2. dto 반환
 		CustomerGetResponse response = CustomerGetResponse.from(customer);
@@ -40,7 +40,7 @@ public class CustomerService {
 
 		// 1. 존재하는 id 인지 (탈퇴시 조회 x)
 		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.NOT_FOUND_CUSTOMER));
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 
 		// 2. 닉네임 변경
 		customer.updateNickname(request.getNickname());
