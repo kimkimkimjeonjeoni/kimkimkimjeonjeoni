@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
+import java.util.Optional;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -65,7 +67,8 @@ public class SellerProductService {
 	@Transactional
 	public SellerProductResponse updateProductStock(Long sellerId, Long productId,
 		ProductStockUpdateRequest request) {
-		Product product = findMyProduct(sellerId, productId);
+		// 주문의 재고 차감과 동시에 일어날 수 있어서 비관적 락으로 행을 잠근 뒤 수정한다
+		Product product = filterMyProduct(productRepository.findByIdForUpdate(productId), sellerId);
 
 		product.updatePriceAndStock(request.getPrice(), request.getStock());
 		return SellerProductResponse.from(product);
@@ -79,8 +82,11 @@ public class SellerProductService {
 
 	// 다른 셀러의 상품은 존재 여부를 숨기기 위해 없는 상품과 같은 404로 응답한다
 	private Product findMyProduct(Long sellerId, Long productId) {
-		return productRepository.findByIdAndDeletedAtIsNull(productId)
-			.filter(product -> product.isOwnedBy(sellerId))
+		return filterMyProduct(productRepository.findByIdAndDeletedAtIsNull(productId), sellerId);
+	}
+
+	private Product filterMyProduct(Optional<Product> product, Long sellerId) {
+		return product.filter(found -> found.isOwnedBy(sellerId))
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 	}
 

@@ -21,6 +21,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductStockUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -101,6 +102,30 @@ class SellerProductServiceTest {
 	}
 
 	@Test
+	@DisplayName("가격·재고 수정은 비관적 락으로 잠근 상품을 수정한다")
+	void updateProductStock_usesPessimisticLock() {
+		Product product = product(100L, SELLER_ID);
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 0));
+
+		assertThat(response.getStock()).isZero();
+		assertThat(response.isSoldOut()).isTrue();
+		then(productRepository).should(never()).findByIdAndDeletedAtIsNull(any());
+	}
+
+	@Test
+	@DisplayName("다른 셀러의 상품은 가격·재고를 수정할 수 없고 404를 던진다")
+	void updateProductStock_otherSellersProduct_throwsNotFound() {
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, OTHER_SELLER_ID)));
+
+		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 5)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
 	@DisplayName("상품을 삭제하면 소프트 삭제된다")
 	void removeProduct_softDeletes() {
 		Product product = product(100L, SELLER_ID);
@@ -150,6 +175,13 @@ class SellerProductServiceTest {
 		ReflectionTestUtils.setField(request, "name", "반소매 티셔츠");
 		ReflectionTestUtils.setField(request, "price", 19000);
 		ReflectionTestUtils.setField(request, "stock", 10);
+		return request;
+	}
+
+	private ProductStockUpdateRequest stockUpdateRequest(int price, int stock) {
+		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
+		ReflectionTestUtils.setField(request, "price", price);
+		ReflectionTestUtils.setField(request, "stock", stock);
 		return request;
 	}
 
