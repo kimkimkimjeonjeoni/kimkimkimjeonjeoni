@@ -6,7 +6,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import com.kimkimkimjeonjeoni.domain.admin.enums.AdminRole;
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 
 import jakarta.persistence.Column;

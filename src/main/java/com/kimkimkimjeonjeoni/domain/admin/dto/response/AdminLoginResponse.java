@@ -1,7 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.admin.dto.response;
 
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
-import com.kimkimkimjeonjeoni.domain.admin.enums.AdminRole;
 
 import lombok.AccessLevel;
 import lombok.Getter;
