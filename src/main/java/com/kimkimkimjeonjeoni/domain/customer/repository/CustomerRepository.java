@@ -15,4 +15,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 	boolean existsByLoginId(String loginId);
 
 	boolean existsByEmail(String email);
+
+	Optional<Customer> findByIdAndDeletedAtIsNull(Long Id);
 }

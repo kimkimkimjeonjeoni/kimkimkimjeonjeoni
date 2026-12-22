@@ -48,4 +48,5 @@ public class CustomerAuthController {
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
+
 }
