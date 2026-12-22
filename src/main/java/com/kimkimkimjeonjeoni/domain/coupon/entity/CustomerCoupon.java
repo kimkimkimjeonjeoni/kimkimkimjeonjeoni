@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.coupon.entity;
 
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 
 import jakarta.persistence.Column;
@@ -77,5 +79,38 @@ public class CustomerCoupon {
 			.issuedAt(issuedAt)
 			.expiresAt(coupon.getValidEndAt())
 			.build();
+	}
+
+	// 주문에 사용 (UNUSED → USED)
+	public void use(Long orderId, LocalDateTime now) {
+		if (status == CustomerCouponStatus.USED) {
+			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_USED);
+		}
+		if (status == CustomerCouponStatus.EXPIRED || now.isAfter(expiresAt)) {
+			throw new BusinessException(CouponErrorCode.COUPON_EXPIRED);
+		}
+		if (now.isBefore(coupon.getValidStartAt())) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
+		}
+		this.status = CustomerCouponStatus.USED;
+		this.orderId = orderId;
+		this.usedAt = now;
+	}
+
+	// 주문 취소, 환불 시 복구 (USED → UNUSED, 유효기간이 지났으면 EXPIRED)
+	public void restore(LocalDateTime now) {
+		if (status != CustomerCouponStatus.USED) {
+			return;
+		}
+		this.status = now.isAfter(expiresAt) ? CustomerCouponStatus.EXPIRED : CustomerCouponStatus.UNUSED;
+		this.orderId = null;
+		this.usedAt = null;
+	}
+
+	// 유효기간 만료 (UNUSED → EXPIRED)
+	public void expire() {
+		if (status == CustomerCouponStatus.UNUSED) {
+			this.status = CustomerCouponStatus.EXPIRED;
+		}
 	}
 }
