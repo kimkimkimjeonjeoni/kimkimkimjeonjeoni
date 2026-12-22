@@ -4,6 +4,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductRejectRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
@@ -43,18 +45,23 @@ public class AdminProductController {
 
 	@PatchMapping("/{productId}/approve")
 	public ResponseEntity<ApiResponse<AdminProductResponse>> approveProduct(
+		@AuthenticationPrincipal
+		AuthUser authUser,
 		@PathVariable
 		Long productId) {
-		return ResponseEntity.ok(ApiResponse.ok(adminProductService.approveProduct(productId)));
+		return ResponseEntity.ok(ApiResponse.ok(adminProductService.approveProduct(authUser.getId(), productId)));
 	}
 
 	@PatchMapping("/{productId}/reject")
 	public ResponseEntity<ApiResponse<AdminProductResponse>> rejectProduct(
+		@AuthenticationPrincipal
+		AuthUser authUser,
 		@PathVariable
 		Long productId,
 		@Valid
 		@RequestBody
 		ProductRejectRequest request) {
-		return ResponseEntity.ok(ApiResponse.ok(adminProductService.rejectProduct(productId, request)));
+		return ResponseEntity
+			.ok(ApiResponse.ok(adminProductService.rejectProduct(authUser.getId(), productId, request)));
 	}
 }
