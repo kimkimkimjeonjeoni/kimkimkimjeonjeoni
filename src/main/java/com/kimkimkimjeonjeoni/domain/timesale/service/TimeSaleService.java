@@ -1,8 +1,10 @@
 package com.kimkimkimjeonjeoni.domain.timesale.service;
 
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleProductResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
 import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
 import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
@@ -52,6 +55,26 @@ public class TimeSaleService {
 	// 타임세일 목록 (최신 등록순, 페이징)
 	public PageResponse<TimeSaleListResponse> findTimeSaleList(Pageable pageable) {
 		return PageResponse.from(timeSaleRepository.findAll(pageable), TimeSaleListResponse::from);
+	}
+
+	// 진행 중 타임세일 (startAt <= now <= endAt) + 상품별 남은 수량
+	public List<TimeSaleCurrentResponse> findCurrentTimeSaleList() {
+		LocalDateTime now = LocalDateTime.now();
+		List<TimeSale> timeSales = timeSaleRepository.findAllByStartAtLessThanEqualAndEndAtGreaterThanEqual(now, now);
+		if (timeSales.isEmpty()) {
+			return List.of();
+		}
+
+		List<Long> timeSaleIds = timeSales.stream().map(TimeSale::getId).toList();
+		Map<Long, List<TimeSaleProductResponse>> productsByTimeSaleId = timeSaleProductRepository
+			.findAllByTimeSaleIdIn(timeSaleIds).stream()
+			.collect(Collectors.groupingBy(product -> product.getTimeSale().getId(),
+				Collectors.mapping(TimeSaleProductResponse::from, Collectors.toList())));
+
+		return timeSales.stream()
+			.map(timeSale -> TimeSaleCurrentResponse.of(timeSale,
+				productsByTimeSaleId.getOrDefault(timeSale.getId(), List.of())))
+			.toList();
 	}
 
 	// 요청 안에 같은 상품이 두 번 들어왔는지 확인
