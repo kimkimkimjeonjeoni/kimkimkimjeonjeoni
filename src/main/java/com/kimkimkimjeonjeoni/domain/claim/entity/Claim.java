@@ -26,14 +26,11 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Getter
-@Table(
-	name = "claims",
-	indexes = {
-		@Index(name = "idx_clm_order_id", columnList = "order_id"),
-		@Index(name = "idx_clm_user_created", columnList = "user_id, created_at"),
-		@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
-	}
-)
+@Table(name = "claims", indexes = {
+	@Index(name = "idx_clm_order_id", columnList = "order_id"),
+	@Index(name = "idx_clm_customer_created", columnList = "customer_id, created_at"),
+	@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
+})
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
 	@Id
@@ -46,8 +43,8 @@ public class Claim {
 	@Column(name = "order_id", nullable = false)
 	private Long orderId;
 
-	@Column(name = "user_id", nullable = false)
-	private Long userId;
+	@Column(name = "customer_id", nullable = false)
+	private Long customerId;
 
 	@Column(name = "brand_id", nullable = false)
 	private Long brandId;
@@ -82,11 +79,11 @@ public class Claim {
 	private LocalDateTime createdAt;
 
 	@Builder
-	private Claim(String claimNumber, Long orderId, Long userId, Long brandId, ClaimType claimType,
+	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
 		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
 		this.claimNumber = claimNumber;
 		this.orderId = orderId;
-		this.userId = userId;
+		this.customerId = customerId;
 		this.brandId = brandId;
 		this.claimType = claimType;
 		this.status = ClaimStatus.REQUESTED;
@@ -97,12 +94,12 @@ public class Claim {
 		this.shippingFee = calculateShippingFee();
 	}
 
-	public static Claim create(String claimNumber, Long orderId, Long userId, Long brandId,
+	public static Claim create(String claimNumber, Long orderId, Long customerId, Long brandId,
 		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
 		return Claim.builder()
 			.claimNumber(claimNumber)
 			.orderId(orderId)
-			.userId(userId)
+			.customerId(customerId)
 			.brandId(brandId)
 			.claimType(claimType)
 			.claimReasonType(claimReasonType)
@@ -112,8 +109,9 @@ public class Claim {
 	}
 
 	public void complete() {
-		if (status != ClaimStatus.REQUESTED) {
-			throw new BusinessException(ClaimErrorCode.INVALID_STATUS_TRANSITION);
+		ClaimStatus required = claimType == ClaimType.CANCEL ? ClaimStatus.REQUESTED : ClaimStatus.INSPECTING;
+		if (status != required || !status.canTransitionTo(ClaimStatus.COMPLETED)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
 		}
 		this.status = ClaimStatus.COMPLETED;
 		this.completedAt = LocalDateTime.now();
@@ -131,7 +129,7 @@ public class Claim {
 	}
 
 	private void validate() {
-		if (claimNumber == null || orderId == null || userId == null || brandId == null
+		if (claimNumber == null || orderId == null || customerId == null || brandId == null
 			|| claimType == null || claimReasonType == null) {
 			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM);
 		}

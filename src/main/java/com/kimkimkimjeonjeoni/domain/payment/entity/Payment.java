@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.payment.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.CreationTimestamp;
+
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentStatus;
@@ -32,6 +34,7 @@ public class Payment {
 	@Column(nullable = false, unique = true)
 	private Long orderId;
 
+	@Column(nullable = false, unique = true, length = 100)
 	private String portonePaymentId;
 
 	@Column(nullable = false)
@@ -45,6 +48,10 @@ public class Payment {
 	private PaymentStatus status;
 
 	private LocalDateTime paidAt;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Payment(Long orderId, String portonePaymentId, long amount) {
