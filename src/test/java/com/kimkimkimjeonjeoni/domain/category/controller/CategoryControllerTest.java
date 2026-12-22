@@ -59,6 +59,26 @@ class CategoryControllerTest {
 	}
 
 	@Test
+	@DisplayName("카테고리 트리는 비로그인 사용자도 조회할 수 있다")
+	void findCategoryTree_withoutLogin_returns200() throws Exception {
+		given(categoryService.findCategoryTree()).willReturn(List.of());
+
+		mockMvc.perform(get("/customer/categories"))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("셀러와 관리자도 카테고리 트리를 조회할 수 있다 (상품 등록·카테고리 관리용)")
+	void findCategoryTree_bySellerAndAdmin_returns200() throws Exception {
+		given(categoryService.findCategoryTree()).willReturn(List.of());
+
+		mockMvc.perform(get("/customer/categories").with(user("seller").roles("SELLER")))
+			.andExpect(status().isOk());
+		mockMvc.perform(get("/customer/categories").with(user("admin").roles("ADMIN")))
+			.andExpect(status().isOk());
+	}
+
+	@Test
 	@DisplayName("관리자는 카테고리를 생성하고 201을 받는다")
 	void createCategory_byAdmin_returns201() throws Exception {
 		given(categoryService.createCategory(any())).willReturn(null);
