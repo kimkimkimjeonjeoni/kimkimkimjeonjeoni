@@ -1,8 +1,8 @@
-package com.kimkimkimjeonjeoni.domain.user.entity;
+package com.kimkimkimjeonjeoni.domain.seller.entity;
 
 import java.time.LocalDateTime;
 
-import com.kimkimkimjeonjeoni.domain.user.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
