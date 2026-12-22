@@ -3,14 +3,19 @@ package com.kimkimkimjeonjeoni.domain.customer.controller;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -31,6 +36,19 @@ public class CustomerController {
 		AuthUser authUser) {
 
 		CustomerGetResponse response = customerService.getCustomer(authUser);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 닉네임 변경
+	@PatchMapping("/nickname")
+	public ResponseEntity<ApiResponse<CustomerNicknameUpdateResponse>> updateNickname(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CustomerNicknameUpdateRequest request) {
+		CustomerNicknameUpdateResponse response = customerService.updateNickname(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

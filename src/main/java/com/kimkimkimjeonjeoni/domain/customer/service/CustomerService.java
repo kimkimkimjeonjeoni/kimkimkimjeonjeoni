@@ -6,7 +6,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
@@ -30,6 +32,26 @@ public class CustomerService {
 		CustomerGetResponse response = CustomerGetResponse.from(customer);
 
 		return response;
+	}
+
+	// 닉네임 변경
+	@Transactional
+	public CustomerNicknameUpdateResponse updateNickname(AuthUser authUser, CustomerNicknameUpdateRequest request) {
+
+		// 1. 존재하는 id 인지 (탈퇴시 조회 x)
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.NOT_FOUND_CUSTOMER));
+
+		// 2. 닉네임 변경
+		customer.updateNickname(request.getNickname());
+
+		customerRepository.flush();
+
+		// 3. dto 반환
+		CustomerNicknameUpdateResponse response = CustomerNicknameUpdateResponse.from(customer);
+
+		return response;
+
 	}
 
 }
