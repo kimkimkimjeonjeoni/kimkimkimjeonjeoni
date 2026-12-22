@@ -1,20 +1,29 @@
 package com.kimkimkimjeonjeoni.domain.order.facade;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
+import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
+import com.kimkimkimjeonjeoni.domain.coupon.service.CouponService;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import com.kimkimkimjeonjeoni.domain.product.service.ProductService;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 
 @Component
 @RequiredArgsConstructor
@@ -24,21 +33,28 @@ public class OrderFacade {
 	//private final OrderService orderService;
 	private final OrderCalculator orderCalculator;
 	private final CustomerService customerService;
+	private final CartService cartService;
 	private final ProductService productService;
+	private final CouponService couponService;
 
 	// 기능 : 주문서 미리보기
 	public OrderPreviewResponse findOrderPreview(Long customerId, List<Long> cartItemIds, Long platformCouponId) {
 		// 1. 회원 조회
 		Customer customer = customerService.findCustomer(customerId);
 
-		// 2. 장바구니 + 상품 조회
+		// 2. 장바구니
 		List<CartItemInfo> cartItems = cartService.findCartItemList(customerId, cartItemIds);
+		if (cartItems.isEmpty()) {
+			throw new BusinessException(OrderErrorCode.CART_EMPTY);
+		}
+
+		// 3. 상품 조회
 		Map<Long, ProductOrderInfo> products = productService.findProductOrderInfoMap(extractProductIds(cartItems));
 
-		// 3. 쿠폰 검증
-		List<Long> couponIds = collectCouponIds(cartItems, platformCouponId);
+		// 4. 쿠폰 검증
+		validateCouponList(customerId, cartItems, products, platformCouponId);
 
-		// 4. 금액 계산
+		// 5. 금액 계산
 		OrderCalculation calculation = orderCalculator.calculate(cartItems, products, platformCouponId);
 
 		return OrderPreviewResponse.of(calculation, customer.getAddress());
@@ -46,18 +62,54 @@ public class OrderFacade {
 
 	// ================================= Helper =======================================
 
-	private List<Long> collectCouponIds(List<CartItemInfo> cartItems, Long platformCouponInfo) {
+	// 같은 쿠폰을 두 번 이상 사용할 수 없음
+	private void validateDuplicateCoupon(List<CartItemInfo> cartItems, Long platformCouponId) {
 		List<Long> couponIds = new ArrayList<>(cartItems.stream()
-			.map(CartItemInfo::getMarketCouponId)
+			.map(CartItemInfo::getSellerCouponId)
 			.filter(Objects::nonNull)
-			.toList()
-		);
+			.toList());
 
-		if (platformCouponInfo != null) {
-			couponIds.add(platformCouponInfo);
+		if (platformCouponId != null) {
+			couponIds.add(platformCouponId);
 		}
 
-		return couponIds;
+		if (couponIds.size() != new HashSet<>(couponIds).size()) {
+			throw new BusinessException(OrderErrorCode.DUPLICATE_COUPON_USE);
+		}
+	}
+
+	// 장바구니 항목의 상품 id 수집
+	private List<Long> extractProductIds(List<CartItemInfo> cartItems) {
+		return cartItems.stream()
+			.map(CartItemInfo::getProductId)
+			.distinct()
+			.toList();
+	}
+
+	// 중복 사용 검증 후, 쿠폰별 사용 가능 여부 검증
+	private void validateCouponList(Long customerId, List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
+		Long platformCouponId) {
+		validateDuplicateCoupon(cartItems, platformCouponId);
+		couponService.validateOrderCoupons(customerId, platformCouponId, extractSellerCouponIds(cartItems, products));
+		//couponService.validateSellerCoupon
+		//couponService.validatePlatformCoupon
+	}
+
+	// 셀러 쿠폰 ID
+	private Map<Long, Long> extractSellerCouponIds(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products) {
+		Map<Long, Long> brandIds = new HashMap<>();
+
+		for (CartItemInfo cartItem : cartItems) {
+			ProductOrderInfo product = products.get(cartItem.getProductId());
+			if (product == null) {
+				throw new BusinessException(OrderErrorCode.PRODUCT_NOT_ORDERABLE);
+			}
+			if (cartItem.getSellerCouponId() != null) {
+				brandIds.put(cartItem.getSellerCouponId(), product.getBrandId());
+			}
+		}
+
+		return brandIds;
 	}
 
 }
