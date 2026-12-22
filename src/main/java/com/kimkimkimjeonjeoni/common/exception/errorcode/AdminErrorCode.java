@@ -10,7 +10,8 @@ import lombok.RequiredArgsConstructor;
 public enum AdminErrorCode implements ErrorCode {
 
 	ADMIN_NOT_FOUND("ADMIN-001", "관리자를 찾을 수 없습니다.", 404),
-	INACTIVE_ADMIN("ADMIN-002", "비활성화된 관리자 계정입니다.", 403);
+	INACTIVE_ADMIN("ADMIN-002", "비활성화된 관리자 계정입니다.", 403),
+	DUPLICATE_LOGIN_ID("ADMIN-003", "이미 존재하는 로그인 아이디입니다.", 409);
 
 	private final String code;
 	private final String message;

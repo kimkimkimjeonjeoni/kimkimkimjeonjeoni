@@ -11,4 +11,6 @@ import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 public interface AdminRepository extends JpaRepository<Admin, Long> {
 
 	Optional<Admin> findByLoginId(String loginId);
+
+	boolean existsByLoginId(String loginId);
 }
