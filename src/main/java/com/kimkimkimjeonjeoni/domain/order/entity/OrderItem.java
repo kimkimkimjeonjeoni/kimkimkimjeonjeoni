@@ -1,29 +1,18 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
-import java.time.LocalDateTime;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Embedded;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -54,9 +43,12 @@ public class OrderItem {
 	private OrderItemStatus status;
 
 	@Column(nullable = false)
-	private long discountAmount;
+	private long sellerDiscountAmount;
 
-	private Long sellerCouponId;
+	@Column(nullable = false)
+	private long platformDiscountAmount;
+
+	private Long sellerCustomerCouponId;
 
 	private LocalDateTime deliveredAt;
 	private LocalDateTime confirmedAt;
@@ -70,24 +62,27 @@ public class OrderItem {
 	private LocalDateTime updatedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long discountAmount, Long sellerCouponId) {
+	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long sellerDiscountAmount,
+	                  long platformDiscountAmount, Long sellerCustomerCouponId) {
 		this.orderId = orderId;
 		this.product = product;
 		this.quantity = quantity;
-		this.discountAmount = discountAmount;
-		this.sellerCouponId = sellerCouponId;
+		this.sellerDiscountAmount = sellerDiscountAmount;
+		this.platformDiscountAmount = platformDiscountAmount;
+		this.sellerCustomerCouponId = sellerCustomerCouponId;
 		this.status = OrderItemStatus.ORDERED;
 		validate();
 	}
 
-	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCouponId,
-		long discountAmount) {
+	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCustomerCouponId,
+	                               long sellerDiscountAmount, long platformDiscountAmount) {
 		return OrderItem.builder()
 			.orderId(orderId)
 			.product(ProductSnapshot.from(info))
 			.quantity(quantity)
-			.discountAmount(discountAmount)
-			.sellerCouponId(sellerCouponId)
+			.sellerDiscountAmount(sellerDiscountAmount)
+			.platformDiscountAmount(platformDiscountAmount)
+			.sellerCustomerCouponId(sellerCustomerCouponId)
 			.build();
 	}
 
@@ -95,20 +90,24 @@ public class OrderItem {
 		return product.getUnitPrice() * quantity;
 	}
 
+	public long getDiscountAmount() {
+		return sellerDiscountAmount + platformDiscountAmount;
+	}
+
 	public long getPaymentAmount() {
-		return getProductAmount() - discountAmount;
+		return getProductAmount() - getDiscountAmount();
 	}
 
 	public boolean isCancellable() {
-		return status == OrderItemStatus.ORDERED;
+		return status.canTransitionTo(OrderItemStatus.CANCELLED);
 	}
 
 	public boolean isConfirmable() {
-		return status == OrderItemStatus.DELIVERED;
+		return status.canTransitionTo(OrderItemStatus.CONFIRMED);
 	}
 
 	public boolean isReturnable() {
-		return status == OrderItemStatus.DELIVERED
+		return status.canTransitionTo(OrderItemStatus.RETURNED)
 			&& deliveredAt != null
 			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
 	}
@@ -116,14 +115,13 @@ public class OrderItem {
 	// ==================================== Helper ================================================
 
 	private void validate() {
-
 		if (orderId == null || product == null) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
 		}
 		if (quantity <= 0) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_QUANTITY);
 		}
-		if (discountAmount < 0 || discountAmount > getProductAmount()) {
+		if (sellerDiscountAmount < 0 || platformDiscountAmount < 0 || getDiscountAmount() > getProductAmount()) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
 		}
 	}

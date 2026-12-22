@@ -1,27 +1,17 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
-import java.time.LocalDateTime;
-
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -54,7 +44,10 @@ public class Order {
 	private long totalProductAmount; // 주문 상품 금액 합계
 
 	@Column(nullable = false)
-	private long totalDiscountAmount; // 마켓 쿠폰 + 플랫폼 쿠폰 할인 합계
+	private long totalSellerDiscountAmount;      // 셀러 쿠폰 할인
+
+	@Column(nullable = false)
+	private long totalPlatformDiscountAmount;    // 플랫폼 쿠폰 할인
 
 	@Column(nullable = false)
 	private long deliveryFee;
@@ -62,7 +55,7 @@ public class Order {
 	@Column(nullable = false)
 	private String deliveryAddress;
 
-	private Long platformCouponId;
+	private Long platformCustomerCouponId;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -73,34 +66,40 @@ public class Order {
 	private LocalDateTime updatedAt;
 
 	@Builder
-	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId, long totalProductAmount,
-		long totalDiscountAmount,
-		long deliveryFee, String deliveryAddress, Long platformCouponId) {
+	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId,
+	              long totalProductAmount, long totalSellerDiscountAmount, long totalPlatformDiscountAmount,
+	              long deliveryFee, String deliveryAddress, Long platformCustomerCouponId) {
 		this.orderNumber = orderNumber;
 		this.orderName = orderName;
 		this.thumbnailUrl = thumbnailUrl;
 		this.customerId = customerId;
 		this.status = OrderStatus.PENDING_PAYMENT;
 		this.totalProductAmount = totalProductAmount;
-		this.totalDiscountAmount = totalDiscountAmount;
+		this.totalSellerDiscountAmount = totalSellerDiscountAmount;
+		this.totalPlatformDiscountAmount = totalPlatformDiscountAmount;
 		this.deliveryFee = deliveryFee;
 		this.deliveryAddress = deliveryAddress;
-		this.platformCouponId = platformCouponId;
+		this.platformCustomerCouponId = platformCustomerCouponId;
 		validate();
 	}
 
+
 	public long getPaymentAmount() {
-		return totalProductAmount - totalDiscountAmount + deliveryFee;
+		return totalProductAmount - getTotalDiscountAmount() + deliveryFee;
+	}
+
+	public long getTotalDiscountAmount() {
+		return totalSellerDiscountAmount + totalPlatformDiscountAmount;
 	}
 
 	// ===================================== Helper ============================================
 
 	private void validate() {
-		if (orderNumber == null || customerId == null || deliveryAddress == null) {
+		if (orderNumber == null || orderName == null || customerId == null || deliveryAddress == null) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
 		}
-		if (totalProductAmount < 0 || totalDiscountAmount < 0 || deliveryFee < 0
-			|| totalDiscountAmount > totalProductAmount) {
+		if (totalProductAmount < 0 || totalSellerDiscountAmount < 0 || totalPlatformDiscountAmount < 0
+			|| deliveryFee < 0 || getTotalDiscountAmount() > totalProductAmount) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
 		}
 	}
