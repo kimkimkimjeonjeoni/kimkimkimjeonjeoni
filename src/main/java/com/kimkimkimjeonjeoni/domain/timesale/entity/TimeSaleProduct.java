@@ -1,5 +1,8 @@
 package com.kimkimkimjeonjeoni.domain.timesale.entity;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -58,5 +61,21 @@ public class TimeSaleProduct {
 			.limitQuantity(limitQuantity)
 			.soldQuantity(0)
 			.build();
+	}
+
+	// 판매 수량 차감 (주문 시, 동시성 제어 대상)
+	public void deduct(int quantity) {
+		if (soldQuantity + quantity > limitQuantity) {
+			throw new BusinessException(TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		}
+		soldQuantity += quantity;
+	}
+
+	// 판매 수량 복구 (주문 취소 시)
+	public void restore(int quantity) {
+		if (quantity > soldQuantity) {
+			throw new BusinessException(TimeSaleErrorCode.INVALID_RESTORE_QUANTITY);
+		}
+		soldQuantity -= quantity;
 	}
 }
