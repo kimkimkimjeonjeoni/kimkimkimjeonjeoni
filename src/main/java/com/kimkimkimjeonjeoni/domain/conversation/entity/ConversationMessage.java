@@ -28,21 +28,15 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(
-	name = "conversation_messages",
-	uniqueConstraints =
-	@UniqueConstraint(name = "uk_conversation_messages_client_message",
-		columnNames = {"conversation_id", "client_message_id"}
-	),    // 채팅방 내 메시지 멱등성 키. 재전송 시 중복 여부 확인에 인덱스로 사용
+@Table(name = "conversation_messages", uniqueConstraints = @UniqueConstraint(name = "uk_conversation_messages_client_message", columnNames = {
+	"conversation_id", "client_message_id"}), // 채팅방 내 메시지 멱등성 키. 재전송 시 중복 여부 확인에 인덱스로 사용
 	indexes = {
-		@Index(name = "idx_conversation_messages_conversation",    // 채팅방 내 메시지 최신순(id desc) 조회
-			columnList = "conversation_id"
-		)
-	}
-)
+		@Index(name = "idx_conversation_messages_conversation", // 채팅방 내 메시지 최신순(id desc) 조회
+			columnList = "conversation_id")
+	})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Immutable    // 설계 상 메시지 모든 필드 수정 불가
+@Immutable // 설계 상 메시지 모든 필드 수정 불가
 public class ConversationMessage {
 
 	@Id
@@ -62,7 +56,7 @@ public class ConversationMessage {
 	@Column(nullable = false, length = 20)
 	private SenderType senderType;
 
-	private Long senderId;    // SYSTEM일 경우 null
+	private Long senderId; // SYSTEM일 경우 null
 
 	@Column(nullable = false, length = 1000)
 	private String content;

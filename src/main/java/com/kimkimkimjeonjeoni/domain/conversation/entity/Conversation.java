@@ -24,17 +24,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(
-	name = "conversations",
-	indexes = {
-		@Index(name = "idx_conversations_status",    // 전체 대기 상담 오래된순(id) 조회
-			columnList = "status"),
-		@Index(name = "idx_conversations_admin_status_last_msg",    // 관리자의 상담중, 종료 최근 메시지순 조회
-			columnList = "admin_id, status, last_message_id"),
-		@Index(name = "idx_conversations_customer_last_msg",    // 고객의 문의 최근 메시지순 조회
-			columnList = "customer_id, last_message_id")
-	}
-)
+@Table(name = "conversations", indexes = {
+	@Index(name = "idx_conversations_status", // 전체 대기 상담 오래된순(id) 조회
+		columnList = "status"),
+	@Index(name = "idx_conversations_admin_status_last_msg", // 관리자의 상담중, 종료 최근 메시지순 조회
+		columnList = "admin_id, status, last_message_id"),
+	@Index(name = "idx_conversations_customer_last_msg", // 고객의 문의 최근 메시지순 조회
+		columnList = "customer_id, last_message_id")
+})
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Conversation {
