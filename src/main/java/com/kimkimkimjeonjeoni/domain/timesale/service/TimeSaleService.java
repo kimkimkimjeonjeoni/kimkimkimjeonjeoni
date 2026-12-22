@@ -4,14 +4,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
 import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
 import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
@@ -44,6 +47,11 @@ public class TimeSaleService {
 		timeSaleProductRepository.saveAll(timeSaleProducts);
 
 		return TimeSaleCreateResponse.from(timeSale);
+	}
+
+	// 타임세일 목록 (최신 등록순, 페이징)
+	public PageResponse<TimeSaleListResponse> findTimeSaleList(Pageable pageable) {
+		return PageResponse.from(timeSaleRepository.findAll(pageable), TimeSaleListResponse::from);
 	}
 
 	// 요청 안에 같은 상품이 두 번 들어왔는지 확인
