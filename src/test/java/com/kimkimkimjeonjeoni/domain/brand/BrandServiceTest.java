@@ -106,15 +106,34 @@ class BrandServiceTest {
 	@DisplayName("브랜드 삭제 시 소프트 딜리트로 deletedAt이 기록된다")
 	void deleteBrand_softDeletesBrand() {
 		// given
+		Long sellerId = 1L;
 		Long brandId = 1L;
 		Brand brand = new Brand("나이키", 1L);
 		given(brandRepository.findByIdAndDeletedAtIsNull(brandId)).willReturn(Optional.of(brand));
 
 		// when
-		brandService.deleteBrand(brandId);
+		brandService.deleteBrand(sellerId, brandId);
 
 		// then
 		assertThat(brand.isDeleted()).isTrue();
 		assertThat(brand.getDeletedAt()).isNotNull();
+	}
+
+	@Test
+	@DisplayName("다른 셀러의 브랜드를 삭제하려 하면 BRAND_FORBIDDEN 예외가 발생한다")
+	void deleteBrand_forbiddenWhenNotOwner() {
+		// given
+		Long ownerId = 1L;
+		Long otherSellerId = 2L;
+		Long brandId = 1L;
+		Brand brand = new Brand("나이키", ownerId);
+		given(brandRepository.findByIdAndDeletedAtIsNull(brandId)).willReturn(Optional.of(brand));
+
+		// when & then
+		assertThatThrownBy(() -> brandService.deleteBrand(otherSellerId, brandId))
+			.isInstanceOf(BusinessException.class)
+			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
+				.isEqualTo(BrandErrorCode.BRAND_FORBIDDEN));
+		assertThat(brand.isDeleted()).isFalse();
 	}
 }

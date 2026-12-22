@@ -48,9 +48,14 @@ public class BrandService {
 	}
 
 	@Transactional
-	public void deleteBrand(Long brandId) {
-		Brand brand = findActiveBrand(brandId);
-		// 상품 도메인 연동 후 소속 활성 상품 존재 여부 검증
+	public void deleteBrand(Long sellerId, Long brandId) {
+		Brand brand = brandRepository.findByIdAndDeletedAtIsNull(brandId)
+			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
+
+		if (!brand.getSellerId().equals(sellerId)) {
+			throw new BusinessException(BrandErrorCode.BRAND_FORBIDDEN);
+		}
+
 		brand.softDelete();
 	}
 
