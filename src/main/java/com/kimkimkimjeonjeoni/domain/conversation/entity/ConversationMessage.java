@@ -30,8 +30,10 @@ import lombok.NoArgsConstructor;
 // 복합 uk: 채팅방 내 메시지 멱등성 키. 재전송 시 중복 여부 확인에 인덱스로 사용
 // idx : 채팅방 내 메시지 최신순(id desc) 조회
 @Entity
-@Table(name = "conversation_messages", uniqueConstraints = @UniqueConstraint(name = "uk_conversation_messages_client_message", columnNames = {
-	"conversation_id", "client_message_id"}), indexes = {
+@Table(name = "conversation_messages",
+	uniqueConstraints = @UniqueConstraint(name = "uk_conversation_messages_client_message", columnNames = {
+		"conversation_id", "client_message_id"}),
+	indexes = {
 		@Index(name = "idx_conversation_messages_conversation", columnList = "conversation_id")
 	})
 @Getter
