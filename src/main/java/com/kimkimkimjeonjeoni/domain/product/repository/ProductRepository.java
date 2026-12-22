@@ -35,8 +35,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 	Page<Product> findAllBySellerIdAndStatusAndDeletedAtIsNull(Long sellerId, ProductStatus status,
 		Pageable pageable);
 
-	Page<Product> findAllByDeletedAtIsNull(Pageable pageable);
-
 	Page<Product> findAllByStatusAndDeletedAtIsNull(ProductStatus status, Pageable pageable);
 
 	Page<Product> findAllByCategoryIdInAndStatusAndDeletedAtIsNull(Collection<Long> categoryIds,

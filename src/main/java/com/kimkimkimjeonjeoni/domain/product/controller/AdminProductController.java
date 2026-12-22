@@ -30,10 +30,11 @@ public class AdminProductController {
 
 	private final AdminProductService adminProductService;
 
+	// 기본은 승인 대기 목록, ?status=APPROVED / REJECTED 로 심사가 끝난 상품도 볼 수 있다
 	// 오래 기다린 상품부터 심사하도록 등록순으로 보여준다
 	@GetMapping
 	public ResponseEntity<ApiResponse<PageResponse<AdminProductResponse>>> findProductList(
-		@RequestParam(required = false)
+		@RequestParam(defaultValue = "PENDING")
 		ProductStatus status,
 		@PageableDefault(sort = "id", direction = Sort.Direction.ASC)
 		Pageable pageable) {

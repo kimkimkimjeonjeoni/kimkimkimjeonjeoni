@@ -92,20 +92,16 @@ class AdminProductServiceTest {
 	}
 
 	@Test
-	@DisplayName("상태를 지정하면 해당 상태의 상품만, 지정하지 않으면 전체 상품을 조회한다")
-	void findProductList_filtersByStatusOnlyWhenGiven() {
+	@DisplayName("지정한 승인 상태의 상품만 조회한다")
+	void findProductList_filtersByStatus() {
 		PageRequest pageable = PageRequest.of(0, 10);
 		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.PENDING, pageable))
 			.willReturn(new PageImpl<>(List.of(pendingProduct()), pageable, 1));
-		given(productRepository.findAllByDeletedAtIsNull(pageable))
-			.willReturn(new PageImpl<>(List.of(), pageable, 0));
 
 		PageResponse<AdminProductResponse> pending = adminProductService.findProductList(ProductStatus.PENDING,
 			pageable);
-		adminProductService.findProductList(null, pageable);
 
 		assertThat(pending.getContent()).extracting("status").containsExactly(ProductStatus.PENDING);
-		then(productRepository).should().findAllByDeletedAtIsNull(pageable);
 	}
 
 	private Product pendingProduct() {
