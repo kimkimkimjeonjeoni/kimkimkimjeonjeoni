@@ -37,7 +37,7 @@ public class SecurityConfig {
 	public static final String[] PUBLIC_GET_URLS = {
 		"/v1/products/search", "/v2/products/search",
 		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
-		"/brands", "/brands/*"
+		"/brands", "/brands/*", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;

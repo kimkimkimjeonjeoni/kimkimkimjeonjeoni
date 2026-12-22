@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,13 +25,12 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/customer/brands")
 public class BrandController {
 
 	private final BrandService brandService;
 
 	// 브랜드 목록 조회
-	@GetMapping
+	@GetMapping("/customer/brands")
 	public ResponseEntity<ApiResponse<PageResponse<BrandResponse>>> getBrands(
 		@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC)
 		Pageable pageable) {
@@ -41,7 +39,7 @@ public class BrandController {
 	}
 
 	// 브랜드 상세 조회 (단건)
-	@GetMapping("/{brandId}")
+	@GetMapping("/customer/brands/{brandId}")
 	public ResponseEntity<ApiResponse<BrandDetailResponse>> getBrandDetail(
 		@PathVariable
 		Long brandId) {
@@ -50,7 +48,7 @@ public class BrandController {
 	}
 
 	// 브랜드 생성
-	@PostMapping
+	@PostMapping("/seller/brands")
 	public ResponseEntity<ApiResponse<BrandResponse>> createBrand(
 		@RequestParam
 		Long sellerId,
@@ -62,7 +60,7 @@ public class BrandController {
 	}
 
 	// 브랜드 삭제 (소프트 딜리트)
-	@DeleteMapping("/{brandId}")
+	@DeleteMapping("/seller/brands/{brandId}")
 	public ResponseEntity<ApiResponse<Void>> deleteBrand(
 		@PathVariable
 		Long brandId) {
