@@ -1,0 +1,26 @@
+package com.kimkimkimjeonjeoni.domain.order.dto.response;
+
+import com.kimkimkimjeonjeoni.domain.order.calculator.OrderItemCalculation;
+
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+public class OrderPreviewItemResponse {
+	private final Long cartItemId;
+	private final OrderProductResponse product;
+	private final int quantity;
+	private final long productAmount;
+	private final long sellerDiscountAmount;
+
+	public static OrderPreviewItemResponse from(OrderItemCalculation item) {
+		return new OrderPreviewItemResponse(
+			item.getCartItem().getCartItemId(),
+			OrderProductResponse.from(item.getProduct()),
+			item.getQuantity(),
+			item.getProductAmount(),
+			item.getSellerDiscountAmount());
+	}
+}
