@@ -1,17 +1,27 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -44,10 +54,10 @@ public class Order {
 	private long totalProductAmount; // 주문 상품 금액 합계
 
 	@Column(nullable = false)
-	private long totalSellerDiscountAmount;      // 셀러 쿠폰 할인
+	private long totalSellerDiscountAmount; // 셀러 쿠폰 할인
 
 	@Column(nullable = false)
-	private long totalPlatformDiscountAmount;    // 플랫폼 쿠폰 할인
+	private long totalPlatformDiscountAmount; // 플랫폼 쿠폰 할인
 
 	@Column(nullable = false)
 	private long deliveryFee;
@@ -67,8 +77,8 @@ public class Order {
 
 	@Builder
 	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId,
-	              long totalProductAmount, long totalSellerDiscountAmount, long totalPlatformDiscountAmount,
-	              long deliveryFee, String deliveryAddress, Long platformCustomerCouponId) {
+		long totalProductAmount, long totalSellerDiscountAmount, long totalPlatformDiscountAmount,
+		long deliveryFee, String deliveryAddress, Long platformCustomerCouponId) {
 		this.orderNumber = orderNumber;
 		this.orderName = orderName;
 		this.thumbnailUrl = thumbnailUrl;
@@ -82,7 +92,6 @@ public class Order {
 		this.platformCustomerCouponId = platformCustomerCouponId;
 		validate();
 	}
-
 
 	public long getPaymentAmount() {
 		return totalProductAmount - getTotalDiscountAmount() + deliveryFee;

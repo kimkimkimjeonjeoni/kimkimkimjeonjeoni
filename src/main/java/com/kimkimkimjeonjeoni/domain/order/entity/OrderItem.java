@@ -1,18 +1,29 @@
 package com.kimkimkimjeonjeoni.domain.order.entity;
 
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
-
-import java.time.LocalDateTime;
 
 @Entity
 @Getter
@@ -63,7 +74,7 @@ public class OrderItem {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long sellerDiscountAmount,
-	                  long platformDiscountAmount, Long sellerCustomerCouponId) {
+		long platformDiscountAmount, Long sellerCustomerCouponId) {
 		this.orderId = orderId;
 		this.product = product;
 		this.quantity = quantity;
@@ -75,7 +86,7 @@ public class OrderItem {
 	}
 
 	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCustomerCouponId,
-	                               long sellerDiscountAmount, long platformDiscountAmount) {
+		long sellerDiscountAmount, long platformDiscountAmount) {
 		return OrderItem.builder()
 			.orderId(orderId)
 			.product(ProductSnapshot.from(info))
