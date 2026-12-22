@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
@@ -52,4 +53,18 @@ public class CustomerController {
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
+
+	// 비밀번호 변경
+	@PatchMapping("/password")
+	public ResponseEntity<ApiResponse<Void>> updatePassword(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CustomerPasswordUpdateRequest request) {
+		customerService.updatePassword(authUser, request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
 }
