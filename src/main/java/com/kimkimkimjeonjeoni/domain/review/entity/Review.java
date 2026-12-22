@@ -21,6 +21,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Review {
 
+	// rating 최소 최대 별점
 	private static final int MIN_RATING = 1;
 	private static final int MAX_RATING = 5;
 
@@ -28,7 +29,7 @@ public class Review {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "order_item_id", nullable = false)
+	@Column(name = "order_item_id", nullable = false, unique = true)
 	private Long orderItemId;
 
 	@Column(name = "product_id", nullable = false)
@@ -54,7 +55,9 @@ public class Review {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
-	public Review(Long productId, Long memberId, Integer rating, String content) {
+	public Review(Long orderItemId, Long productId, Long memberId, Integer rating, String content) {
+		validateRating(rating);
+		this.orderItemId = orderItemId;
 		this.productId = productId;
 		this.memberId = memberId;
 		this.rating = rating;
@@ -62,6 +65,7 @@ public class Review {
 	}
 
 	public void update(Integer rating, String content) {
+		validateRating(rating);
 		this.rating = rating;
 		this.content = content;
 	}
