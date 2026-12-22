@@ -1,0 +1,139 @@
+package com.kimkimkimjeonjeoni.domain.order.entity;
+
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Getter
+@Table(name = "order_items", indexes = {
+	@Index(name = "idx_oi_order_id", columnList = "order_id"),
+	@Index(name = "idx_oi_brand_id", columnList = "brand_id")
+})
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class OrderItem {
+
+	private static final int RETURN_PERIOD_DAYS = 7;
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(name = "order_id", nullable = false)
+	private Long orderId;
+
+	@Embedded
+	private ProductSnapshot product;
+
+	@Column(nullable = false)
+	private int quantity;
+
+	@Column(nullable = false)
+	@Enumerated(EnumType.STRING)
+	private OrderItemStatus status;
+
+	@Column(nullable = false)
+	private long sellerDiscountAmount;
+
+	@Column(nullable = false)
+	private long platformDiscountAmount;
+
+	private Long sellerCustomerCouponId;
+
+	private LocalDateTime deliveredAt;
+	private LocalDateTime confirmedAt;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
+
+	@Builder(access = AccessLevel.PRIVATE)
+	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long sellerDiscountAmount,
+		long platformDiscountAmount, Long sellerCustomerCouponId) {
+		this.orderId = orderId;
+		this.product = product;
+		this.quantity = quantity;
+		this.sellerDiscountAmount = sellerDiscountAmount;
+		this.platformDiscountAmount = platformDiscountAmount;
+		this.sellerCustomerCouponId = sellerCustomerCouponId;
+		this.status = OrderItemStatus.ORDERED;
+		validate();
+	}
+
+	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCustomerCouponId,
+		long sellerDiscountAmount, long platformDiscountAmount) {
+		return OrderItem.builder()
+			.orderId(orderId)
+			.product(ProductSnapshot.from(info))
+			.quantity(quantity)
+			.sellerDiscountAmount(sellerDiscountAmount)
+			.platformDiscountAmount(platformDiscountAmount)
+			.sellerCustomerCouponId(sellerCustomerCouponId)
+			.build();
+	}
+
+	public long getProductAmount() {
+		return product.getUnitPrice() * quantity;
+	}
+
+	public long getDiscountAmount() {
+		return sellerDiscountAmount + platformDiscountAmount;
+	}
+
+	public long getPaymentAmount() {
+		return getProductAmount() - getDiscountAmount();
+	}
+
+	public boolean isCancellable() {
+		return status.canTransitionTo(OrderItemStatus.CANCELLED);
+	}
+
+	public boolean isConfirmable() {
+		return status.canTransitionTo(OrderItemStatus.CONFIRMED);
+	}
+
+	public boolean isReturnable() {
+		return status.canTransitionTo(OrderItemStatus.RETURNED)
+			&& deliveredAt != null
+			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
+	}
+
+	// ==================================== Helper ================================================
+
+	private void validate() {
+		if (orderId == null || product == null) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
+		}
+		if (quantity <= 0) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_QUANTITY);
+		}
+		if (sellerDiscountAmount < 0 || platformDiscountAmount < 0 || getDiscountAmount() > getProductAmount()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+}
