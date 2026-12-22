@@ -23,11 +23,8 @@ public class AdminProductService {
 
 	private final ProductRepository productRepository;
 
-	// status 가 null 이면 전체 상태를 조회한다 (심사 대기 목록은 status=PENDING)
 	public PageResponse<AdminProductResponse> findProductList(ProductStatus status, Pageable pageable) {
-		Page<Product> products = status == null
-			? productRepository.findAllByDeletedAtIsNull(pageable)
-			: productRepository.findAllByStatusAndDeletedAtIsNull(status, pageable);
+		Page<Product> products = productRepository.findAllByStatusAndDeletedAtIsNull(status, pageable);
 		return PageResponse.from(products, AdminProductResponse::from);
 	}
 

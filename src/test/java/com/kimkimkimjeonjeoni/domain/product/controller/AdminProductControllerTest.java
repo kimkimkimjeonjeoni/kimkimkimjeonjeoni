@@ -27,6 +27,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.service.AdminProductService;
 
 @WebMvcTest(controllers = AdminProductController.class)
@@ -87,6 +88,15 @@ class AdminProductControllerTest {
 			.andExpect(jsonPath("$.validationErrors.length()").value(1));
 
 		then(adminProductService).should(never()).rejectProduct(any(), any());
+	}
+
+	@Test
+	@DisplayName("상태를 지정하지 않으면 승인 대기 상품 목록을 조회한다")
+	void findProductList_withoutStatus_defaultsToPending() throws Exception {
+		mockMvc.perform(get("/admin/products").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
+			.andExpect(status().isOk());
+
+		then(adminProductService).should().findProductList(eq(ProductStatus.PENDING), any());
 	}
 
 	@Test
