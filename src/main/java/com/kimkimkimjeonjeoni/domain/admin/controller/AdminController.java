@@ -1,52 +1,34 @@
 package com.kimkimkimjeonjeoni.domain.admin.controller;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
-import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
-import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
-import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
+import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-// 슈펴관리자만 접속 가능한 uri
+// 모든 관리자가 접속 가능한 uri
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/admin/accounts")
+@RequestMapping("/admin/me")
 public class AdminController {
 
 	private final AdminService adminService;
 
-	// 관리자 계정 생성 (super)
-	@PostMapping
-	public ResponseEntity<ApiResponse<AdminCreateResponse>> createAdmin(
-		@Valid
-		@RequestBody
-		AdminCreateRequest request) {
+	// 본인 조회
+	@GetMapping
+	public ResponseEntity<ApiResponse<AdminGetResponse>> findAdmin(
+		@AuthenticationPrincipal
+		AuthUser authUser) {
 
-		AdminCreateResponse response = adminService.createAdmin(request);
+		AdminGetResponse response = adminService.findAdmin(authUser);
 
-		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
-	}
-
-	// 관리자 비밀번호 초기화
-	@PostMapping("{adminId}/password-reset")
-	public ResponseEntity<ApiResponse<Void>> resetPassword(
-		@PathVariable
-		Long adminId,
-		@Valid
-		@RequestBody
-		AdminPasswordResetRequest request) {
-		adminService.resetPassword(adminId, request);
-
-		return ResponseEntity.ok(ApiResponse.ok());
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }
