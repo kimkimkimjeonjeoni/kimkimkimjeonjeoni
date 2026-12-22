@@ -19,7 +19,8 @@ public enum CouponErrorCode implements ErrorCode {
 	INVALID_COUPON_PERIOD("COUPON-008", "쿠폰 기간이 올바르지 않습니다.", 400),
 	INVALID_COUPON_ISSUER("COUPON-009", "플랫폼 쿠폰만 선착순 이벤트로 등록할 수 있습니다.", 400),
 	COUPON_EVENT_ALREADY_EXISTS("COUPON-010", "이미 이벤트가 등록된 쿠폰입니다.", 409),
-	INVALID_COUPON_EVENT_OPEN_AT("COUPON-011", "오픈 시각은 쿠폰 발급 기간 안이어야 합니다.", 400);
+	INVALID_COUPON_EVENT_OPEN_AT("COUPON-011", "오픈 시각은 쿠폰 발급 기간 안이어야 합니다.", 400),
+	COUPON_NOT_YET_VALID("COUPON-012", "아직 사용 기간이 시작되지 않은 쿠폰입니다.", 400);
 
 	private final String code;
 	private final String message;

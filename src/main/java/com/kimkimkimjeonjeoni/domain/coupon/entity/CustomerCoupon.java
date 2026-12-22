@@ -89,6 +89,9 @@ public class CustomerCoupon {
 		if (status == CustomerCouponStatus.EXPIRED || now.isAfter(expiresAt)) {
 			throw new BusinessException(CouponErrorCode.COUPON_EXPIRED);
 		}
+		if (now.isBefore(coupon.getValidStartAt())) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
+		}
 		this.status = CustomerCouponStatus.USED;
 		this.orderId = orderId;
 		this.usedAt = now;
