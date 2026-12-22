@@ -84,11 +84,12 @@ class CustomerProductControllerTest {
 	}
 
 	@Test
-	@DisplayName("고객이 아니면 고객 상품 목록을 조회할 수 없다 (403)")
-	void findProductList_bySeller_returns403() throws Exception {
-		mockMvc.perform(get("/customer/products").with(loginAs(2L, UserRole.SELLER)))
-			.andExpect(status().isForbidden())
-			.andExpect(jsonPath("$.code").value("AUTH-002"));
+	@DisplayName("상품 목록과 상세는 비로그인 사용자도 조회할 수 있다")
+	void findProductListAndDetail_withoutLogin_returns200() throws Exception {
+		mockMvc.perform(get("/customer/products"))
+			.andExpect(status().isOk());
+		mockMvc.perform(get("/customer/products/100"))
+			.andExpect(status().isOk());
 	}
 
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다

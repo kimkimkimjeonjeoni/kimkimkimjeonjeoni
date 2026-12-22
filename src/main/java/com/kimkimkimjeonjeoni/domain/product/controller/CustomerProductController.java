@@ -17,7 +17,7 @@ import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 
 import lombok.RequiredArgsConstructor;
 
-// /customer/** 는 SecurityConfig 에서 CUSTOMER 권한만 접근 가능
+// 상품 조회는 SecurityConfig 의 PUBLIC_GET_URLS 에 있어서 비로그인 사용자도 GET 으로 조회할 수 있다
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/customer/products")
