@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CategoryErrorCode;
 import com.kimkimkimjeonjeoni.domain.category.dto.request.CategoryCreateRequest;
+import com.kimkimkimjeonjeoni.domain.category.dto.request.CategoryUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryResponse;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryTreeResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
@@ -91,6 +92,57 @@ class CategoryServiceTest {
 	}
 
 	@Test
+	@DisplayName("카테고리 이름과 정렬 순서를 수정한다 (save 없이 변경 감지로 반영)")
+	void updateCategory_changesNameAndSortOrder() {
+		Category top = category(1L, "상의", null, 0);
+		Category middle = category(2L, "티셔츠", top, 0);
+		given(categoryRepository.findById(2L)).willReturn(Optional.of(middle));
+		given(categoryRepository.existsByParentIdAndNameAndIdNot(1L, "셔츠", 2L)).willReturn(false);
+
+		CategoryResponse response = categoryService.updateCategory(2L, updateRequest("셔츠", 5));
+
+		assertThat(response.getName()).isEqualTo("셔츠");
+		assertThat(response.getSortOrder()).isEqualTo(5);
+		assertThat(middle.getName()).isEqualTo("셔츠");
+		then(categoryRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("이름은 그대로 두고 정렬 순서만 바꾸면 자기 자신과는 중복으로 보지 않는다")
+	void updateCategory_sameNameOnlySortOrder_succeeds() {
+		Category top = category(1L, "상의", null, 0);
+		given(categoryRepository.findById(1L)).willReturn(Optional.of(top));
+		// 대분류는 parentId 가 null, 자기 자신(id 1)을 빼고 같은 이름이 있는지 확인한다
+		given(categoryRepository.existsByParentIdAndNameAndIdNot(null, "상의", 1L)).willReturn(false);
+
+		CategoryResponse response = categoryService.updateCategory(1L, updateRequest("상의", 3));
+
+		assertThat(response.getSortOrder()).isEqualTo(3);
+	}
+
+	@Test
+	@DisplayName("같은 상위 카테고리 아래 다른 카테고리와 이름이 겹치게 수정할 수 없다")
+	void updateCategory_duplicateName_throwsConflict() {
+		Category top = category(1L, "상의", null, 0);
+		Category middle = category(2L, "티셔츠", top, 0);
+		given(categoryRepository.findById(2L)).willReturn(Optional.of(middle));
+		given(categoryRepository.existsByParentIdAndNameAndIdNot(1L, "셔츠", 2L)).willReturn(true);
+
+		assertThatThrownBy(() -> categoryService.updateCategory(2L, updateRequest("셔츠", 0)))
+			.extracting("errorCode").isEqualTo(CategoryErrorCode.DUPLICATE_CATEGORY_NAME);
+		assertThat(middle.getName()).isEqualTo("티셔츠");
+	}
+
+	@Test
+	@DisplayName("없는 카테고리를 수정하면 404 에러를 던진다")
+	void updateCategory_notFound_throwsNotFound() {
+		given(categoryRepository.findById(99L)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> categoryService.updateCategory(99L, updateRequest("셔츠", 0)))
+			.extracting("errorCode").isEqualTo(CategoryErrorCode.CATEGORY_NOT_FOUND);
+	}
+
+	@Test
 	@DisplayName("하위 카테고리가 있으면 삭제할 수 없다")
 	void removeCategory_withChildren_throwsConflict() {
 		given(categoryRepository.findById(1L)).willReturn(Optional.of(category(1L, "상의", null, 0)));
@@ -126,6 +178,13 @@ class CategoryServiceTest {
 		Category category = Category.create(name, parent, sortOrder);
 		ReflectionTestUtils.setField(category, "id", id);
 		return category;
+	}
+
+	private CategoryUpdateRequest updateRequest(String name, int sortOrder) {
+		CategoryUpdateRequest request = new CategoryUpdateRequest();
+		ReflectionTestUtils.setField(request, "name", name);
+		ReflectionTestUtils.setField(request, "sortOrder", sortOrder);
+		return request;
 	}
 
 	private CategoryCreateRequest createRequest(String name, Long parentId) {
