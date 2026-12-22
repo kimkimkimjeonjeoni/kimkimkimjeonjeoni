@@ -59,7 +59,7 @@ public class AdminAuthService {
 		}
 
 		// 4. 활성 상태 -> 토큰 발급
-		String accessToken = jwtUtil.createAccessToken(admin.getId(), UserRole.ADMIN);
+		String accessToken = jwtUtil.createAdminAccessToken(admin.getId(), admin.getRole());
 		// TODO: refresh token redis 저장
 		String refreshToken = jwtUtil.createRefreshToken(admin.getId(), UserRole.ADMIN);
 
