@@ -51,7 +51,7 @@ class AdminProductControllerTest {
 		mockMvc.perform(patch("/admin/products/100/approve").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
 			.andExpect(status().isOk());
 
-		then(adminProductService).should().approveProduct(100L);
+		then(adminProductService).should().approveProduct(ADMIN_ID, 100L);
 	}
 
 	@Test
@@ -61,13 +61,13 @@ class AdminProductControllerTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("AUTH-002"));
 
-		then(adminProductService).should(never()).approveProduct(any());
+		then(adminProductService).should(never()).approveProduct(any(), any());
 	}
 
 	@Test
 	@DisplayName("이미 심사가 끝난 상품을 승인하면 409를 반환한다")
 	void approveProduct_notPending_returns409() throws Exception {
-		given(adminProductService.approveProduct(100L))
+		given(adminProductService.approveProduct(ADMIN_ID, 100L))
 			.willThrow(new BusinessException(ProductErrorCode.PRODUCT_NOT_PENDING));
 
 		mockMvc.perform(patch("/admin/products/100/approve").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
@@ -87,7 +87,7 @@ class AdminProductControllerTest {
 			.andExpect(jsonPath("$.code").value("COMMON-001"))
 			.andExpect(jsonPath("$.validationErrors.length()").value(1));
 
-		then(adminProductService).should(never()).rejectProduct(any(), any());
+		then(adminProductService).should(never()).rejectProduct(any(), any(), any());
 	}
 
 	@Test

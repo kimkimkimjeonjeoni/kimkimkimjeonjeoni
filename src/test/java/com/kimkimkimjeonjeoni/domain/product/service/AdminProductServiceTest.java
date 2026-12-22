@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
 
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -21,16 +23,22 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductRejectRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.entity.ProductReviewHistory;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductReviewHistoryRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AdminProductServiceTest {
 
 	private static final Long PRODUCT_ID = 100L;
+	private static final Long ADMIN_ID = 9L;
 
 	@Mock
 	private ProductRepository productRepository;
+
+	@Mock
+	private ProductReviewHistoryRepository productReviewHistoryRepository;
 
 	@InjectMocks
 	private AdminProductService adminProductService;
@@ -40,10 +48,15 @@ class AdminProductServiceTest {
 	void approveProduct_pendingProduct_becomesApproved() {
 		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
 
-		AdminProductResponse response = adminProductService.approveProduct(PRODUCT_ID);
+		AdminProductResponse response = adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID);
 
 		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
 		assertThat(response.getRejectReason()).isNull();
+		ProductReviewHistory history = savedHistory();
+		assertThat(history.getProductId()).isEqualTo(PRODUCT_ID);
+		assertThat(history.getAdminId()).isEqualTo(ADMIN_ID);
+		assertThat(history.getResult()).isEqualTo(ProductStatus.APPROVED);
+		assertThat(history.getRejectReason()).isNull();
 	}
 
 	@Test
@@ -51,10 +64,15 @@ class AdminProductServiceTest {
 	void rejectProduct_pendingProduct_savesReason() {
 		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
 
-		AdminProductResponse response = adminProductService.rejectProduct(PRODUCT_ID, rejectRequest("이미지 불량"));
+		AdminProductResponse response = adminProductService.rejectProduct(ADMIN_ID, PRODUCT_ID,
+			rejectRequest("이미지 불량"));
 
 		assertThat(response.getStatus()).isEqualTo(ProductStatus.REJECTED);
 		assertThat(response.getRejectReason()).isEqualTo("이미지 불량");
+		ProductReviewHistory history = savedHistory();
+		assertThat(history.getAdminId()).isEqualTo(ADMIN_ID);
+		assertThat(history.getResult()).isEqualTo(ProductStatus.REJECTED);
+		assertThat(history.getRejectReason()).isEqualTo("이미지 불량");
 	}
 
 	@Test
@@ -64,11 +82,12 @@ class AdminProductServiceTest {
 		approved.approve();
 		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(approved));
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
-		assertThatThrownBy(() -> adminProductService.rejectProduct(PRODUCT_ID, rejectRequest("사유")))
+		assertThatThrownBy(() -> adminProductService.rejectProduct(ADMIN_ID, PRODUCT_ID, rejectRequest("사유")))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
 		assertThat(approved.getStatus()).isEqualTo(ProductStatus.APPROVED);
+		then(productReviewHistoryRepository).should(never()).save(any());
 	}
 
 	@Test
@@ -78,7 +97,7 @@ class AdminProductServiceTest {
 		rejected.reject("이미지 불량");
 		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(rejected));
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
 	}
 
@@ -87,7 +106,7 @@ class AdminProductServiceTest {
 	void approveProduct_missingProduct_throwsNotFound() {
 		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
@@ -114,5 +133,11 @@ class AdminProductServiceTest {
 		ProductRejectRequest request = new ProductRejectRequest();
 		ReflectionTestUtils.setField(request, "reason", reason);
 		return request;
+	}
+
+	private ProductReviewHistory savedHistory() {
+		ArgumentCaptor<ProductReviewHistory> captor = ArgumentCaptor.forClass(ProductReviewHistory.class);
+		then(productReviewHistoryRepository).should().save(captor.capture());
+		return captor.getValue();
 	}
 }
