@@ -11,8 +11,10 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductRejectRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.entity.ProductReviewHistory;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductReviewHistoryRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,23 +24,27 @@ import lombok.RequiredArgsConstructor;
 public class AdminProductService {
 
 	private final ProductRepository productRepository;
+	private final ProductReviewHistoryRepository productReviewHistoryRepository;
 
 	public PageResponse<AdminProductResponse> findProductList(ProductStatus status, Pageable pageable) {
 		Page<Product> products = productRepository.findAllByStatusAndDeletedAtIsNull(status, pageable);
 		return PageResponse.from(products, AdminProductResponse::from);
 	}
 
+	// 상태 변경과 심사 이력 저장은 한 트랜잭션이라 둘 중 하나만 반영되는 일은 없다
 	@Transactional
-	public AdminProductResponse approveProduct(Long productId) {
+	public AdminProductResponse approveProduct(Long adminId, Long productId) {
 		Product product = findPendingProduct(productId);
 		product.approve();
+		productReviewHistoryRepository.save(ProductReviewHistory.approved(productId, adminId));
 		return AdminProductResponse.from(product);
 	}
 
 	@Transactional
-	public AdminProductResponse rejectProduct(Long productId, ProductRejectRequest request) {
+	public AdminProductResponse rejectProduct(Long adminId, Long productId, ProductRejectRequest request) {
 		Product product = findPendingProduct(productId);
 		product.reject(request.getReason());
+		productReviewHistoryRepository.save(ProductReviewHistory.rejected(productId, adminId, request.getReason()));
 		return AdminProductResponse.from(product);
 	}
 
