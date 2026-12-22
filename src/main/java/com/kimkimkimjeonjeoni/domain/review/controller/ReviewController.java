@@ -36,9 +36,11 @@ public class ReviewController {
 	// 리뷰 작성
 	@PostMapping("/reviews")
 	public ResponseEntity<ApiResponse<ReviewResponse>> createReview(
-		@AuthenticationPrincipal AuthUser authUser,
-		@Valid @RequestBody CreateReviewRequest request
-	) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CreateReviewRequest request) {
 		ReviewResponse response = reviewService.createReview(authUser.getId(), request);
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.body(ApiResponse.created(response));
@@ -47,37 +49,43 @@ public class ReviewController {
 	// 리뷰 조회
 	@GetMapping("/products/{productId}/reviews")
 	public ResponseEntity<ApiResponse<Page<ReviewResponse>>> getProductReviews(
-		@PathVariable Long productId,
-		@PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
-	) {
+		@PathVariable
+		Long productId,
+		@PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
+		Pageable pageable) {
 		return ResponseEntity.ok(ApiResponse.ok(reviewService.getProductReviews(productId, pageable)));
 	}
 
 	// 내 리뷰 조회
 	@GetMapping("/reviews/me")
 	public ResponseEntity<ApiResponse<Page<ReviewResponse>>> getMyReviews(
-		@AuthenticationPrincipal AuthUser authUser,
-		@PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
-	) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC)
+		Pageable pageable) {
 		return ResponseEntity.ok(ApiResponse.ok(reviewService.getMyReviews(authUser.getId(), pageable)));
 	}
 
 	// 리뷰 수정
 	@PatchMapping("/reviews/{reviewId}")
 	public ResponseEntity<ApiResponse<ReviewResponse>> updateReview(
-		@AuthenticationPrincipal AuthUser authUser,
-		@PathVariable Long reviewId,
-		@Valid @RequestBody UpdateReviewRequest request
-	) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long reviewId,
+		@Valid
+		@RequestBody
+		UpdateReviewRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok(reviewService.updateReview(authUser.getId(), reviewId, request)));
 	}
 
 	// 리뷰 삭제
 	@DeleteMapping("/reviews/{reviewId}")
 	public ResponseEntity<ApiResponse<Void>> deleteReview(
-		@AuthenticationPrincipal AuthUser authUser,
-		@PathVariable Long reviewId
-	) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long reviewId) {
 		reviewService.deleteReview(authUser.getId(), reviewId);
 		return ResponseEntity.ok(ApiResponse.ok());
 	}

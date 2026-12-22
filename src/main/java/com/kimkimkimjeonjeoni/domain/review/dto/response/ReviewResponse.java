@@ -26,8 +26,7 @@ public class ReviewResponse {
 		Integer rating,
 		String content,
 		LocalDateTime createdAt,
-		LocalDateTime updatedAt
-	) {
+		LocalDateTime updatedAt) {
 		this.id = id;
 		this.orderItemId = orderItemId;
 		this.productId = productId;
@@ -47,7 +46,6 @@ public class ReviewResponse {
 			review.getRating(),
 			review.getContent(),
 			review.getCreatedAt(),
-			review.getUpdatedAt()
-		);
+			review.getUpdatedAt());
 	}
 }

@@ -33,8 +33,7 @@ public class ReviewService {
 			request.getProductId(),
 			memberId,
 			request.getRating(),
-			request.getContent()
-		);
+			request.getContent());
 
 		Review saved = reviewRepository.save(review);
 		return ReviewResponse.from(saved);

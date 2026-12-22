@@ -1,7 +1,5 @@
 package com.kimkimkimjeonjeoni.domain.review.exception;
 
-import org.springframework.http.HttpStatus;
-
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 
 import lombok.Getter;
@@ -19,4 +17,3 @@ public enum ReviewErrorCode implements ErrorCode {
 	private final String message;
 	private final int status;
 }
-
