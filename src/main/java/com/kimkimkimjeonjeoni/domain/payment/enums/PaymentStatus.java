@@ -23,8 +23,7 @@ public enum PaymentStatus {
 		READY, Set.of(PAID, FAILED),
 		FAILED, Set.of(READY),
 		PAID, Set.of(PARTIALLY_CANCELLED, CANCELLED),
-		PARTIALLY_CANCELLED, Set.of(PARTIALLY_CANCELLED, CANCELLED)
-	);
+		PARTIALLY_CANCELLED, Set.of(PARTIALLY_CANCELLED, CANCELLED));
 
 	public boolean canTransitionTo(PaymentStatus next) {
 		return NEXT.getOrDefault(this, Set.of()).contains(next);

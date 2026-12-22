@@ -22,11 +22,8 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Getter
-@Table(
-	name = "claim_items",
-	uniqueConstraints = @UniqueConstraint(name = "uk_ci_claim_order_item", columnNames = {"claim_id", "order_item_id"}),
-	indexes = @Index(name = "idx_ci_order_item_id", columnList = "order_item_id")
-)
+@Table(name = "claim_items", uniqueConstraints = @UniqueConstraint(name = "uk_ci_claim_order_item", columnNames = {
+	"claim_id", "order_item_id"}), indexes = @Index(name = "idx_ci_order_item_id", columnList = "order_item_id"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ClaimItem {
 	@Id

@@ -26,14 +26,11 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Getter
-@Table(
-	name = "claims",
-	indexes = {
-		@Index(name = "idx_clm_order_id", columnList = "order_id"),
-		@Index(name = "idx_clm_user_created", columnList = "user_id, created_at"),
-		@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
-	}
-)
+@Table(name = "claims", indexes = {
+	@Index(name = "idx_clm_order_id", columnList = "order_id"),
+	@Index(name = "idx_clm_user_created", columnList = "user_id, created_at"),
+	@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
+})
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
 	@Id
