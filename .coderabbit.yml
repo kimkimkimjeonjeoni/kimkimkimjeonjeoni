@@ -10,6 +10,8 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # push할 때마다 다시 리뷰하지 않는다 (필요하면 @coderabbitai review)
+    auto_incremental_review: false
     # 기본 브랜치(develop)는 자동 포함, main과 release로 가는 PR도 리뷰한다
     base_branches:
       - "^main$"
@@ -27,6 +29,19 @@ reviews:
       mode: warning
     issue_assessment:
       mode: warning
+
+  # 코드레빗이 코드를 직접 고치는 기능은 쓰지 않는다
+  finishing_touches:
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
 
   path_filters:
     - "!gradlew"
