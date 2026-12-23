@@ -160,7 +160,7 @@ class BrandServiceTest {
 	void restoreBrand_restoresDeletedBrand() {
 		// given
 		Long sellerId = 1L;
- 		Brand brand = Brand.create("나이키", sellerId);
+		Brand brand = Brand.create("나이키", sellerId);
 		brand.softDelete();
 		given(brandRepository.findBySellerId(sellerId)).willReturn(Optional.of(brand));
 

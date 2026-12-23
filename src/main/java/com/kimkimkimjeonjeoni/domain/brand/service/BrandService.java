@@ -69,6 +69,7 @@ public class BrandService {
 		brand.restore();
 		return BrandResponse.from(brand);
 	}
+
 	// 삭제되지 않고 Not Null인 브랜드 조회
 	private Brand findActiveBrand(Long brandId) {
 		return brandRepository.findByIdAndDeletedAtIsNull(brandId)
