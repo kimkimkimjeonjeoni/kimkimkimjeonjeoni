@@ -2,16 +2,20 @@ package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.time.LocalDateTime;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponIssueResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
@@ -26,6 +30,14 @@ public class CustomerCouponService {
 	private final CouponRepository couponRepository;
 	private final CouponEventRepository couponEventRepository;
 	private final CustomerCouponRepository customerCouponRepository;
+
+	// 선착순 쿠폰 목록: 발급 중지되지 않았고 발급 기간이 끝나지 않은 이벤트 (오픈 예정, 소진 포함)
+	public PageResponse<CustomerCouponEventListResponse> findCouponEventList(Pageable pageable) {
+		return PageResponse.from(
+			couponEventRepository.findByCouponStatusAndCouponIssueEndAtAfter(CouponStatus.ACTIVE, LocalDateTime.now(),
+				pageable),
+			CustomerCouponEventListResponse::from);
+	}
 
 	// 선착순 쿠폰 발급
 	// REPEATABLE READ면 락 전에 만든 스냅샷 때문에 다른 요청이 커밋한 발급 행을 못 봐서 중복 확인을 놓친다
