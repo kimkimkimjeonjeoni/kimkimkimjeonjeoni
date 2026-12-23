@@ -145,6 +145,10 @@ public class Product {
 		return stock == 0;
 	}
 
+	public boolean isPending() {
+		return status == ProductStatus.PENDING;
+	}
+
 	public boolean isDeleted() {
 		return deletedAt != null;
 	}
