@@ -32,7 +32,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 
-// 슈펴관리자만 접속 가능한 uri
+// 슈퍼관리자만 접속 가능한 uri
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/admin/accounts")
@@ -55,7 +55,7 @@ public class AdminAccountController {
 	}
 
 	// 관리자 비밀번호 초기화
-	@PostMapping("{adminId}/password-reset")
+	@PostMapping("/{adminId}/password-reset")
 	public ResponseEntity<ApiResponse<Void>> resetPassword(
 		@AuthenticationPrincipal
 		AuthUser authUser,
@@ -100,7 +100,7 @@ public class AdminAccountController {
 	}
 
 	// 관리자 활성/ 비활성
-	@PatchMapping("/{adminId}/active")
+	@PatchMapping("/{adminId}/status")
 	public ResponseEntity<ApiResponse<AdminStatusUpdateResponse>> updateStatus(
 		@AuthenticationPrincipal
 		AuthUser authUser,
