@@ -16,10 +16,6 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
 
 	boolean existsByName(String name);
 
-	boolean existsByNameAndDeletedAtIsNull(String name);
-
-	boolean existsBySellerIdAndDeletedAtIsNull(Long sellerId);
-
 	boolean existsBySellerId(Long sellerId);
 
 	Optional<Brand> findBySellerId(Long sellerId);
