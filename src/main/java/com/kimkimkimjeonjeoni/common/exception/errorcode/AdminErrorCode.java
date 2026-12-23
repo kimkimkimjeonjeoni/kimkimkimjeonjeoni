@@ -1,0 +1,19 @@
+package com.kimkimkimjeonjeoni.common.exception.errorcode;
+
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum AdminErrorCode implements ErrorCode {
+
+	ADMIN_NOT_FOUND("ADMIN-001", "관리자를 찾을 수 없습니다.", 404),
+	INACTIVE_ADMIN("ADMIN-002", "비활성화된 관리자 계정입니다.", 403);
+
+	private final String code;
+	private final String message;
+	private final int status;
+
+}
