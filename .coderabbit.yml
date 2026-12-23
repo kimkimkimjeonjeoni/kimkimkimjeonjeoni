@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+tone_instructions: "한국어 존댓말로 간결하게 리뷰한다. 왜 문제인지와 수정 방법을 함께 적고, 팀 규칙 위반과 개인 취향을 구분한다."
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    # 기본 브랜치(develop)는 자동 포함, main과 release로 가는 PR도 리뷰한다
+    base_branches:
+      - "^main$"
+      - "^release/"
+
+  # 모두 경고만 하고 머지는 막지 않는다
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: |
+        "[Feat] 로그인 API 구현" 형식이어야 한다.
+        prefix는 Feat, Fix, Refactor, Test, Docs, Chore 중 하나이고 대괄호로 감싼다.
+        대괄호 뒤에 띄어쓰기 한 칸을 두고 작업 내용을 적는다.
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+
+  path_filters:
+    - "!gradlew"
+    - "!gradlew.bat"
+    - "!gradle/wrapper/**"
+    - "!config/checkstyle/**"
+    - "!config/formatter/**"
+    - "!config/intellij/**"
+
+  path_instructions:
+    - path: "src/main/java/**/*.java"
+      instructions: |
+        Java 17, Spring Boot 4 기반 쇼핑몰 백엔드다.
+        포맷, 들여쓰기, import 순서는 CI의 Spotless와 Checkstyle이 검사하므로 지적하지 않는다.
+        버그, 보안, 동시성, 트랜잭션 문제를 우선한다.
+        도메인 코드는 domain/{도메인} 아래 controller, service, repository, entity, dto(request, response), enums로 나눈다.
+        메서드는 동사로 시작한다: 조회 find(목록은 findOrderList 형태), 생성 create, 수정 update, 삭제 remove(소프트 삭제 포함), 전체 삭제 clear, 검증 validate(실패하면 예외), 존재 확인 exists.
+        상태 변경은 complete, cancel, refund, deduct, restore 등을 쓰고, boolean 메서드는 is, has, can으로 시작한다.
+        Spring Data 쿼리 메서드와 프레임워크가 정한 메서드 이름에는 이 규칙을 적용하지 않는다.
+        도메인 예외는 도메인별 ErrorCode enum과 BusinessException으로 던지는지 확인한다.
+        ErrorCode에는 HTTP 상태와 메시지를 함께 정의하고, common/exception/errorcode에 둔다.
+        도메인 예외용 핸들러를 GlobalExceptionHandler에 새로 추가하지 않는다.
+
+    - path: "src/main/java/**/controller/**"
+      instructions: |
+        요청 검증과 응답 변환만 하고, 비즈니스 로직은 Service에 둔다.
+        플랫폼 관리자용은 Admin, 셀러용은 Seller 접두사를 클래스 이름에 붙인다.
+        URL 자원은 복수형, 여러 단어는 kebab-case로 쓰고, 동작은 HTTP 메서드로 구분한다.
+        관리자는 /admin, 셀러는 /seller, 고객은 /customer로 시작한다. SecurityConfig의 PUBLIC_GET_URLS에 있는 공개 조회 URL은 예외다.
+        경로 변수는 {id}가 아니라 {productId}처럼 구체적으로 쓴다.
+        응답은 ApiResponse로 감싸고, 페이지 응답은 PageResponse를 쓰는지 확인한다.
+        요청 본문에 @Valid가 빠지지 않았는지 확인한다.
+        로그인 사용자 ID는 요청 값이 아니라 @AuthenticationPrincipal AuthUser에서 꺼내야 한다.
+        새 URL이 SecurityConfig의 권한 규칙과 맞는지 확인한다.
+
+    - path: "src/main/java/**/service/**"
+      instructions: |
+        클래스에는 @Transactional(readOnly = true), 쓰기 메서드에는 @Transactional이 있는지 확인한다.
+        다른 사용자의 주문, 장바구니, 상품 등에 접근하면 존재 여부를 숨기도록 403이 아니라 404로 응답하는지 확인한다.
+        재고, 쿠폰 발급 수량, 좋아요 수처럼 동시에 바뀌는 값은 락이나 원자적 UPDATE로 처리하는지 확인한다.
+        N+1 쿼리 가능성을 확인한다.
+
+    - path: "src/main/java/**/entity/**"
+      instructions: |
+        @Setter와 @Data는 금지한다. 값 변경은 order.cancel()처럼 의미 있는 메서드로 한다.
+        기본 생성자는 @NoArgsConstructor(access = AccessLevel.PROTECTED)로 둔다.
+        생성은 @Builder 또는 정적 팩토리 메서드로 하고, 정적 팩토리 안에서는 빌더를 쓴다.
+        enum 컬럼은 @Enumerated(EnumType.STRING)으로 저장한다.
+        연관관계는 ID 참조가 기본이다. @ManyToOne은 LAZY로 하고, 양방향은 꼭 필요할 때만 쓴다.
+        테이블은 snake_case 복수형, 컬럼은 snake_case, 엔티티는 PascalCase 단수형이다.
+        BaseEntity는 만들지 않기로 했다. 생성·수정 시각은 필요한 엔티티에 직접 두며, BaseEntity 도입이나 상속을 제안하지 않는다.
+
+    - path: "src/main/java/**/dto/**"
+      instructions: |
+        record 대신 class를 쓰고, 이름은 CouponCreateRequest처럼 도메인 + 동작 + Request/Response로 짓는다.
+        Request는 @Getter와 @NoArgsConstructor를 쓰고, 필요한 검증 애너테이션(@NotBlank, @NotNull, @Min 등)이 있는지 확인한다.
+        Response는 @Getter를 쓰고, 엔티티를 변환할 때는 정적 팩토리 메서드 from을 쓴다.
+        엔티티를 그대로 노출하거나 비밀번호 같은 민감 정보를 Response에 넣지 않는다.
+
+    - path: "src/main/java/**/repository/**"
+      instructions: |
+        소프트 삭제되는 엔티티는 조회할 때 deletedAt 조건이 빠지지 않았는지 확인한다.
+        락 조회와 벌크 UPDATE가 올바른지, 필요한 인덱스가 있는지 확인한다.
+
+    - path: "src/main/java/**/payment/**"
+      instructions: |
+        결제 금액을 서버의 주문 금액과 대조하는지, 중복 요청과 웹훅 재전송에도 한 번만 처리되는지 확인한다.
+        PortOne 웹훅 서명 검증과 취소 금액 초과 여부를 확인한다.
+
+    - path: "src/main/java/**/security/**"
+      instructions: |
+        인증 우회, 권한 규칙의 순서, 공개 URL이 의도보다 넓어지는 문제를 확인한다.
+        토큰, 비밀번호, 비밀 키가 로그에 남지 않는지 확인한다.
+
+    - path: "src/main/resources/**"
+      instructions: |
+        비밀 값이 직접 적히지 않고 환경 변수로 참조되는지 확인한다.
+        운영 설정의 ddl-auto가 validate에서 바뀌면 반드시 지적한다.
+
+    - path: "src/test/**/*.java"
+      instructions: |
+        성공 경로뿐 아니라 예외와 권한 실패도 검증하는지 확인한다.
+        사소한 스타일은 지적하지 않는다.
+
+chat:
+  auto_reply: true
