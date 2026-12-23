@@ -1,0 +1,128 @@
+package com.kimkimkimjeonjeoni.domain.timesale.service;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCurrentResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleProductResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
+import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
+import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class TimeSaleService {
+
+	private final TimeSaleRepository timeSaleRepository;
+	private final TimeSaleProductRepository timeSaleProductRepository;
+	private final ProductRepository productRepository;
+
+	// 타임세일 등록 (타임세일 1개 + 상품 여러 개)
+	@Transactional
+	public TimeSaleCreateResponse createTimeSale(Long adminId, TimeSaleCreateRequest request) {
+		if (!request.getStartAt().isBefore(request.getEndAt())) {
+			throw new BusinessException(TimeSaleErrorCode.INVALID_TIME_SALE_PERIOD);
+		}
+		validateDuplicateProduct(request.getProducts());
+		validateSalePrice(request.getProducts());
+
+		TimeSale timeSale = timeSaleRepository.save(
+			TimeSale.create(request.getName(), request.getStartAt(), request.getEndAt(), adminId));
+
+		List<TimeSaleProduct> timeSaleProducts = request.getProducts().stream()
+			.map(product -> TimeSaleProduct.create(timeSale, product.getProductId(), product.getLimitQuantity(),
+				product.getSalePrice()))
+			.toList();
+		timeSaleProductRepository.saveAll(timeSaleProducts);
+
+		return TimeSaleCreateResponse.from(timeSale);
+	}
+
+	// 타임세일 목록 (최신 등록순, 페이징)
+	public PageResponse<TimeSaleListResponse> findTimeSaleList(Pageable pageable) {
+		return PageResponse.from(timeSaleRepository.findAll(pageable), TimeSaleListResponse::from);
+	}
+
+	// 진행 중 타임세일 (startAt <= now <= endAt) + 상품별 남은 수량
+	public List<TimeSaleCurrentResponse> findCurrentTimeSaleList() {
+		LocalDateTime now = LocalDateTime.now();
+		List<TimeSale> timeSales = timeSaleRepository.findAllByStartAtLessThanEqualAndEndAtGreaterThanEqual(now, now);
+		if (timeSales.isEmpty()) {
+			return List.of();
+		}
+
+		List<Long> timeSaleIds = timeSales.stream().map(TimeSale::getId).toList();
+		List<TimeSaleProduct> timeSaleProducts = timeSaleProductRepository.findAllByTimeSaleIdIn(timeSaleIds);
+		Set<Long> visibleProductIds = findVisibleProductIds(timeSaleProducts);
+		Map<Long, List<TimeSaleProductResponse>> productsByTimeSaleId = timeSaleProducts.stream()
+			.filter(product -> visibleProductIds.contains(product.getProductId()))
+			.collect(Collectors.groupingBy(product -> product.getTimeSale().getId(),
+				Collectors.mapping(TimeSaleProductResponse::from, Collectors.toList())));
+
+		return timeSales.stream()
+			.map(timeSale -> TimeSaleCurrentResponse.of(timeSale,
+				productsByTimeSaleId.getOrDefault(timeSale.getId(), List.of())))
+			.toList();
+	}
+
+	// 고객에게 보여줄 수 있는 상품(승인됨, 삭제 안 됨)의 ID만 고른다 (상품은 IN 한 번으로 조회)
+	// 등록 후 상품이 삭제되거나 승인이 취소될 수 있어서 조회할 때마다 현재 상태로 거른다
+	private Set<Long> findVisibleProductIds(List<TimeSaleProduct> timeSaleProducts) {
+		List<Long> productIds = timeSaleProducts.stream().map(TimeSaleProduct::getProductId).distinct().toList();
+		return productRepository.findAllById(productIds).stream()
+			.filter(product -> !product.isDeleted() && product.getStatus() == ProductStatus.APPROVED)
+			.map(Product::getId)
+			.collect(Collectors.toSet());
+	}
+
+	// 상품이 있는지, 타임세일 가격이 상품 가격보다 낮은지 확인 (상품은 IN 한 번으로 조회)
+	private void validateSalePrice(List<TimeSaleProductCreateRequest> products) {
+		List<Long> productIds = products.stream().map(TimeSaleProductCreateRequest::getProductId).toList();
+		Map<Long, Product> productById = productRepository.findAllById(productIds).stream()
+			.collect(Collectors.toMap(Product::getId, Function.identity()));
+
+		for (TimeSaleProductCreateRequest request : products) {
+			Product product = productById.get(request.getProductId());
+			if (product == null || product.isDeleted()) {
+				throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+			}
+			if (request.getSalePrice() >= product.getPrice()) {
+				throw new BusinessException(TimeSaleErrorCode.INVALID_SALE_PRICE);
+			}
+		}
+	}
+
+	// 요청 안에 같은 상품이 두 번 들어왔는지 확인
+	private void validateDuplicateProduct(List<TimeSaleProductCreateRequest> products) {
+		Set<Long> productIds = new HashSet<>();
+		for (TimeSaleProductCreateRequest product : products) {
+			if (!productIds.add(product.getProductId())) {
+				throw new BusinessException(TimeSaleErrorCode.DUPLICATE_TIME_SALE_PRODUCT);
+			}
+		}
+	}
+}

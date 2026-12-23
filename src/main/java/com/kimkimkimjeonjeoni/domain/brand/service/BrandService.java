@@ -6,12 +6,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.BrandErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.dto.request.BrandCreateRequest;
 import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandDetailResponse;
 import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandResponse;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
-import com.kimkimkimjeonjeoni.domain.brand.exception.BrandErrorCode;
 import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -41,8 +41,9 @@ public class BrandService {
 	public BrandResponse createBrand(Long sellerId, BrandCreateRequest request) {
 		String normalizedName = request.getName().trim();
 		validateDuplicateNameForCreate(normalizedName);
+		validateSellerBrandLimit(sellerId);
 
-		Brand brand = new Brand(normalizedName, sellerId);
+		Brand brand = Brand.create(normalizedName, sellerId);
 		Brand saved = brandRepository.save(brand);
 		return BrandResponse.from(saved);
 	}
@@ -65,11 +66,16 @@ public class BrandService {
 			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
 	}
 
-	// 생성시 중복 브랜드명 검증
+	// 생성시 중복 브랜드명 검증(+ 과거 삭제된 브랜드명까지 고려)
 	private void validateDuplicateNameForCreate(String name) {
-		if (brandRepository.existsByNameAndDeletedAtIsNull(name)) {
+		if (brandRepository.countByNameIncludingDeleted(name) > 0) {
 			throw new BusinessException(BrandErrorCode.DUPLICATE_BRAND_NAME);
 		}
 	}
 
+	private void validateSellerBrandLimit(Long sellerId) {
+		if (brandRepository.existsBySellerIdAndDeletedAtIsNull(sellerId)) {
+			throw new BusinessException(BrandErrorCode.BRAND_ALREADY_EXISTS);
+		}
+	}
 }

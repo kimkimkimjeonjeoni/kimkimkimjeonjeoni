@@ -12,12 +12,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@Table(name = "brand")
+@Table(name = "brands")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Brand {
 
@@ -28,7 +29,7 @@ public class Brand {
 	@Column(name = "name", nullable = false, unique = true, length = 50)
 	private String name;
 
-	@Column(name = "seller_id", nullable = false)
+	@Column(name = "seller_id", nullable = false, unique = true)
 	private Long sellerId;
 
 	@CreationTimestamp
@@ -42,9 +43,17 @@ public class Brand {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
-	public Brand(String name, Long sellerId) {
+	@Builder
+	private Brand(String name, Long sellerId) {
 		this.name = name;
 		this.sellerId = sellerId;
+	}
+
+	public static Brand create(String name, Long sellerId) {
+		return Brand.builder()
+			.name(name)
+			.sellerId(sellerId)
+			.build();
 	}
 
 	public boolean isDeleted() {

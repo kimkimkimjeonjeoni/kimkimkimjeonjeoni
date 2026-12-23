@@ -29,8 +29,8 @@ class SellerBrandRepositoryTest {
 	@Test
 	@DisplayName("Brand.sellerId 로 셀러의 브랜드를 찾고, 다른 셀러의 브랜드는 찾지 않는다")
 	void findBrandIdBySellerId_returnsOwnBrand() {
-		Brand brand = brandRepository.save(new Brand("브랜드조회테스트zq1", SELLER_ID));
-		brandRepository.save(new Brand("브랜드조회테스트zq2", SELLER_ID + 1));
+		Brand brand = brandRepository.save(Brand.create("브랜드조회테스트zq1", SELLER_ID));
+		brandRepository.save(Brand.create("브랜드조회테스트zq2", SELLER_ID + 1));
 
 		assertThat(sellerBrandRepository.findBrandIdBySellerId(SELLER_ID)).contains(brand.getId());
 	}
@@ -40,7 +40,7 @@ class SellerBrandRepositoryTest {
 	void findBrandIdBySellerId_withoutActiveBrand_isEmpty() {
 		assertThat(sellerBrandRepository.findBrandIdBySellerId(SELLER_ID)).isEmpty();
 
-		Brand brand = new Brand("브랜드조회테스트zq3", SELLER_ID);
+		Brand brand = Brand.create("브랜드조회테스트zq3", SELLER_ID);
 		brand.softDelete();
 		brandRepository.save(brand);
 

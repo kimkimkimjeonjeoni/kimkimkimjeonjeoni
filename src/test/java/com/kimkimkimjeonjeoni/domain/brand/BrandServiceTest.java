@@ -20,10 +20,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.BrandErrorCode;
 import com.kimkimkimjeonjeoni.domain.brand.dto.request.BrandCreateRequest;
 import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandResponse;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
-import com.kimkimkimjeonjeoni.domain.brand.exception.BrandErrorCode;
 import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
 
@@ -78,7 +78,7 @@ class BrandServiceTest {
 	void getBrands_returnsPagedResponse() {
 		// given
 		Pageable pageable = PageRequest.of(0, 20);
-		Brand brand = new Brand("나이키", 1L);
+		Brand brand = Brand.create("나이키", 1L);
 		Page<Brand> page = new PageImpl<>(List.of(brand), pageable, 1);
 		given(brandRepository.findAllByDeletedAtIsNull(pageable)).willReturn(page); // 실제 메서드명으로 맞춤
 
@@ -108,7 +108,7 @@ class BrandServiceTest {
 		// given
 		Long sellerId = 1L;
 		Long brandId = 1L;
-		Brand brand = new Brand("나이키", 1L);
+		Brand brand = Brand.create("나이키", 1L);
 		given(brandRepository.findByIdAndDeletedAtIsNull(brandId)).willReturn(Optional.of(brand));
 
 		// when
@@ -126,7 +126,7 @@ class BrandServiceTest {
 		Long ownerId = 1L;
 		Long otherSellerId = 2L;
 		Long brandId = 1L;
-		Brand brand = new Brand("나이키", ownerId);
+		Brand brand = Brand.create("나이키", ownerId);
 		given(brandRepository.findByIdAndDeletedAtIsNull(brandId)).willReturn(Optional.of(brand));
 
 		// when & then

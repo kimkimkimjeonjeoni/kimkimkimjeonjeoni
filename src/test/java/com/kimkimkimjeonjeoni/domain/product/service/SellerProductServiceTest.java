@@ -113,17 +113,87 @@ class SellerProductServiceTest {
 	}
 
 	@Test
+	@DisplayName("승인된 상품의 내용을 바꾸면 다시 승인 대기 상태가 된다")
+	void updateProduct_approvedProductChanged_becomesPending() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.PENDING);
+	}
+
+	@Test
+	@DisplayName("승인된 상품을 바뀐 내용 없이 저장하면 승인 상태를 유지한다")
+	void updateProduct_approvedProductUnchanged_staysApproved() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+		ProductUpdateRequest request = updateRequest();
+		ReflectionTestUtils.setField(request, "name", product.getName());
+		ReflectionTestUtils.setField(request, "description", product.getDescription());
+
+		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, request);
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
+	}
+
+	@Test
+	@DisplayName("승인된 상품의 가격·재고를 바꿔도 승인 상태를 유지한다")
+	void updateProductStock_approvedProduct_staysApproved() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 10, 5));
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
+	}
+
+	@Test
+	@DisplayName("설명과 썸네일을 보내지 않으면 기존 값을 유지한다")
+	void updateProduct_withoutOptionalFields_keepsExistingValues() {
+		Product product = Product.create(SELLER_ID, BRAND_ID, LEAF_CATEGORY_ID, "반소매 티셔츠", 19000, "기존 설명", 10,
+			"https://example.com/old.png");
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+
+		assertThat(product.getName()).isEqualTo("오버핏 티셔츠");
+		assertThat(product.getDescription()).isEqualTo("기존 설명");
+		assertThat(product.getThumbnailUrl()).isEqualTo("https://example.com/old.png");
+	}
+
+	@Test
 	@DisplayName("가격·재고 수정은 비관적 락으로 잠근 상품을 수정한다")
 	void updateProductStock_usesPessimisticLock() {
 		Product product = product(100L, SELLER_ID);
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 0));
+			stockUpdateRequest(25000, 10, 0));
 
 		assertThat(response.getStock()).isZero();
 		assertThat(response.isSoldOut()).isTrue();
 		then(productRepository).should(never()).findByIdAndDeletedAtIsNull(any());
+	}
+
+	@Test
+	@DisplayName("셀러가 본 재고와 현재 재고가 다르면 수정하지 않고 409를 던진다")
+	void updateProductStock_staleStock_throwsConflict() {
+		Product product = product(100L, SELLER_ID);
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 13, 15)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_STOCK_CHANGED);
+		assertThat(product.getStock()).isEqualTo(10);
+		assertThat(product.getPrice()).isEqualTo(19000);
 	}
 
 	@Test
@@ -132,7 +202,7 @@ class SellerProductServiceTest {
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, OTHER_SELLER_ID)));
 
 		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 5)))
+			stockUpdateRequest(25000, 10, 5)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
@@ -184,14 +254,15 @@ class SellerProductServiceTest {
 		ProductCreateRequest request = new ProductCreateRequest();
 		ReflectionTestUtils.setField(request, "categoryId", categoryId);
 		ReflectionTestUtils.setField(request, "name", "반소매 티셔츠");
-		ReflectionTestUtils.setField(request, "price", 19000);
+		ReflectionTestUtils.setField(request, "price", 19000L);
 		ReflectionTestUtils.setField(request, "stock", 10);
 		return request;
 	}
 
-	private ProductStockUpdateRequest stockUpdateRequest(int price, int stock) {
+	private ProductStockUpdateRequest stockUpdateRequest(long price, int currentStock, int stock) {
 		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
 		ReflectionTestUtils.setField(request, "price", price);
+		ReflectionTestUtils.setField(request, "currentStock", currentStock);
 		ReflectionTestUtils.setField(request, "stock", stock);
 		return request;
 	}

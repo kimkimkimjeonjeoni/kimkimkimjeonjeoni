@@ -11,4 +11,10 @@ import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
 	Optional<Customer> findByLoginIdAndDeletedAtIsNull(String loginId);
+
+	boolean existsByLoginId(String loginId);
+
+	boolean existsByEmail(String email);
+
+	Optional<Customer> findByIdAndDeletedAtIsNull(Long id);
 }
