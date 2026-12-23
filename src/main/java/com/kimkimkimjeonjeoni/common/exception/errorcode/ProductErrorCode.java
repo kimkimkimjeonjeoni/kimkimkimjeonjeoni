@@ -18,7 +18,8 @@ public enum ProductErrorCode implements ErrorCode {
 	// 정렬 기준을 제한하지 않으면 없는 필드로 정렬할 때 쿼리 실행 중 예외가 나서 500이 된다
 	PRODUCT_INVALID_SORT("PRODUCT-005", "지원하지 않는 정렬 기준입니다. (id, price, likeCount)", 400),
 	PRODUCT_LIKE_ALREADY_EXISTS("PRODUCT-006", "이미 좋아요한 상품입니다.", 409),
-	PRODUCT_LIKE_NOT_FOUND("PRODUCT-007", "좋아요하지 않은 상품입니다.", 404);
+	PRODUCT_LIKE_NOT_FOUND("PRODUCT-007", "좋아요하지 않은 상품입니다.", 404),
+	PRODUCT_INVALID_PRICE_RANGE("PRODUCT-008", "최소 가격은 최대 가격보다 클 수 없습니다.", 400);
 
 	private final String code;
 	private final String message;
