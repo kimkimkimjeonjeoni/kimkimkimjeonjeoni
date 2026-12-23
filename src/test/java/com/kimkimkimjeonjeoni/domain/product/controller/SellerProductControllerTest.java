@@ -85,6 +85,19 @@ class SellerProductControllerTest {
 	}
 
 	@Test
+	@DisplayName("재고를 수정할 때 화면에서 본 재고(currentStock)를 보내지 않으면 400을 반환한다")
+	void updateProductStock_withoutCurrentStock_returns400() throws Exception {
+		mockMvc.perform(patch("/seller/products/100/stock").with(loginAs(SELLER_ID, UserRole.SELLER))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+				{"price": 19000, "stock": 15}
+				"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.validationErrors.length()").value(1));
+		then(sellerProductService).should(never()).updateProductStock(any(), any(), any());
+	}
+
+	@Test
 	@DisplayName("다른 셀러의 상품을 삭제하면 404를 반환한다")
 	void removeProduct_otherSellersProduct_returns404() throws Exception {
 		willThrow(new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND))

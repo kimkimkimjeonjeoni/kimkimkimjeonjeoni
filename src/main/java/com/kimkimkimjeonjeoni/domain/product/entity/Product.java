@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.entity;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import org.hibernate.annotations.DynamicUpdate;
 
@@ -50,7 +51,7 @@ public class Product {
 	private String name;
 
 	@Column(nullable = false)
-	private int price;
+	private long price;
 
 	@Column(columnDefinition = "TEXT")
 	private String description;
@@ -75,7 +76,7 @@ public class Product {
 	private LocalDateTime deletedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private Product(Long sellerId, Long brandId, Long categoryId, String name, int price, String description,
+	private Product(Long sellerId, Long brandId, Long categoryId, String name, long price, String description,
 		int stock, int likeCount, ProductStatus status, String thumbnailUrl) {
 		this.sellerId = sellerId;
 		this.brandId = brandId;
@@ -90,7 +91,7 @@ public class Product {
 	}
 
 	// 등록 직후에는 승인 대기(PENDING)
-	public static Product create(Long sellerId, Long brandId, Long categoryId, String name, int price,
+	public static Product create(Long sellerId, Long brandId, Long categoryId, String name, long price,
 		String description, int stock, String thumbnailUrl) {
 		return Product.builder()
 			.sellerId(sellerId)
@@ -106,19 +107,27 @@ public class Product {
 			.build();
 	}
 
+	// 설명과 썸네일은 선택값이라, 요청에 없으면(null) 기존 값을 유지한다
+	// 승인된 상품의 내용이 바뀌면 다시 승인을 받는다. 가격·재고는 재심사 없이 updatePriceAndStock 으로 바로 반영한다
 	public void update(String name, String description, Long categoryId, String thumbnailUrl) {
+		String newDescription = description == null ? this.description : description;
+		String newThumbnailUrl = thumbnailUrl == null ? this.thumbnailUrl : thumbnailUrl;
+		boolean changed = !this.name.equals(name) || !this.categoryId.equals(categoryId)
+			|| !Objects.equals(this.description, newDescription)
+			|| !Objects.equals(this.thumbnailUrl, newThumbnailUrl);
+
 		this.name = name;
-		this.description = description;
 		this.categoryId = categoryId;
-		this.thumbnailUrl = thumbnailUrl;
-		// 거절된 상품을 고치면 다시 승인을 요청한다
-		if (status == ProductStatus.REJECTED) {
+		this.description = newDescription;
+		this.thumbnailUrl = newThumbnailUrl;
+		// 거절된 상품을 고치면 다시 승인을 요청한다. 승인된 상품은 내용이 그대로면 판매가 끊기지 않게 승인을 유지한다
+		if (status == ProductStatus.REJECTED || (status == ProductStatus.APPROVED && changed)) {
 			this.status = ProductStatus.PENDING;
 			this.rejectReason = null;
 		}
 	}
 
-	public void updatePriceAndStock(int price, int stock) {
+	public void updatePriceAndStock(long price, int stock) {
 		this.price = price;
 		this.stock = stock;
 	}
