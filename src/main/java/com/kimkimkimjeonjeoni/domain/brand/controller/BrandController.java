@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,6 +70,17 @@ public class BrandController {
 		Long brandId) {
 		brandService.deleteBrand(authUser.getId(), brandId);
 		return ResponseEntity.ok(ApiResponse.ok(null));
+	}
+
+	// 브랜드 복구
+	@PatchMapping("/seller/brands/{brandId}/restore")
+	public ResponseEntity<ApiResponse<BrandResponse>> restoreBrand(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long brandId) {
+		BrandResponse response = brandService.restoreBrand(authUser.getId(), brandId);
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
 }
