@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
@@ -48,7 +49,7 @@ class AdminProductControllerTest {
 	@Test
 	@DisplayName("관리자는 상품을 승인할 수 있다")
 	void approveProduct_byAdmin_returns200() throws Exception {
-		mockMvc.perform(patch("/admin/products/100/approve").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR)))
 			.andExpect(status().isOk());
 
 		then(adminProductService).should().approveProduct(ADMIN_ID, 100L);
@@ -65,12 +66,22 @@ class AdminProductControllerTest {
 	}
 
 	@Test
+	@DisplayName("CS 관리자는 상품을 승인할 수 없다 (403)")
+	void approveProduct_byCsAdmin_returns403() throws Exception {
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.CS)))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("AUTH-002"));
+
+		then(adminProductService).should(never()).approveProduct(any(), any());
+	}
+
+	@Test
 	@DisplayName("이미 심사가 끝난 상품을 승인하면 409를 반환한다")
 	void approveProduct_notPending_returns409() throws Exception {
 		given(adminProductService.approveProduct(ADMIN_ID, 100L))
 			.willThrow(new BusinessException(ProductErrorCode.PRODUCT_NOT_PENDING));
 
-		mockMvc.perform(patch("/admin/products/100/approve").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR)))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("PRODUCT-004"));
 	}
@@ -78,7 +89,7 @@ class AdminProductControllerTest {
 	@Test
 	@DisplayName("반려 사유 없이 반려하면 400과 검증 메시지를 반환한다")
 	void rejectProduct_blankReason_returns400() throws Exception {
-		mockMvc.perform(patch("/admin/products/100/reject").with(loginAs(ADMIN_ID, UserRole.ADMIN))
+		mockMvc.perform(patch("/admin/products/100/reject").with(loginAsAdmin(AdminRole.OPERATOR))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
 				{"reason": " "}
@@ -93,7 +104,7 @@ class AdminProductControllerTest {
 	@Test
 	@DisplayName("상태를 지정하지 않으면 승인 대기 상품 목록을 조회한다")
 	void findProductList_withoutStatus_defaultsToPending() throws Exception {
-		mockMvc.perform(get("/admin/products").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
+		mockMvc.perform(get("/admin/products").with(loginAsAdmin(AdminRole.OPERATOR)))
 			.andExpect(status().isOk());
 
 		then(adminProductService).should().findProductList(eq(ProductStatus.PENDING), any());
@@ -102,9 +113,16 @@ class AdminProductControllerTest {
 	@Test
 	@DisplayName("존재하지 않는 승인 상태로 목록을 조회하면 400을 반환한다")
 	void findProductList_invalidStatus_returns400() throws Exception {
-		mockMvc.perform(get("/admin/products").param("status", "FOO").with(loginAs(ADMIN_ID, UserRole.ADMIN)))
+		mockMvc.perform(get("/admin/products").param("status", "FOO").with(loginAsAdmin(AdminRole.OPERATOR)))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("COMMON-001"));
+	}
+
+	// 관리자는 ROLE_ADMIN 과 세부 역할(ROLE_SUPER, ROLE_OPERATOR, ROLE_CS)을 함께 가진다
+	private RequestPostProcessor loginAsAdmin(AdminRole adminRole) {
+		AuthUser authUser = new AuthUser(ADMIN_ID, UserRole.ADMIN, adminRole);
+		return authentication(new UsernamePasswordAuthenticationToken(authUser, null,
+			List.of(new SimpleGrantedAuthority("ROLE_ADMIN"), new SimpleGrantedAuthority("ROLE_" + adminRole.name()))));
 	}
 
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다

@@ -64,8 +64,16 @@ class ProductSearchRepositoryTest {
 	void searchApprovedProducts_optionalConditions() {
 		assertThat(search(KEYWORD, List.of(2L), null, null, null)).hasSize(2);
 		assertThat(search(KEYWORD, List.of(2L), 10L, null, null)).containsExactly("여름 " + KEYWORD + " 긴소매");
-		assertThat(search(KEYWORD, null, null, 10000, 20000)).hasSize(2);
-		assertThat(search(KEYWORD, null, null, 20001, null)).containsExactly(KEYWORD + " 100% 면");
+		assertThat(search(KEYWORD, null, null, 10000L, 20000L)).hasSize(2);
+		assertThat(search(KEYWORD, null, null, 20001L, null)).containsExactly(KEYWORD + " 100% 면");
+	}
+
+	@Test
+	@DisplayName("int 범위를 넘는 가격도 가격 조건으로 찾는다")
+	void searchApprovedProducts_priceOverIntRange() {
+		saveApproved(KEYWORD + " 고가", 1L, 10L, 3_000_000_000L);
+
+		assertThat(search(KEYWORD, null, null, 2_500_000_000L, null)).containsExactly(KEYWORD + " 고가");
 	}
 
 	@Test
@@ -90,27 +98,27 @@ class ProductSearchRepositoryTest {
 			PageRequest.of(1, 5, byPrice));
 
 		assertThat(first.getTotalElements()).isEqualTo(10);
-		assertThat(first.getContent()).extracting(Product::getPrice).containsOnly(5000);
+		assertThat(first.getContent()).extracting(Product::getPrice).containsOnly(5000L);
 		assertThat(first.getContent()).extracting(Product::getId)
 			.isSortedAccordingTo((a, b) -> Long.compare(b, a))
 			.doesNotContainAnyElementsOf(second.getContent().stream().map(Product::getId).toList());
 		assertThat(second.getContent()).hasSize(5);
 	}
 
-	private List<String> search(String keyword, List<Long> categoryIds, Long brandId, Integer minPrice,
-		Integer maxPrice) {
+	private List<String> search(String keyword, List<Long> categoryIds, Long brandId, Long minPrice,
+		Long maxPrice) {
 		return productRepository.searchApprovedProducts(keyword, categoryIds, brandId, minPrice, maxPrice, LATEST)
 			.map(Product::getName)
 			.getContent();
 	}
 
-	private void saveApproved(String name, Long categoryId, Long brandId, int price) {
+	private void saveApproved(String name, Long categoryId, Long brandId, long price) {
 		Product product = product(name, categoryId, brandId, price);
 		product.approve();
 		productRepository.save(product);
 	}
 
-	private Product product(String name, Long categoryId, Long brandId, int price) {
+	private Product product(String name, Long categoryId, Long brandId, long price) {
 		return Product.create(1L, brandId, categoryId, name, price, "설명", 10, null);
 	}
 }

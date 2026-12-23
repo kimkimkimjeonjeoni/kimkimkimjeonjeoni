@@ -20,10 +20,10 @@ public class ProductSearchRequest {
 	private final Long brandId;
 
 	@Min(value = 0, message = "최소 가격은 0원 이상이어야 합니다.")
-	private final Integer minPrice;
+	private final Long minPrice;
 
 	@Min(value = 0, message = "최대 가격은 0원 이상이어야 합니다.")
-	private final Integer maxPrice;
+	private final Long maxPrice;
 
 	public boolean hasInvalidPriceRange() {
 		return minPrice != null && maxPrice != null && minPrice > maxPrice;

@@ -38,7 +38,10 @@ public class ProductLikeService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(ProductErrorCode.PRODUCT_LIKE_ALREADY_EXISTS);
 		}
-		productRepository.increaseLikeCount(productId);
+		// 처음 확인한 뒤에 상품이 삭제되거나 승인이 풀렸으면 늘어난 행이 없다. 예외를 던져 위에서 저장한 기록도 롤백한다
+		if (productRepository.increaseLikeCount(productId) == 0) {
+			throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+		}
 		return ProductLikeResponse.of(productId, true, productRepository.findLikeCountById(productId));
 	}
 

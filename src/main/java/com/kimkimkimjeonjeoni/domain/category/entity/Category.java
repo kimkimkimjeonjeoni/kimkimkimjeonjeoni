@@ -7,13 +7,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "categories", indexes = @Index(name = "idx_category_parent_id", columnList = "parent_id"))
+@Table(name = "categories", indexes = @Index(name = "idx_category_parent_id", columnList = "parent_id"),
+	uniqueConstraints = @UniqueConstraint(name = "uk_category_parent_key_name", columnNames = {
+		"parent_key", "name"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Category {
@@ -30,6 +33,12 @@ public class Category {
 
 	// 대분류는 null, 같은 도메인이지만 트리 조회 편의를 위해 ID 참조
 	private Long parentId;
+
+	// 유니크 제약용 컬럼. 유니크 제약은 null 을 서로 다른 값으로 보아 대분류의 중복을 막지 못하므로,
+	// DB 가 parent_id 를 null 대신 0 으로 바꿔 자동으로 채운다 (애플리케이션에서는 쓰지 않는다)
+	@Column(insertable = false, updatable = false,
+		columnDefinition = "bigint generated always as (coalesce(parent_id, 0)) stored")
+	private Long parentKey;
 
 	@Column(nullable = false)
 	private int depth;

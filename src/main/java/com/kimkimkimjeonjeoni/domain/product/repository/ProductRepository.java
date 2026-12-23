@@ -44,9 +44,15 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	Optional<Product> findByIdAndStatusAndDeletedAtIsNull(Long productId, ProductStatus status);
 
 	// 좋아요 수는 읽고 더해서 쓰면 동시 요청끼리 덮어써서 숫자가 빠진다
-	// 확인할 조건 없이 늘리거나 줄이기만 하면 되므로 DB가 한 문장으로 처리하는 원자적 UPDATE 를 쓴다
+	// 늘리거나 줄이기만 하면 되므로 DB가 한 문장으로 처리하는 원자적 UPDATE 를 쓴다
+	// 그 사이 삭제되거나 승인이 풀린 상품은 늘리지 않고 0을 반환한다
 	@Modifying(clearAutomatically = true)
-	@Query("update Product p set p.likeCount = p.likeCount + 1 where p.id = :productId")
+	@Query("""
+		update Product p set p.likeCount = p.likeCount + 1
+		where p.id = :productId
+			and p.status = com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus.APPROVED
+			and p.deletedAt is null
+		""")
 	int increaseLikeCount(
 		@Param("productId")
 		Long productId);

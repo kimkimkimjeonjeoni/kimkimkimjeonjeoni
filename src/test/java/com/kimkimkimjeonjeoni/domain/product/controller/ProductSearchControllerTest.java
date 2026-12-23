@@ -50,7 +50,7 @@ class ProductSearchControllerTest {
 		then(customerProductService).should().searchProductList(request.capture(), pageable.capture());
 		assertThat(request.getValue().getKeyword()).isEqualTo("티셔츠");
 		assertThat(request.getValue().getBrandId()).isEqualTo(10L);
-		assertThat(request.getValue().getMinPrice()).isEqualTo(1000);
+		assertThat(request.getValue().getMinPrice()).isEqualTo(1000L);
 		assertThat(request.getValue().getMaxPrice()).isNull();
 		assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "id"));
 	}

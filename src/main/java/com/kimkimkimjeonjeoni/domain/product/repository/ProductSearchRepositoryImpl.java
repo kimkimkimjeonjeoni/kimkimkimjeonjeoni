@@ -27,7 +27,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 
 	@Override
 	public Page<Product> searchApprovedProducts(String keyword, Collection<Long> categoryIds, Long brandId,
-		Integer minPrice, Integer maxPrice, Pageable pageable) {
+		Long minPrice, Long maxPrice, Pageable pageable) {
 		// where 에 넘긴 null 은 무시되므로 값이 없는 조건은 쿼리에서 빠진다
 		BooleanExpression[] conditions = {
 			product.status.eq(ProductStatus.APPROVED),

@@ -144,17 +144,17 @@ class CustomerProductServiceTest {
 		Category middle = category(2L, "티셔츠", top);
 		given(categoryRepository.findAll()).willReturn(List.of(top, middle, category(5L, "하의", null)));
 		PageRequest pageable = PageRequest.of(0, 10);
-		given(productRepository.searchApprovedProducts("반소매", List.of(1L, 2L), 10L, 1000, 20000, pageable))
+		given(productRepository.searchApprovedProducts("반소매", List.of(1L, 2L), 10L, 1000L, 20000L, pageable))
 			.willReturn(new PageImpl<>(List.of(approvedProduct()), pageable, 1));
 
 		assertThat(customerProductService.searchProductList(
-			new ProductSearchRequest("  반소매 ", 1L, 10L, 1000, 20000), pageable).getContent()).hasSize(1);
+			new ProductSearchRequest("  반소매 ", 1L, 10L, 1000L, 20000L), pageable).getContent()).hasSize(1);
 	}
 
 	@Test
 	@DisplayName("최소 가격이 최대 가격보다 크면 쿼리 전에 400을 던진다")
 	void searchProductList_invalidPriceRange_throwsBadRequest() {
-		ProductSearchRequest request = new ProductSearchRequest("티셔츠", null, null, 20000, 10000);
+		ProductSearchRequest request = new ProductSearchRequest("티셔츠", null, null, 20000L, 10000L);
 
 		assertThatThrownBy(() -> customerProductService.searchProductList(request, PageRequest.of(0, 10)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_INVALID_PRICE_RANGE);

@@ -12,5 +12,5 @@ public interface ProductSearchRepository {
 
 	// keyword 외의 조건은 null 이면 적용하지 않는다
 	Page<Product> searchApprovedProducts(String keyword, Collection<Long> categoryIds, Long brandId,
-		Integer minPrice, Integer maxPrice, Pageable pageable);
+		Long minPrice, Long maxPrice, Pageable pageable);
 }
