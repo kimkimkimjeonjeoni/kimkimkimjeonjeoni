@@ -37,7 +37,7 @@ public class CustomerCouponService {
 			throw new BusinessException(CouponErrorCode.COUPON_EVENT_NOT_OPENED);
 		}
 
-		Coupon coupon = couponRepository.findById(couponId)
+		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
 		coupon.validateIssuable(now);
 
