@@ -22,6 +22,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
+import com.kimkimkimjeonjeoni.domain.product.service.ProductSearchCacheService;
 
 @WebMvcTest(controllers = ProductSearchController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -34,6 +35,9 @@ class ProductSearchControllerTest {
 
 	@MockitoBean
 	private CustomerProductService customerProductService;
+
+	@MockitoBean
+	private ProductSearchCacheService productSearchCacheService;
 
 	@MockitoBean
 	private JwtUtil jwtUtil;
@@ -53,6 +57,23 @@ class ProductSearchControllerTest {
 		assertThat(request.getValue().getMinPrice()).isEqualTo(1000L);
 		assertThat(request.getValue().getMaxPrice()).isNull();
 		assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "id"));
+	}
+
+	@Test
+	@DisplayName("v2 도 비로그인으로 검색할 수 있고 캐시를 쓰는 서비스로 전달된다")
+	void findCachedProductSearchList_withoutLogin_usesCacheService() throws Exception {
+		mockMvc.perform(get("/customer/v2/products/search").param("keyword", "티셔츠"))
+			.andExpect(status().isOk());
+
+		then(productSearchCacheService).should().findCachedProductSearchList(any(), any());
+		then(customerProductService).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("v2 도 검색어가 없으면 400을 반환한다")
+	void findCachedProductSearchList_blankKeyword_returns400() throws Exception {
+		mockMvc.perform(get("/customer/v2/products/search").param("keyword", " "))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
