@@ -20,6 +20,7 @@ public enum ProductErrorCode implements ErrorCode {
 	PRODUCT_INVALID_SORT("PRODUCT-005", "지원하지 않는 정렬 기준입니다. (id, price, likeCount)", 400),
 	PRODUCT_LIKE_ALREADY_EXISTS("PRODUCT-006", "이미 좋아요한 상품입니다.", 409),
 	PRODUCT_LIKE_NOT_FOUND("PRODUCT-007", "좋아요하지 않은 상품입니다.", 404),
+	PRODUCT_INVALID_PRICE_RANGE("PRODUCT-008", "최소 가격은 최대 가격보다 클 수 없습니다.", 400),
 	// 셀러가 화면에서 본 재고와 현재 재고가 다르면, 그 사이의 주문 차감을 덮어쓰지 않도록 막는다
 	PRODUCT_STOCK_CHANGED("PRODUCT-009", "그 사이 재고가 변경되었습니다. 현재 재고를 확인한 뒤 다시 수정해 주세요.", 409);
 

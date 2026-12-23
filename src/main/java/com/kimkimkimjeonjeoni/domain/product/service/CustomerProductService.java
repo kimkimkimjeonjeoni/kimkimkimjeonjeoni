@@ -19,6 +19,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
@@ -53,6 +54,21 @@ public class CustomerProductService {
 		return productRepository.findByIdAndStatusAndDeletedAtIsNull(productId, ProductStatus.APPROVED)
 			.map(CustomerProductResponse::from)
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+	}
+
+	// 상품명에 검색어가 포함된 승인 상품을 찾고, 카테고리·브랜드·가격 조건은 값이 있을 때만 적용한다
+	public PageResponse<CustomerProductResponse> findProductSearchList(ProductSearchRequest request,
+		Pageable pageable) {
+		validateSort(pageable.getSort());
+		if (request.hasInvalidPriceRange()) {
+			throw new BusinessException(ProductErrorCode.PRODUCT_INVALID_PRICE_RANGE);
+		}
+		List<Long> categoryIds = request.getCategoryId() == null
+			? null
+			: findSelfAndDescendantIds(request.getCategoryId());
+		Page<Product> products = productRepository.findApprovedProductList(request.getKeyword().trim(), categoryIds,
+			request.getBrandId(), request.getMinPrice(), request.getMaxPrice(), pageable);
+		return PageResponse.from(products, CustomerProductResponse::from);
 	}
 
 	private void validateSort(Sort sort) {
