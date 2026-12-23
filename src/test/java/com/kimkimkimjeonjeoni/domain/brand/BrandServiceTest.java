@@ -160,34 +160,28 @@ class BrandServiceTest {
 	void restoreBrand_restoresDeletedBrand() {
 		// given
 		Long sellerId = 1L;
-		Long brandId = 1L;
-		Brand brand = Brand.create("나이키", sellerId);
+ 		Brand brand = Brand.create("나이키", sellerId);
 		brand.softDelete();
-		given(brandRepository.findById(brandId)).willReturn(Optional.of(brand));
+		given(brandRepository.findBySellerId(sellerId)).willReturn(Optional.of(brand));
 
 		// when
-		brandService.restoreBrand(sellerId, brandId);
+		brandService.restoreBrand(sellerId);
 
 		// then
 		assertThat(brand.isDeleted()).isFalse();
 	}
 
 	@Test
-	@DisplayName("다른 셀러의 브랜드를 복구하려 하면 BRAND_FORBIDDEN 예외가 발생한다")
-	void restoreBrand_forbiddenWhenNotOwner() {
+	@DisplayName("등록한 브랜드가 없는 셀러가 복구하면 BRAND_NOT_FOUND 예외가 발생한다")
+	void restoreBrand_notFound_throwsException() {
 		// given
-		Long ownerId = 1L;
-		Long otherSellerId = 2L;
-		Long brandId = 1L;
-		Brand brand = Brand.create("나이키", ownerId);
-		brand.softDelete();
-		given(brandRepository.findById(brandId)).willReturn(Optional.of(brand));
+		Long sellerId = 1L;
+		given(brandRepository.findBySellerId(sellerId)).willReturn(Optional.empty());
 
 		// when & then
-		assertThatThrownBy(() -> brandService.restoreBrand(otherSellerId, brandId))
+		assertThatThrownBy(() -> brandService.restoreBrand(sellerId))
 			.isInstanceOf(BusinessException.class)
 			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
-				.isEqualTo(BrandErrorCode.BRAND_FORBIDDEN));
-		assertThat(brand.isDeleted()).isTrue();
+				.isEqualTo(BrandErrorCode.BRAND_NOT_FOUND));
 	}
 }
