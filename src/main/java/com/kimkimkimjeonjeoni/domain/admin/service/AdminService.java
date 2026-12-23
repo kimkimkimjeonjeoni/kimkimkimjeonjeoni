@@ -1,17 +1,24 @@
 package com.kimkimkimjeonjeoni.domain.admin.service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
+import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -75,5 +82,25 @@ public class AdminService {
 
 		return response;
 
+	}
+
+	// 관리자 목록 조회
+	public PageResponse<AdminGetListResponse> findAdminList(AdminStatus status, Sort.Direction direction, int page) {
+
+		// 1. 생성일 기준 정렬
+		Pageable pageable = PageRequest.of(page, 20, Sort.by(direction, "createdAt", "id"));
+
+		// 2. status o -> 해당 상태만 조회, status x -> 전체 조회
+		Page<Admin> adminPage = status == null
+			? adminRepository.findAll(pageable)
+			: adminRepository.findAllByStatus(status, pageable);
+
+		// 3. dto 변환
+		Page<AdminGetListResponse> responsePage = adminPage.map(admin -> AdminGetListResponse.from(admin));
+
+		// 4. 공통 페이지 응답으로 감싸기
+		PageResponse<AdminGetListResponse> response = PageResponse.from(responsePage);
+
+		return response;
 	}
 }
