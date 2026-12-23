@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductApproveRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductRejectRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
@@ -48,8 +49,12 @@ public class AdminProductController {
 		@AuthenticationPrincipal
 		AuthUser authUser,
 		@PathVariable
-		Long productId) {
-		return ResponseEntity.ok(ApiResponse.ok(adminProductService.approveProduct(authUser.getId(), productId)));
+		Long productId,
+		@Valid
+		@RequestBody
+		ProductApproveRequest request) {
+		return ResponseEntity
+			.ok(ApiResponse.ok(adminProductService.approveProduct(authUser.getId(), productId, request)));
 	}
 
 	@PatchMapping("/{productId}/reject")

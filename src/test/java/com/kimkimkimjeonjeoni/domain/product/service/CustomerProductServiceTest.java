@@ -119,7 +119,7 @@ class CustomerProductServiceTest {
 	@DisplayName("재고가 0인 상품 상세는 품절로 조회된다")
 	void findProduct_noStock_isSoldOut() {
 		Product product = approvedProduct();
-		product.updatePriceAndStock(19000, 0);
+		product.updateStock(0);
 		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
 			.willReturn(Optional.of(product));
 

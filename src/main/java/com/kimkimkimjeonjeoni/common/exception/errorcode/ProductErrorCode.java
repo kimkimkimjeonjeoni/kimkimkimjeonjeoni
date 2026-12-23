@@ -20,7 +20,9 @@ public enum ProductErrorCode implements ErrorCode {
 	PRODUCT_LIKE_ALREADY_EXISTS("PRODUCT-006", "이미 좋아요한 상품입니다.", 409),
 	PRODUCT_LIKE_NOT_FOUND("PRODUCT-007", "좋아요하지 않은 상품입니다.", 404),
 	// 셀러가 화면에서 본 재고와 현재 재고가 다르면, 그 사이의 주문 차감을 덮어쓰지 않도록 막는다
-	PRODUCT_STOCK_CHANGED("PRODUCT-009", "그 사이 재고가 변경되었습니다. 현재 재고를 확인한 뒤 다시 수정해 주세요.", 409);
+	PRODUCT_STOCK_CHANGED("PRODUCT-009", "그 사이 재고가 변경되었습니다. 현재 재고를 확인한 뒤 다시 수정해 주세요.", 409),
+	// 관리자가 심사하는 사이 셀러가 내용을 수정하면, 확인하지 않은 내용이 승인되지 않도록 막는다
+	PRODUCT_CONTENT_CHANGED("PRODUCT-010", "그 사이 상품 내용이 변경되었습니다. 변경된 내용을 확인한 뒤 다시 심사해 주세요.", 409);
 
 	private final String code;
 	private final String message;

@@ -23,7 +23,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
 	Optional<Product> findByIdAndDeletedAtIsNull(Long productId);
 
-	// 재고를 바꾸는 곳(셀러 재고 수정, 주문 차감·복구)은 모두 이 조회로 행을 잠근 뒤 수정한다
+	// 상품을 수정하는 곳(셀러 수정, 관리자 심사, 주문의 재고 차감·복구)은 모두 이 조회로 행을 잠근 뒤 수정한다
 	// 잠그지 않으면 셀러가 재고를 덮어쓰는 사이에 주문이 차감한 수량이 사라질 수 있다
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Product p where p.id = :productId and p.deletedAt is null")

@@ -21,6 +21,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductPriceUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductStockUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
@@ -78,7 +79,7 @@ class SellerProductServiceTest {
 	@DisplayName("다른 셀러의 상품은 수정할 수 없고 존재 여부를 숨기기 위해 404를 던진다")
 	void updateProduct_otherSellersProduct_throwsNotFound() {
 		Product othersProduct = product(100L, OTHER_SELLER_ID);
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(othersProduct));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(othersProduct));
 
 		assertThatThrownBy(() -> sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest()))
 			.isInstanceOf(BusinessException.class)
@@ -91,7 +92,7 @@ class SellerProductServiceTest {
 	void updateProduct_rejectedProduct_becomesPending() {
 		Product product = product(100L, SELLER_ID);
 		product.reject("상품 설명이 부족합니다.");
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
 
 		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
@@ -106,7 +107,7 @@ class SellerProductServiceTest {
 	void updateProduct_approvedProductChanged_becomesPending() {
 		Product product = product(100L, SELLER_ID);
 		product.approve();
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
 
 		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
@@ -119,7 +120,7 @@ class SellerProductServiceTest {
 	void updateProduct_approvedProductUnchanged_staysApproved() {
 		Product product = product(100L, SELLER_ID);
 		product.approve();
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
 		ProductUpdateRequest request = updateRequest();
 		ReflectionTestUtils.setField(request, "name", product.getName());
@@ -131,16 +132,31 @@ class SellerProductServiceTest {
 	}
 
 	@Test
-	@DisplayName("승인된 상품의 가격·재고를 바꿔도 승인 상태를 유지한다")
+	@DisplayName("승인된 상품의 가격이나 재고를 바꿔도 승인 상태를 유지한다")
 	void updateProductStock_approvedProduct_staysApproved() {
 		Product product = product(100L, SELLER_ID);
 		product.approve();
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 10, 5));
+			stockUpdateRequest(10, 5));
 
 		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
+		assertThat(sellerProductService.updateProductPrice(SELLER_ID, 100L, priceUpdateRequest(25000)).getStatus())
+			.isEqualTo(ProductStatus.APPROVED);
+	}
+
+	@Test
+	@DisplayName("가격 수정은 재고를 비교하지 않고 가격만 바꾼다")
+	void updateProductPrice_changesOnlyPrice() {
+		Product product = product(100L, SELLER_ID);
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		SellerProductResponse response = sellerProductService.updateProductPrice(SELLER_ID, 100L,
+			priceUpdateRequest(25000));
+
+		assertThat(response.getPrice()).isEqualTo(25000);
+		assertThat(response.getStock()).isEqualTo(10);
 	}
 
 	@Test
@@ -148,7 +164,7 @@ class SellerProductServiceTest {
 	void updateProduct_withoutOptionalFields_keepsExistingValues() {
 		Product product = Product.create(SELLER_ID, BRAND_ID, LEAF_CATEGORY_ID, "반소매 티셔츠", 19000, "기존 설명", 10,
 			"https://example.com/old.png");
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
 
 		sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
@@ -159,17 +175,17 @@ class SellerProductServiceTest {
 	}
 
 	@Test
-	@DisplayName("가격·재고 수정은 비관적 락으로 잠근 상품을 수정한다")
-	void updateProductStock_usesPessimisticLock() {
+	@DisplayName("재고 수정은 재고만 바꾸고 0개면 품절이 된다")
+	void updateProductStock_changesOnlyStock() {
 		Product product = product(100L, SELLER_ID);
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 10, 0));
+			stockUpdateRequest(10, 0));
 
 		assertThat(response.getStock()).isZero();
 		assertThat(response.isSoldOut()).isTrue();
-		then(productRepository).should(never()).findByIdAndDeletedAtIsNull(any());
+		assertThat(response.getPrice()).isEqualTo(19000);
 	}
 
 	@Test
@@ -179,19 +195,21 @@ class SellerProductServiceTest {
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 13, 15)))
+			stockUpdateRequest(13, 15)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_STOCK_CHANGED);
 		assertThat(product.getStock()).isEqualTo(10);
-		assertThat(product.getPrice()).isEqualTo(19000);
 	}
 
 	@Test
-	@DisplayName("다른 셀러의 상품은 가격·재고를 수정할 수 없고 404를 던진다")
+	@DisplayName("다른 셀러의 상품은 가격이나 재고를 수정할 수 없고 404를 던진다")
 	void updateProductStock_otherSellersProduct_throwsNotFound() {
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, OTHER_SELLER_ID)));
 
 		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 10, 5)))
+			stockUpdateRequest(10, 5)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+		assertThatThrownBy(
+			() -> sellerProductService.updateProductPrice(SELLER_ID, 100L, priceUpdateRequest(25000)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
@@ -199,7 +217,7 @@ class SellerProductServiceTest {
 	@DisplayName("상품을 삭제하면 소프트 삭제된다")
 	void removeProduct_softDeletes() {
 		Product product = product(100L, SELLER_ID);
-		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		sellerProductService.removeProduct(SELLER_ID, 100L);
 
@@ -248,9 +266,14 @@ class SellerProductServiceTest {
 		return request;
 	}
 
-	private ProductStockUpdateRequest stockUpdateRequest(long price, int currentStock, int stock) {
-		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
+	private ProductPriceUpdateRequest priceUpdateRequest(long price) {
+		ProductPriceUpdateRequest request = new ProductPriceUpdateRequest();
 		ReflectionTestUtils.setField(request, "price", price);
+		return request;
+	}
+
+	private ProductStockUpdateRequest stockUpdateRequest(int currentStock, int stock) {
+		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
 		ReflectionTestUtils.setField(request, "currentStock", currentStock);
 		ReflectionTestUtils.setField(request, "stock", stock);
 		return request;
