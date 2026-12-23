@@ -31,7 +31,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-	private static final String BEARER_PREFIX = "Bearer ";
 	private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
 	// 속성
@@ -86,7 +85,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		}
 
 		// "Bearer "로 시작하지 않으면 잘못된 토큰
-		if (!authorizationHeader.startsWith(BEARER_PREFIX)) {
+		if (!authorizationHeader.startsWith(JwtUtil.BEARER_PREFIX)) {
 			log.warn("Invalid JWT token, Bearer 형식이 아닙니다.");
 			handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
 			return;
@@ -95,7 +94,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		// 토큰 o -> 유효한지 검사
 		AuthUser authUser;
 		try {
-			String jwt = authorizationHeader.substring(BEARER_PREFIX.length());
+			String jwt = authorizationHeader.substring(JwtUtil.BEARER_PREFIX.length());
 			Claims claims = jwtUtil.extractClaims(jwt);
 
 			if (!jwtUtil.isAccessToken(claims)) {
@@ -106,7 +105,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 			// 토큰 유효 -> 어떤 정보를 가지고 있는지 확인 및 AuthUser에 저장
 			Long userId = Long.parseLong(claims.getSubject());
-			UserRole userRole = UserRole.valueOf(claims.get("role", String.class));
+			UserRole userRole = jwtUtil.getUserRole(claims);
 			AdminRole adminRole = jwtUtil.extractAdminRole(claims);
 			authUser = new AuthUser(userId, userRole, adminRole);
 
