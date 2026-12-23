@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.admin.dto.request;
 
 import com.kimkimkimjeonjeoni.common.enums.AdminRole;
+import com.kimkimkimjeonjeoni.common.util.PasswordPolicy;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -14,15 +15,13 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class AdminCreateRequest {
 
-	private static final String PASSWORD_PATTERN = "^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]*$";
-
 	@NotBlank(message = "아이디는 필수입니다.")
 	@Pattern(regexp = "^[a-z0-9]{4,15}$", message = "아이디는 영문 소문자와 숫자만 사용하여 4자 이상 15자 이하로 입력해야 합니다.")
 	private String loginId;
 
 	@NotBlank(message = "비밀번호는 필수입니다.")
-	@Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하여야 합니다.")
-	@Pattern(regexp = PASSWORD_PATTERN, message = "비밀번호는 영문과 숫자를 모두 포함해야 하며, 한글과 공백은 사용할 수 없습니다.")
+	@Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_LENGTH, message = PasswordPolicy.LENGTH_MESSAGE)
+	@Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.PATTERN_MESSAGE)
 	private String password;
 
 	@NotBlank(message = "관리자 이름은 필수입니다.")
