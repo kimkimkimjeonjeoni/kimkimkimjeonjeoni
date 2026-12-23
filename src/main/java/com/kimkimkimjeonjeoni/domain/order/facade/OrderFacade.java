@@ -21,7 +21,7 @@ import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
-import com.kimkimkimjeonjeoni.domain.product.service.ProductService;
+import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,7 +34,7 @@ public class OrderFacade {
 	private final OrderCalculator orderCalculator;
 	private final CustomerService customerService;
 	private final CartService cartService;
-	private final ProductService productService;
+	private final CustomerProductService productService;
 	private final CouponService couponService;
 
 	// 기능 : 주문서 미리보기
@@ -90,9 +90,8 @@ public class OrderFacade {
 	private void validateCouponList(Long customerId, List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
 		Long platformCouponId) {
 		validateDuplicateCoupon(cartItems, platformCouponId);
-		couponService.validateOrderCoupons(customerId, platformCouponId, extractSellerCouponIds(cartItems, products));
-		//couponService.validateSellerCoupon
-		//couponService.validatePlatformCoupon
+		couponService.validateSellerCouponList(customerId, extractSellerCouponIds(cartItems, products));
+		couponService.validatePlatformCoupon(customerId, platformCouponId);
 	}
 
 	// 셀러 쿠폰 ID

@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.entity;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -155,4 +156,29 @@ public class Coupon {
 	public void stop() {
 		status = CouponStatus.STOPPED;
 	}
+
+	// 할인 계산
+	public long calculateDiscount(long amount) {
+		// 1. 최소 주문 금액 검증
+		BigDecimal orderAmount = BigDecimal.valueOf(amount);
+		if (orderAmount.compareTo(minOrderAmount) < 0) {
+			throw new BusinessException(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
+		}
+
+		// 2. 할인 유형별 할인 금액 계산
+		BigDecimal discount = switch (discountType) {
+			case AMOUNT -> discountValue;
+			case RATE -> orderAmount.multiply(discountValue)
+				.divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
+		};
+
+		// 3. 최대 할인 금액 (설정된 경우만)
+		if (maxDiscountAmount != null) {
+			discount = discount.min(maxDiscountAmount);
+		}
+
+		// 4. 할인 금액은 주문 금액을 넘을 수 없음
+		return discount.min(orderAmount).longValue();
+	}
+
 }

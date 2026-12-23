@@ -83,15 +83,7 @@ public class CustomerCoupon {
 
 	// 주문에 사용 (UNUSED → USED)
 	public void use(Long orderId, LocalDateTime now) {
-		if (status == CustomerCouponStatus.USED) {
-			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_USED);
-		}
-		if (status == CustomerCouponStatus.EXPIRED || now.isAfter(expiresAt)) {
-			throw new BusinessException(CouponErrorCode.COUPON_EXPIRED);
-		}
-		if (now.isBefore(coupon.getValidStartAt())) {
-			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
-		}
+		validateUsable(now);
 		this.status = CustomerCouponStatus.USED;
 		this.orderId = orderId;
 		this.usedAt = now;
@@ -111,6 +103,19 @@ public class CustomerCoupon {
 	public void expire() {
 		if (status == CustomerCouponStatus.UNUSED) {
 			this.status = CustomerCouponStatus.EXPIRED;
+		}
+	}
+
+	// 사용 가능 여부 검증
+	public void validateUsable(LocalDateTime now) {
+		if (status == CustomerCouponStatus.USED) {
+			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_USED);
+		}
+		if (status == CustomerCouponStatus.EXPIRED || now.isAfter(expiresAt)) {
+			throw new BusinessException(CouponErrorCode.COUPON_EXPIRED);
+		}
+		if (now.isBefore(coupon.getValidStartAt())) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
 		}
 	}
 }
