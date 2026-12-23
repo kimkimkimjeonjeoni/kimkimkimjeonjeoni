@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.coupon.service;
 import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -27,7 +28,8 @@ public class CustomerCouponService {
 	private final CustomerCouponRepository customerCouponRepository;
 
 	// 선착순 쿠폰 발급
-	@Transactional
+	// REPEATABLE READ면 락 전에 만든 스냅샷 때문에 다른 요청이 커밋한 발급 행을 못 봐서 중복 확인을 놓친다
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CouponIssueResponse issueCoupon(Long customerId, Long couponId) {
 		LocalDateTime now = LocalDateTime.now();
 
@@ -39,14 +41,17 @@ public class CustomerCouponService {
 
 		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
-		coupon.validateIssuable(now);
+		// 락을 기다리는 동안 시간이 지났을 수 있어서 락을 얻은 뒤 시각으로 다시 검증한다
+		LocalDateTime issuedAt = LocalDateTime.now();
+		coupon.validateIssuable(issuedAt);
 
 		if (customerCouponRepository.existsByCustomerIdAndCouponId(customerId, couponId)) {
 			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_ISSUED);
 		}
 
 		coupon.increaseIssuedQuantity();
-		CustomerCoupon customerCoupon = customerCouponRepository.save(CustomerCoupon.create(customerId, coupon, now));
+		CustomerCoupon customerCoupon = customerCouponRepository
+			.save(CustomerCoupon.create(customerId, coupon, issuedAt));
 		return CouponIssueResponse.from(customerCoupon);
 	}
 }
