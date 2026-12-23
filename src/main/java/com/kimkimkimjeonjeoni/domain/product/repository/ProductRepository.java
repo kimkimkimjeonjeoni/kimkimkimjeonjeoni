@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.repository;
 
+import java.util.Collection;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -35,4 +36,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 		Pageable pageable);
 
 	Page<Product> findAllByStatusAndDeletedAtIsNull(ProductStatus status, Pageable pageable);
+
+	Page<Product> findAllByCategoryIdInAndStatusAndDeletedAtIsNull(Collection<Long> categoryIds,
+		ProductStatus status, Pageable pageable);
+
+	Optional<Product> findByIdAndStatusAndDeletedAtIsNull(Long productId, ProductStatus status);
 }
