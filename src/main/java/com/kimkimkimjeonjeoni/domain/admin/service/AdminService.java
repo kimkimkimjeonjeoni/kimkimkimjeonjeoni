@@ -82,8 +82,8 @@ public class AdminService {
 	// 본인 조회
 	public AdminGetResponse findAdmin(AuthUser authUser) {
 
-		// 1. 존재하는 adminId인지, x -> 에러
-		Admin admin = findAdminById(authUser.getId());
+		// 1. 존재하고 활성 상태인 관리자인지, x -> 에러
+		Admin admin = findActiveAdminById(authUser.getId());
 
 		// 2. dto 반환
 		AdminGetResponse response = AdminGetResponse.from(admin);
@@ -168,8 +168,8 @@ public class AdminService {
 	@Transactional
 	public void updatePassword(AuthUser authUser, AdminPasswordUpdateRequest request) {
 
-		// 1. 존재하는 adminid 인지
-		Admin admin = findAdminById(authUser.getId());
+		// 1. 존재하고 활성 상태인 관리자인지, x -> 에러
+		Admin admin = findActiveAdminById(authUser.getId());
 
 		// 2. 기존 비밀번호랑 일치하는지 확인
 		if (!passwordEncoder.matches(request.getCurrentPassword(), admin.getPassword())) {
@@ -193,5 +193,16 @@ public class AdminService {
 	private Admin findAdminById(Long adminId) {
 		return adminRepository.findById(adminId)
 			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+	}
+
+	// 활성 관리자 단건 조회, 비활성이면 에러 -> 비활성화 전에 발급된 토큰으로 본인 API를 쓰는 걸 막기 위함
+	private Admin findActiveAdminById(Long adminId) {
+		Admin admin = findAdminById(adminId);
+
+		if (admin.getStatus() != AdminStatus.ACTIVE) {
+			throw new BusinessException(AdminErrorCode.INACTIVE_ADMIN);
+		}
+
+		return admin;
 	}
 }
