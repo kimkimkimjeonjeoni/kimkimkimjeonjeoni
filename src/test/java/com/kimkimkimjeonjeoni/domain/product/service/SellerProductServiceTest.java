@@ -108,11 +108,24 @@ class SellerProductServiceTest {
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
 
 		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 0));
+			stockUpdateRequest(25000, 10, 0));
 
 		assertThat(response.getStock()).isZero();
 		assertThat(response.isSoldOut()).isTrue();
 		then(productRepository).should(never()).findByIdAndDeletedAtIsNull(any());
+	}
+
+	@Test
+	@DisplayName("셀러가 본 재고와 현재 재고가 다르면 수정하지 않고 409를 던진다")
+	void updateProductStock_staleStock_throwsConflict() {
+		Product product = product(100L, SELLER_ID);
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 13, 15)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_STOCK_CHANGED);
+		assertThat(product.getStock()).isEqualTo(10);
+		assertThat(product.getPrice()).isEqualTo(19000);
 	}
 
 	@Test
@@ -121,7 +134,7 @@ class SellerProductServiceTest {
 		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, OTHER_SELLER_ID)));
 
 		assertThatThrownBy(() -> sellerProductService.updateProductStock(SELLER_ID, 100L,
-			stockUpdateRequest(25000, 5)))
+			stockUpdateRequest(25000, 10, 5)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
@@ -178,9 +191,10 @@ class SellerProductServiceTest {
 		return request;
 	}
 
-	private ProductStockUpdateRequest stockUpdateRequest(int price, int stock) {
+	private ProductStockUpdateRequest stockUpdateRequest(int price, int currentStock, int stock) {
 		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
 		ReflectionTestUtils.setField(request, "price", price);
+		ReflectionTestUtils.setField(request, "currentStock", currentStock);
 		ReflectionTestUtils.setField(request, "stock", stock);
 		return request;
 	}
