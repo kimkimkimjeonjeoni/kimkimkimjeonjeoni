@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.admin.controller;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
@@ -50,12 +52,14 @@ public class AdminAccountController {
 	// 관리자 비밀번호 초기화
 	@PostMapping("{adminId}/password-reset")
 	public ResponseEntity<ApiResponse<Void>> resetPassword(
+		@AuthenticationPrincipal
+		AuthUser authUser,
 		@PathVariable
 		Long adminId,
 		@Valid
 		@RequestBody
 		AdminPasswordResetRequest request) {
-		adminService.resetPassword(adminId, request);
+		adminService.resetPassword(authUser, adminId, request);
 
 		return ResponseEntity.ok(ApiResponse.ok());
 	}

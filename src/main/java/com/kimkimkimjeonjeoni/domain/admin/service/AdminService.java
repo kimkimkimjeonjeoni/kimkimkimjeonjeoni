@@ -57,16 +57,21 @@ public class AdminService {
 
 	// 관리자 비밀번호 초기화
 	@Transactional
-	public void resetPassword(Long adminId, AdminPasswordResetRequest request) {
+	public void resetPassword(AuthUser authUser, Long adminId, AdminPasswordResetRequest request) {
 
-		// 1. 존재하는 adminId인지, x -> 에러
+		// 1. 슈퍼 관리자 본인은 비밀번호 초기화 불가
+		if (authUser.getId().equals(adminId)) {
+			throw new BusinessException(AdminErrorCode.CANNOT_RESET_OWN_PASSWORD);
+		}
+
+		// 2. 존재하는 adminId인지, x -> 에러
 		Admin admin = adminRepository.findById(adminId)
 			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
 
-		// 2. 비밀번호 암호화
+		// 3. 비밀번호 암호화
 		String encodedPassword = passwordEncoder.encode(request.getNewPassword());
 
-		// 3. 엔티티에 바뀐 비밀번호 저장
+		// 4. 엔티티에 바뀐 비밀번호 저장
 		admin.updatePassword(encodedPassword);
 	}
 
