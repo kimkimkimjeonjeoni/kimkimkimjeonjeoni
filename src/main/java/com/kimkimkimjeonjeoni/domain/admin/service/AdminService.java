@@ -69,8 +69,7 @@ public class AdminService {
 		}
 
 		// 2. 존재하는 adminId인지, x -> 에러
-		Admin admin = adminRepository.findById(adminId)
-			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+		Admin admin = findAdminById(adminId);
 
 		// 3. 비밀번호 암호화
 		String encodedPassword = passwordEncoder.encode(request.getNewPassword());
@@ -83,8 +82,7 @@ public class AdminService {
 	public AdminGetResponse findAdmin(AuthUser authUser) {
 
 		// 1. 존재하는 adminId인지, x -> 에러
-		Admin admin = adminRepository.findById(authUser.getId())
-			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+		Admin admin = findAdminById(authUser.getId());
 
 		// 2. dto 반환
 		AdminGetResponse response = AdminGetResponse.from(admin);
@@ -117,14 +115,13 @@ public class AdminService {
 	@Transactional
 	public AdminRoleUpdateResponse updateRole(AuthUser authUser, Long adminId, AdminRoleUpdateRequest request) {
 
-		// 1. 존재하는 adminId 인지
-		Admin admin = adminRepository.findById(adminId)
-			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
-
-		// 2. 관리자 본인 권한 변경 불가
-		if (authUser.getId().equals(admin.getId())) {
+		// 1. 관리자 본인 권한 변경 불가
+		if (authUser.getId().equals(adminId)) {
 			throw new BusinessException(AdminErrorCode.CANNOT_UPDATE_OWN_ROLE);
 		}
+
+		// 2. 존재하는 adminId 인지
+		Admin admin = findAdminById(adminId);
 
 		// 3. admin의 role == 요청받은 role -> 불필요한 로그 쌓는 걸 방지하기 위함
 		if (admin.getRole().equals(request.getRole())) {
@@ -144,14 +141,13 @@ public class AdminService {
 	@Transactional
 	public AdminStatusUpdateResponse updateStatus(AuthUser authUser, Long adminId, AdminStatusUpdateRequest request) {
 
-		// 1. 존재하는 adminId 인지
-		Admin admin = adminRepository.findById(adminId)
-			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
-
-		// 2. 슈퍼관리자 본인 상태는 변경 불가
-		if (authUser.getId().equals(admin.getId())) {
+		// 1. 슈퍼관리자 본인 상태는 변경 불가
+		if (authUser.getId().equals(adminId)) {
 			throw new BusinessException(AdminErrorCode.CANNOT_UPDATE_OWN_STATUS);
 		}
+
+		// 2. 존재하는 adminId 인지
+		Admin admin = findAdminById(adminId);
 
 		// 3.admin의 상태와 요청받은 상태가 같으면 변경 불가 -> 불필요한 로그 쌓지 않기 위함
 		if (admin.getStatus().equals(request.getStatus())) {
@@ -165,5 +161,11 @@ public class AdminService {
 		AdminStatusUpdateResponse response = AdminStatusUpdateResponse.from(admin);
 
 		return response;
+	}
+
+	// 관리자 단건 조회, 없으면 에러
+	private Admin findAdminById(Long adminId) {
+		return adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
 	}
 }
