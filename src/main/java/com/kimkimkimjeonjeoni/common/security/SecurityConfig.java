@@ -37,7 +37,7 @@ public class SecurityConfig {
 	public static final String[] PUBLIC_GET_URLS = {
 		"/v1/products/search", "/v2/products/search",
 		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
-		"/brands", "/brands/*", "/customer/brands", "/customer/brands/*",
+		"/customer/brands", "/customer/brands/*",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
 		"/customer/categories"
 	};
