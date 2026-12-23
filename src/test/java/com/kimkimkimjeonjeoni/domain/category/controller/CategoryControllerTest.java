@@ -83,7 +83,7 @@ class CategoryControllerTest {
 	void createCategory_byAdmin_returns201() throws Exception {
 		given(categoryService.createCategory(any())).willReturn(null);
 
-		mockMvc.perform(post("/admin/categories").with(user("admin").roles("ADMIN"))
+		mockMvc.perform(post("/admin/categories").with(user("admin").roles("ADMIN", "SUPER"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(VALID_CREATE_BODY))
 			.andExpect(status().isCreated())
@@ -93,7 +93,7 @@ class CategoryControllerTest {
 	@Test
 	@DisplayName("입력값이 잘못되면 400과 필드별 검증 메시지를 반환한다")
 	void createCategory_invalidInput_returns400WithValidationErrors() throws Exception {
-		mockMvc.perform(post("/admin/categories").with(user("admin").roles("ADMIN"))
+		mockMvc.perform(post("/admin/categories").with(user("admin").roles("ADMIN", "SUPER"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
 				{"name": " ", "sortOrder": -1}
@@ -131,7 +131,7 @@ class CategoryControllerTest {
 		willThrow(new BusinessException(CategoryErrorCode.CATEGORY_NOT_FOUND))
 			.given(categoryService).removeCategory(99L);
 
-		mockMvc.perform(delete("/admin/categories/99").with(user("admin").roles("ADMIN")))
+		mockMvc.perform(delete("/admin/categories/99").with(user("admin").roles("ADMIN", "SUPER")))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value("CATEGORY-001"));
 	}
@@ -142,7 +142,7 @@ class CategoryControllerTest {
 		willThrow(new BusinessException(CategoryErrorCode.CATEGORY_HAS_CHILDREN))
 			.given(categoryService).removeCategory(1L);
 
-		mockMvc.perform(delete("/admin/categories/1").with(user("admin").roles("ADMIN")))
+		mockMvc.perform(delete("/admin/categories/1").with(user("admin").roles("ADMIN", "SUPER")))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("CATEGORY-004"));
 	}
@@ -150,7 +150,7 @@ class CategoryControllerTest {
 	@Test
 	@DisplayName("카테고리 ID 자리에 숫자가 아닌 값이 오면 500이 아니라 400을 반환한다")
 	void removeCategory_invalidPathVariable_returns400() throws Exception {
-		mockMvc.perform(delete("/admin/categories/abc").with(user("admin").roles("ADMIN")))
+		mockMvc.perform(delete("/admin/categories/abc").with(user("admin").roles("ADMIN", "SUPER")))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("COMMON-001"));
 	}
@@ -158,7 +158,7 @@ class CategoryControllerTest {
 	@Test
 	@DisplayName("없는 경로로 요청하면 500이 아니라 404를 반환한다")
 	void unknownPath_returns404() throws Exception {
-		mockMvc.perform(get("/admin/categories/1/unknown").with(user("admin").roles("ADMIN")))
+		mockMvc.perform(get("/admin/categories/1/unknown").with(user("admin").roles("ADMIN", "SUPER")))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value("COMMON-002"));
 	}
