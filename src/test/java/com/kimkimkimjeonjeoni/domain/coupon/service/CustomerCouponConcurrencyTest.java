@@ -29,7 +29,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=update")
 class CustomerCouponConcurrencyTest {
 
 	private static final int TOTAL_QUANTITY = 100;
@@ -58,12 +58,15 @@ class CustomerCouponConcurrencyTest {
 		Coupon coupon = couponRepository.save(Coupon.create(CouponIssueType.PLATFORM, null, 1L, "동시성 테스트 쿠폰",
 			CouponDiscountType.AMOUNT, BigDecimal.valueOf(1000), null, null, TOTAL_QUANTITY, now.minusDays(1),
 			now.plusDays(1), now.minusDays(1), now.plusDays(7), false));
-		couponEventRepository.save(CouponEvent.create(coupon, "동시성 테스트 이벤트", now.minusHours(1), 1L));
 		couponId = coupon.getId();
+		couponEventRepository.save(CouponEvent.create(coupon, "동시성 테스트 이벤트", now.minusHours(1), 1L));
 	}
 
 	@AfterEach
 	void tearDown() {
+		if (couponId == null) {
+			return;
+		}
 		// 이 테스트가 만든 쿠폰과 그 쿠폰의 이벤트, 발급 내역만 지운다
 		jdbcTemplate.update("delete from customer_coupons where coupon_id = ?", couponId);
 		jdbcTemplate.update("delete from coupon_events where coupon_id = ?", couponId);

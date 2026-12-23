@@ -108,8 +108,8 @@ class CustomerCouponServiceTest {
 		Coupon coupon = couponRepository.save(Coupon.create(CouponIssueType.PLATFORM, null, 1L, "경계값 테스트 쿠폰",
 			CouponDiscountType.AMOUNT, BigDecimal.valueOf(1000), null, null, totalQuantity, issueStartAt, issueEndAt,
 			issueStartAt, issueEndAt.plusDays(7), false));
-		couponEventRepository.save(CouponEvent.create(coupon, "경계값 테스트 이벤트", openAt, 1L));
 		createdCouponIds.add(coupon.getId());
+		couponEventRepository.save(CouponEvent.create(coupon, "경계값 테스트 이벤트", openAt, 1L));
 		return coupon.getId();
 	}
 

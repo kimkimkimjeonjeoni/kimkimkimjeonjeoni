@@ -110,11 +110,11 @@ public class TimeSaleService {
 			if (product == null || product.isDeleted()) {
 				throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
 			}
-			if (request.getSalePrice() >= product.getPrice()) {
-				throw new BusinessException(TimeSaleErrorCode.INVALID_SALE_PRICE);
-			}
 			if (product.getStatus() != ProductStatus.APPROVED) {
 				throw new BusinessException(TimeSaleErrorCode.PRODUCT_NOT_APPROVED);
+			}
+			if (request.getSalePrice() >= product.getPrice()) {
+				throw new BusinessException(TimeSaleErrorCode.INVALID_SALE_PRICE);
 			}
 		}
 	}
