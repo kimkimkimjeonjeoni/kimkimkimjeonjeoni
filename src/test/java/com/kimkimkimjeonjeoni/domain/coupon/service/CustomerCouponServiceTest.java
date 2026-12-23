@@ -74,6 +74,18 @@ class CustomerCouponServiceTest {
 	}
 
 	@Test
+	@DisplayName("발급이 중지된 쿠폰은 발급할 수 없다")
+	void issueCoupon_stopped() {
+		LocalDateTime now = LocalDateTime.now();
+		Long couponId = saveCouponWithEvent(10, now.minusDays(1), now.plusDays(1), now.minusHours(1));
+		Coupon coupon = couponRepository.findById(couponId).orElseThrow();
+		coupon.stop();
+		couponRepository.save(coupon);
+
+		assertErrorCode(() -> customerCouponService.issueCoupon(1L, couponId), CouponErrorCode.COUPON_STOPPED);
+	}
+
+	@Test
 	@DisplayName("이미 발급받은 회원은 다시 발급받을 수 없다")
 	void issueCoupon_alreadyIssued() {
 		LocalDateTime now = LocalDateTime.now();
