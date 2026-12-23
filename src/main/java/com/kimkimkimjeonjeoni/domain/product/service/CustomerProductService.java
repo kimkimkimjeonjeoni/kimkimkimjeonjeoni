@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -39,10 +40,11 @@ public class CustomerProductService {
 	// 승인된 상품만 보여준다. 카테고리를 고르면 그 아래 모든 소분류의 상품을 함께 조회한다
 	public PageResponse<CustomerProductResponse> findProductList(Long categoryId, Pageable pageable) {
 		validateSort(pageable.getSort());
+		Pageable stablePageable = withIdTieBreaker(pageable);
 		Page<Product> products = categoryId == null
-			? productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, pageable)
+			? productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, stablePageable)
 			: productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(
-				findSelfAndDescendantIds(categoryId), ProductStatus.APPROVED, pageable);
+				findSelfAndDescendantIds(categoryId), ProductStatus.APPROVED, stablePageable);
 		return PageResponse.from(products, CustomerProductResponse::from);
 	}
 
@@ -59,6 +61,16 @@ public class CustomerProductService {
 				throw new BusinessException(ProductErrorCode.PRODUCT_INVALID_SORT);
 			}
 		}
+	}
+
+	// 가격이나 좋아요 수가 같은 상품이 페이지마다 중복되거나 빠지지 않도록 마지막에 id 로 순서를 고정한다
+	private Pageable withIdTieBreaker(Pageable pageable) {
+		Sort sort = pageable.getSort();
+		if (sort.getOrderFor("id") != null) {
+			return pageable;
+		}
+		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+			sort.and(Sort.by(Sort.Direction.DESC, "id")));
 	}
 
 	// 카테고리는 최대 3단계라 개수가 적어서 한 번에 읽고 메모리에서 하위 카테고리를 찾는다

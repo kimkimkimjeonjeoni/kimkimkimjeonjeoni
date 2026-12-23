@@ -50,7 +50,7 @@ class CustomerProductServiceTest {
 		Category middle = category(2L, "티셔츠", top);
 		given(categoryRepository.findAll()).willReturn(List.of(top, middle, category(3L, "반소매", middle),
 			category(4L, "긴소매", middle), category(5L, "하의", null)));
-		PageRequest pageable = PageRequest.of(0, 10);
+		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
 		given(productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(any(), eq(ProductStatus.APPROVED),
 			eq(pageable))).willReturn(new PageImpl<>(List.of(), pageable, 0));
 
@@ -65,12 +65,23 @@ class CustomerProductServiceTest {
 	@Test
 	@DisplayName("카테고리 없이 조회하면 승인된 상품 전체를 조회한다")
 	void findProductList_withoutCategory_findsAllApproved() {
-		PageRequest pageable = PageRequest.of(0, 10, Sort.by("price"));
+		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
 		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, pageable))
 			.willReturn(new PageImpl<>(List.of(approvedProduct()), pageable, 1));
 
 		assertThat(customerProductService.findProductList(null, pageable).getContent()).hasSize(1);
 		then(categoryRepository).should(never()).findAll();
+	}
+
+	@Test
+	@DisplayName("가격순으로 조회하면 가격이 같은 상품의 순서가 바뀌지 않도록 마지막에 id 정렬을 붙인다")
+	void findProductList_sortWithoutId_appendsIdSort() {
+		PageRequest expected = PageRequest.of(2, 10, Sort.by("price").and(Sort.by(Sort.Direction.DESC, "id")));
+		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, expected))
+			.willReturn(new PageImpl<>(List.of(approvedProduct()), expected, 21));
+
+		assertThat(customerProductService.findProductList(null, PageRequest.of(2, 10, Sort.by("price")))
+			.getContent()).hasSize(1);
 	}
 
 	@Test
@@ -102,6 +113,17 @@ class CustomerProductServiceTest {
 
 		assertThat(response.getName()).isEqualTo("반소매 티셔츠");
 		assertThat(response.isSoldOut()).isFalse();
+	}
+
+	@Test
+	@DisplayName("재고가 0인 상품 상세는 품절로 조회된다")
+	void findProduct_noStock_isSoldOut() {
+		Product product = approvedProduct();
+		product.updatePriceAndStock(19000, 0);
+		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+			.willReturn(Optional.of(product));
+
+		assertThat(customerProductService.findProduct(100L).isSoldOut()).isTrue();
 	}
 
 	@Test
