@@ -8,6 +8,7 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 
 import io.jsonwebtoken.Claims;
@@ -22,6 +23,7 @@ public class JwtUtil {
 
 	private static final String BEARER_PREFIX = "Bearer ";
 	private static final String ROLE_CLAIM = "role";
+	private static final String ADMIN_ROLE_CLAIM = "adminRole";
 	private static final String TOKEN_TYPE_CLAIM = "type";
 	// TODO : 최종 배포 전 시간 변경
 	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간
@@ -41,19 +43,24 @@ public class JwtUtil {
 	}
 
 	public String createAccessToken(Long userId, UserRole userRole) {
-		return BEARER_PREFIX + createToken(userId, userRole, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
+		return BEARER_PREFIX + createToken(userId, userRole, null, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
+	}
+
+	public String createAdminAccessToken(Long adminId, AdminRole adminRole) {
+		return BEARER_PREFIX + createToken(adminId, UserRole.ADMIN, adminRole, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
 	}
 
 	public String createRefreshToken(Long userId, UserRole userRole) {
-		return createToken(userId, userRole, REFRESH_TOKEN, REFRESH_TOKEN_TIME);
+		return createToken(userId, userRole, null, REFRESH_TOKEN, REFRESH_TOKEN_TIME);
 	}
 
-	public String createToken(Long userId, UserRole userRole, String tokenType, long tokenTime) {
+	private String createToken(Long userId, UserRole userRole, AdminRole adminRole, String tokenType, long tokenTime) {
 		Date date = new Date();
 
 		return Jwts.builder()
 			.subject(String.valueOf(userId))
 			.claim(ROLE_CLAIM, userRole)
+			.claim(ADMIN_ROLE_CLAIM, adminRole)
 			.claim(TOKEN_TYPE_CLAIM, tokenType)
 			.issuedAt(date)
 			.expiration(new Date(date.getTime() + tokenTime))
@@ -75,6 +82,12 @@ public class JwtUtil {
 
 	public boolean isRefreshToken(Claims claims) {
 		return REFRESH_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
+	}
+
+	// 관리자 토큰이 아니면 adminRole 클레임이 없으므로 null 반환
+	public AdminRole extractAdminRole(Claims claims) {
+		String adminRole = claims.get(ADMIN_ROLE_CLAIM, String.class);
+		return adminRole == null ? null : AdminRole.valueOf(adminRole);
 	}
 
 }
