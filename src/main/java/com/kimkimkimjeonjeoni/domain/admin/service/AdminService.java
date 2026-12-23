@@ -15,10 +15,12 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
@@ -134,6 +136,33 @@ public class AdminService {
 
 		// 5. dto 변환
 		AdminRoleUpdateResponse response = AdminRoleUpdateResponse.from(admin);
+
+		return response;
+	}
+
+	// 관리자 활성/ 비활성
+	@Transactional
+	public AdminStatusUpdateResponse updateStatus(AuthUser authUser, Long adminId, AdminStatusUpdateRequest request) {
+
+		// 1. 존재하는 adminId 인지
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 2. 슈퍼관리자 본인 상태는 변경 불가
+		if (authUser.getId().equals(admin.getId())) {
+			throw new BusinessException(AdminErrorCode.CANNOT_UPDATE_OWN_STATUS);
+		}
+
+		// 3.admin의 상태와 요청받은 상태가 같으면 변경 불가 -> 불필요한 로그 쌓지 않기 위함
+		if (admin.getStatus().equals(request.getStatus())) {
+			throw new BusinessException(AdminErrorCode.SAME_AS_CURRENT_STATUS);
+		}
+
+		// 4. 상태 변경 후 저장
+		admin.updateStatus(request.getStatus());
+
+		// 5. dto 변환
+		AdminStatusUpdateResponse response = AdminStatusUpdateResponse.from(admin);
 
 		return response;
 	}

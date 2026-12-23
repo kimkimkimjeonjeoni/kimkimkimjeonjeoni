@@ -14,7 +14,9 @@ public enum AdminErrorCode implements ErrorCode {
 	DUPLICATE_LOGIN_ID("ADMIN-003", "이미 존재하는 로그인 아이디입니다.", 409),
 	CANNOT_RESET_OWN_PASSWORD("ADMIN-004", "본인의 비밀번호는 초기화할 수 없습니다.", 400),
 	CANNOT_UPDATE_OWN_ROLE("ADMIN-005", "본인의 권한은 변경할 수 없습니다.", 400),
-	SAME_AS_CURRENT_ROLE("ADMIN-006", "새 권한은 현재 권한과 달라야 합니다.", 400);
+	SAME_AS_CURRENT_ROLE("ADMIN-006", "새 권한은 현재 권한과 달라야 합니다.", 400),
+	CANNOT_UPDATE_OWN_STATUS("ADMIN-007", "본인의 상태는 변경할 수 없습니다.", 400),
+	SAME_AS_CURRENT_STATUS("ADMIN-008", "새 상태는 현재 상태와 달라야 합니다.", 400);
 
 	private final String code;
 	private final String message;

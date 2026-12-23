@@ -99,4 +99,8 @@ public class Admin {
 	public void updateRole(AdminRole newRole) {
 		this.role = newRole;
 	}
+
+	public void updateStatus(AdminStatus newStatus) {
+		this.status = newStatus;
+	}
 }

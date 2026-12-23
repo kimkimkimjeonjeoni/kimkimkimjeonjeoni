@@ -19,9 +19,11 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
 
@@ -94,6 +96,20 @@ public class AdminAccountController {
 		@RequestBody
 		AdminRoleUpdateRequest request) {
 		AdminRoleUpdateResponse response = adminService.updateRole(authUser, adminId, request);
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 관리자 활성/ 비활성
+	@PatchMapping("/{adminId}/active")
+	public ResponseEntity<ApiResponse<AdminStatusUpdateResponse>> updateStatus(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long adminId,
+		@Valid
+		@RequestBody
+		AdminStatusUpdateRequest request) {
+		AdminStatusUpdateResponse response = adminService.updateStatus(authUser, adminId, request);
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }
