@@ -102,6 +102,48 @@ class SellerProductServiceTest {
 	}
 
 	@Test
+	@DisplayName("승인된 상품의 내용을 바꾸면 다시 승인 대기 상태가 된다")
+	void updateProduct_approvedProductChanged_becomesPending() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.PENDING);
+	}
+
+	@Test
+	@DisplayName("승인된 상품을 바뀐 내용 없이 저장하면 승인 상태를 유지한다")
+	void updateProduct_approvedProductUnchanged_staysApproved() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+		ProductUpdateRequest request = updateRequest();
+		ReflectionTestUtils.setField(request, "name", product.getName());
+		ReflectionTestUtils.setField(request, "description", product.getDescription());
+
+		SellerProductResponse response = sellerProductService.updateProduct(SELLER_ID, 100L, request);
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
+	}
+
+	@Test
+	@DisplayName("승인된 상품의 가격·재고를 바꿔도 승인 상태를 유지한다")
+	void updateProductStock_approvedProduct_staysApproved() {
+		Product product = product(100L, SELLER_ID);
+		product.approve();
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product));
+
+		SellerProductResponse response = sellerProductService.updateProductStock(SELLER_ID, 100L,
+			stockUpdateRequest(25000, 10, 5));
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
+	}
+
+	@Test
 	@DisplayName("설명과 썸네일을 보내지 않으면 기존 값을 유지한다")
 	void updateProduct_withoutOptionalFields_keepsExistingValues() {
 		Product product = Product.create(SELLER_ID, BRAND_ID, LEAF_CATEGORY_ID, "반소매 티셔츠", 19000, "기존 설명", 10,

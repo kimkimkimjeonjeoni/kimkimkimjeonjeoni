@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.entity;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import org.hibernate.annotations.DynamicUpdate;
 
@@ -107,17 +108,20 @@ public class Product {
 	}
 
 	// 설명과 썸네일은 선택값이라, 요청에 없으면(null) 기존 값을 유지한다
+	// 승인된 상품의 내용이 바뀌면 다시 승인을 받는다. 가격·재고는 재심사 없이 updatePriceAndStock 으로 바로 반영한다
 	public void update(String name, String description, Long categoryId, String thumbnailUrl) {
+		String newDescription = description == null ? this.description : description;
+		String newThumbnailUrl = thumbnailUrl == null ? this.thumbnailUrl : thumbnailUrl;
+		boolean changed = !this.name.equals(name) || !this.categoryId.equals(categoryId)
+			|| !Objects.equals(this.description, newDescription)
+			|| !Objects.equals(this.thumbnailUrl, newThumbnailUrl);
+
 		this.name = name;
 		this.categoryId = categoryId;
-		if (description != null) {
-			this.description = description;
-		}
-		if (thumbnailUrl != null) {
-			this.thumbnailUrl = thumbnailUrl;
-		}
-		// 거절된 상품을 고치면 다시 승인을 요청한다
-		if (status == ProductStatus.REJECTED) {
+		this.description = newDescription;
+		this.thumbnailUrl = newThumbnailUrl;
+		// 거절된 상품을 고치면 다시 승인을 요청한다. 승인된 상품은 내용이 그대로면 판매가 끊기지 않게 승인을 유지한다
+		if (status == ProductStatus.REJECTED || (status == ProductStatus.APPROVED && changed)) {
 			this.status = ProductStatus.PENDING;
 			this.rejectReason = null;
 		}
