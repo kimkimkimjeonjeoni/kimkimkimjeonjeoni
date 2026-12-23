@@ -69,6 +69,10 @@ public class SellerProductService {
 		ProductStockUpdateRequest request) {
 		// 주문의 재고 차감과 동시에 일어날 수 있어서 비관적 락으로 행을 잠근 뒤 수정한다
 		Product product = filterMyProduct(productRepository.findByIdForUpdate(productId), sellerId);
+		// 락은 순서만 세울 뿐 예전 값으로 덮어쓰는 것은 막지 못하므로, 셀러가 본 재고와 같은지 확인한다
+		if (product.getStock() != request.getCurrentStock()) {
+			throw new BusinessException(ProductErrorCode.PRODUCT_STOCK_CHANGED);
+		}
 
 		product.updatePriceAndStock(request.getPrice(), request.getStock());
 		return SellerProductResponse.from(product);

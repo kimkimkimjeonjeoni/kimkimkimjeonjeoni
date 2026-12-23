@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.common.exception;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -60,6 +61,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
 		log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
 		return toResponse(CommonErrorCode.DATA_CONFLICT, null);
+	}
+
+	// 목록 조회에서 없는 필드로 정렬한 경우(?sort=없는필드): 클라이언트의 잘못된 요청이므로 400으로 응답한다
+	@ExceptionHandler(PropertyReferenceException.class)
+	public ResponseEntity<ApiResponse<Void>> handlePropertyReference(PropertyReferenceException ex) {
+		log.warn("Invalid sort property: {}", ex.getMessage());
+		return toResponse(CommonErrorCode.INVALID_INPUT, null);
 	}
 
 	// @Valid @RequestBody 검증 실패: 어떤 필드가 왜 틀렸는지 validationErrors에 담는다
