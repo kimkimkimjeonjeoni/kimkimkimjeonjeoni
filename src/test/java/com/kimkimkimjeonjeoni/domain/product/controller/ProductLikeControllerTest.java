@@ -88,7 +88,7 @@ class ProductLikeControllerTest {
 
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다
 	private RequestPostProcessor loginAs(Long userId, UserRole role) {
-		AuthUser authUser = new AuthUser(userId, role);
+		AuthUser authUser = new AuthUser(userId, role, null);
 		return authentication(new UsernamePasswordAuthenticationToken(authUser, null,
 			List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))));
 	}
