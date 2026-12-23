@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.admin.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -25,6 +26,7 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "admins")
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -92,5 +94,9 @@ public class Admin {
 
 	public void updatePassword(String encodedPassword) {
 		this.password = encodedPassword;
+	}
+
+	public void updateRole(AdminRole newRole) {
+		this.role = newRole;
 	}
 }

@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,8 +18,10 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
 
@@ -77,6 +80,20 @@ public class AdminAccountController {
 		int page) {
 		PageResponse<AdminGetListResponse> response = adminService.findAdminList(status, direction, page);
 
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 관리자 권한 변경
+	@PatchMapping("/{adminId}/role")
+	public ResponseEntity<ApiResponse<AdminRoleUpdateResponse>> updateRole(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long adminId,
+		@Valid
+		@RequestBody
+		AdminRoleUpdateRequest request) {
+		AdminRoleUpdateResponse response = adminService.updateRole(authUser, adminId, request);
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }

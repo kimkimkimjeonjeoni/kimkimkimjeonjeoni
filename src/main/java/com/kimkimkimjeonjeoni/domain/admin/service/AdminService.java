@@ -14,9 +14,11 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
@@ -105,6 +107,33 @@ public class AdminService {
 
 		// 4. 공통 페이지 응답으로 감싸기
 		PageResponse<AdminGetListResponse> response = PageResponse.from(responsePage);
+
+		return response;
+	}
+
+	// 관리자 권한 변경
+	@Transactional
+	public AdminRoleUpdateResponse updateRole(AuthUser authUser, Long adminId, AdminRoleUpdateRequest request) {
+
+		// 1. 존재하는 adminId 인지
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 2. 관리자 본인 권한 변경 불가
+		if (authUser.getId().equals(admin.getId())) {
+			throw new BusinessException(AdminErrorCode.CANNOT_UPDATE_OWN_ROLE);
+		}
+
+		// 3. admin의 role == 요청받은 role -> 불필요한 로그 쌓는 걸 방지하기 위함
+		if (admin.getRole().equals(request.getRole())) {
+			throw new BusinessException(AdminErrorCode.SAME_AS_CURRENT_ROLE);
+		}
+
+		// 4. admin role 값 변경 및 저장
+		admin.updateRole(request.getRole());
+
+		// 5. dto 변환
+		AdminRoleUpdateResponse response = AdminRoleUpdateResponse.from(admin);
 
 		return response;
 	}
