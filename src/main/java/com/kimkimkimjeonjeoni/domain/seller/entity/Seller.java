@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.seller.entity;
 
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 
 import jakarta.persistence.Column;
@@ -85,5 +87,26 @@ public class Seller {
 			.businessAddress(businessAddress)
 			.status(SellerStatus.PENDING)
 			.build();
+	}
+
+	// 입점 승인 (PENDING → APPROVED)
+	public void approve(LocalDateTime now) {
+		validatePending();
+		this.status = SellerStatus.APPROVED;
+		this.approvedAt = now;
+	}
+
+	// 입점 반려 (PENDING → REJECTED)
+	public void reject(String reason) {
+		validatePending();
+		this.status = SellerStatus.REJECTED;
+		this.rejectReason = reason;
+	}
+
+	// 승인 대기 상태에서만 심사할 수 있다
+	private void validatePending() {
+		if (status != SellerStatus.PENDING) {
+			throw new BusinessException(SellerErrorCode.SELLER_NOT_PENDING);
+		}
 	}
 }
