@@ -71,6 +71,7 @@ public class AdminService {
 
 		// 2. 존재하는 adminId인지, x -> 에러
 		Admin admin = findAdminById(adminId);
+		validateNotRoot(admin);
 
 		// 3. 비밀번호 암호화
 		String encodedPassword = passwordEncoder.encode(request.getNewPassword());
@@ -123,6 +124,7 @@ public class AdminService {
 
 		// 2. 존재하는 adminId 인지
 		Admin admin = findAdminById(adminId);
+		validateNotRoot(admin);
 
 		// 3. admin의 role == 요청받은 role -> 불필요한 로그 쌓는 걸 방지하기 위함
 		if (admin.getRole().equals(request.getRole())) {
@@ -149,6 +151,7 @@ public class AdminService {
 
 		// 2. 존재하는 adminId 인지
 		Admin admin = findAdminById(adminId);
+		validateNotRoot(admin);
 
 		// 3.admin의 상태와 요청받은 상태가 같으면 변경 불가 -> 불필요한 로그 쌓지 않기 위함
 		if (admin.getStatus().equals(request.getStatus())) {
@@ -204,5 +207,12 @@ public class AdminService {
 		}
 
 		return admin;
+	}
+
+	// 최고 관리자(id=1)는 다른 관리자가 권한, 상태, 비밀번호를 변경할 수 없음
+	private void validateNotRoot(Admin admin) {
+		if (admin.isRoot()) {
+			throw new BusinessException(AdminErrorCode.CANNOT_UPDATE_ROOT_ADMIN);
+		}
 	}
 }

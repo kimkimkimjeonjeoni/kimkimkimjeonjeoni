@@ -32,6 +32,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Admin {
 
+	// 최초 SUPER 계정, 활성 SUPER가 항상 한 명은 남도록 다른 관리자가 변경할 수 없음
+	private static final Long ROOT_ADMIN_ID = 1L;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -90,6 +93,10 @@ public class Admin {
 			.role(role)
 			.status(AdminStatus.ACTIVE)
 			.build();
+	}
+
+	public boolean isRoot() {
+		return ROOT_ADMIN_ID.equals(this.id);
 	}
 
 	public void updatePassword(String encodedPassword) {
