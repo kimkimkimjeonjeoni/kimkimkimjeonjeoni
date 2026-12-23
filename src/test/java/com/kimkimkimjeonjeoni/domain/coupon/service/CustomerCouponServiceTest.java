@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
@@ -20,9 +23,8 @@ import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
-import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=update")
 class CustomerCouponServiceTest {
 
 	@Autowired
@@ -35,13 +37,18 @@ class CustomerCouponServiceTest {
 	private CouponEventRepository couponEventRepository;
 
 	@Autowired
-	private CustomerCouponRepository customerCouponRepository;
+	private JdbcTemplate jdbcTemplate;
+
+	private final List<Long> createdCouponIds = new ArrayList<>();
 
 	@AfterEach
 	void tearDown() {
-		customerCouponRepository.deleteAllInBatch();
-		couponEventRepository.deleteAllInBatch();
-		couponRepository.deleteAllInBatch();
+		// 이 테스트가 만든 쿠폰과 그 쿠폰의 이벤트, 발급 내역만 지운다
+		for (Long couponId : createdCouponIds) {
+			jdbcTemplate.update("delete from customer_coupons where coupon_id = ?", couponId);
+			jdbcTemplate.update("delete from coupon_events where coupon_id = ?", couponId);
+			couponRepository.deleteById(couponId);
+		}
 	}
 
 	@Test
@@ -102,6 +109,7 @@ class CustomerCouponServiceTest {
 			CouponDiscountType.AMOUNT, BigDecimal.valueOf(1000), null, null, totalQuantity, issueStartAt, issueEndAt,
 			issueStartAt, issueEndAt.plusDays(7), false));
 		couponEventRepository.save(CouponEvent.create(coupon, "경계값 테스트 이벤트", openAt, 1L));
+		createdCouponIds.add(coupon.getId());
 		return coupon.getId();
 	}
 
