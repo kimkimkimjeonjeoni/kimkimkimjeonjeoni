@@ -16,6 +16,7 @@ import org.springframework.security.web.servletapi.SecurityContextHolderAwareReq
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtAuthFilter;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +45,7 @@ public class SecurityConfig {
 
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
+	private final AdminRepository adminRepository;
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
@@ -57,7 +59,7 @@ public class SecurityConfig {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder),
+			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository),
 				SecurityContextHolderAwareRequestFilter.class)
 			.exceptionHandling(exception -> exception
 				// 토큰 없이 보호된 URL에 접근: 401
