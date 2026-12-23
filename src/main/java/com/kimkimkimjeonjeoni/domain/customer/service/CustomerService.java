@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
@@ -29,8 +30,7 @@ public class CustomerService {
 	public CustomerGetResponse findCustomer(AuthUser authUser) {
 
 		// 1. 존재하는 id 인지 (탈퇴시 조회 x)
-		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+		Customer customer = findActiveCustomer(authUser.getId());
 
 		// 2. dto 반환
 		CustomerGetResponse response = CustomerGetResponse.from(customer);
@@ -43,8 +43,7 @@ public class CustomerService {
 	public CustomerNicknameUpdateResponse updateNickname(AuthUser authUser, CustomerNicknameUpdateRequest request) {
 
 		// 1. 존재하는 id 인지 (탈퇴시 조회 x)
-		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+		Customer customer = findActiveCustomer(authUser.getId());
 
 		// 2. 닉네임 변경
 		customer.updateNickname(request.getNickname());
@@ -63,8 +62,7 @@ public class CustomerService {
 	public void updatePassword(AuthUser authUser, CustomerPasswordUpdateRequest request) {
 
 		// 1. 존재하는 id 인지 (탈퇴한 회원 조회 x)
-		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+		Customer customer = findActiveCustomer(authUser.getId());
 
 		// 2. 비밀번호 일치하는 지 확인 (원문, 해시 순)
 		if (!passwordEncoder.matches(request.getCurrentPassword(), customer.getPassword())) {
@@ -88,8 +86,7 @@ public class CustomerService {
 	public void removeCustomer(AuthUser authUser, CustomerDeleteRequest request) {
 
 		// 1. 존재하는 id 인지 (탙퇴한 회원 조회 x)
-		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(authUser.getId())
-			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+		Customer customer = findActiveCustomer(authUser.getId());
 
 		// 2. 비밀번호 검증
 		if (!(passwordEncoder.matches(request.getPassword(), customer.getPassword()))) {
@@ -101,9 +98,14 @@ public class CustomerService {
 
 	}
 
+	// 주문용 회원 정보 조회
+	public CustomerOrderInfo findCustomerOrderInfo(Long customerId) {
+		return CustomerOrderInfo.from(findActiveCustomer(customerId));
+	}
 
-	public Customer findCustomer(Long customerId) {
-		//
+	private Customer findActiveCustomer(Long customerId) {
+		return customerRepository.findByIdAndDeletedAtIsNull(customerId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 	}
 
 }
