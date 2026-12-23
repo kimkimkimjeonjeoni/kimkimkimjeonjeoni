@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.dto.info;
 
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -12,4 +14,14 @@ public class ProductOrderInfo {
 	private final String name;
 	private final long price;
 	private final String thumbnailUrl;
+
+	public static ProductOrderInfo from(Product product, String brandName) {
+		return new ProductOrderInfo(
+			product.getId(),
+			product.getBrandId(),
+			brandName,
+			product.getName(),
+			product.getPrice(),
+			product.getThumbnailUrl());
+	}
 }

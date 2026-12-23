@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.repository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -11,6 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 
@@ -68,7 +70,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 	int findLikeCountById(
 		@Param("productId")
 		Long productId);
-
 
 	// 주문 가능한 상품을 브랜드 이름과 함께 조회
 	@Query("""
