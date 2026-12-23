@@ -51,7 +51,7 @@ public class Product {
 	private String name;
 
 	@Column(nullable = false)
-	private int price;
+	private long price;
 
 	@Column(columnDefinition = "TEXT")
 	private String description;
@@ -76,7 +76,7 @@ public class Product {
 	private LocalDateTime deletedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private Product(Long sellerId, Long brandId, Long categoryId, String name, int price, String description,
+	private Product(Long sellerId, Long brandId, Long categoryId, String name, long price, String description,
 		int stock, int likeCount, ProductStatus status, String thumbnailUrl) {
 		this.sellerId = sellerId;
 		this.brandId = brandId;
@@ -91,7 +91,7 @@ public class Product {
 	}
 
 	// 등록 직후에는 승인 대기(PENDING)
-	public static Product create(Long sellerId, Long brandId, Long categoryId, String name, int price,
+	public static Product create(Long sellerId, Long brandId, Long categoryId, String name, long price,
 		String description, int stock, String thumbnailUrl) {
 		return Product.builder()
 			.sellerId(sellerId)
@@ -127,7 +127,7 @@ public class Product {
 		}
 	}
 
-	public void updatePriceAndStock(int price, int stock) {
+	public void updatePriceAndStock(long price, int stock) {
 		this.price = price;
 		this.stock = stock;
 	}

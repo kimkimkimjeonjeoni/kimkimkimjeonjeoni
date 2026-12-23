@@ -74,7 +74,7 @@ class ProductStockUpdateConcurrencyTest {
 
 	private ProductStockUpdateRequest request() {
 		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
-		ReflectionTestUtils.setField(request, "price", 19000);
+		ReflectionTestUtils.setField(request, "price", 19000L);
 		ReflectionTestUtils.setField(request, "currentStock", 10);
 		ReflectionTestUtils.setField(request, "stock", 15);
 		return request;

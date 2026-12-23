@@ -11,7 +11,7 @@ public class ProductStockUpdateRequest {
 
 	@NotNull(message = "가격은 필수입니다.")
 	@Min(value = 0, message = "가격은 0원 이상이어야 합니다.")
-	private Integer price;
+	private Long price;
 
 	// 셀러가 수정 화면에서 본 재고, 현재 재고와 다르면 409로 응답한다
 	@NotNull(message = "현재 재고는 필수입니다.")

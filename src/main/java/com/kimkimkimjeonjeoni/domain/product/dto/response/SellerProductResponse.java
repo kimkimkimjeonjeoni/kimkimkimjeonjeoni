@@ -16,7 +16,7 @@ public class SellerProductResponse {
 	private final Long brandId;
 	private final Long categoryId;
 	private final String name;
-	private final int price;
+	private final long price;
 	private final String description;
 	private final int stock;
 	private final boolean soldOut;

@@ -243,12 +243,12 @@ class SellerProductServiceTest {
 		ProductCreateRequest request = new ProductCreateRequest();
 		ReflectionTestUtils.setField(request, "categoryId", categoryId);
 		ReflectionTestUtils.setField(request, "name", "반소매 티셔츠");
-		ReflectionTestUtils.setField(request, "price", 19000);
+		ReflectionTestUtils.setField(request, "price", 19000L);
 		ReflectionTestUtils.setField(request, "stock", 10);
 		return request;
 	}
 
-	private ProductStockUpdateRequest stockUpdateRequest(int price, int currentStock, int stock) {
+	private ProductStockUpdateRequest stockUpdateRequest(long price, int currentStock, int stock) {
 		ProductStockUpdateRequest request = new ProductStockUpdateRequest();
 		ReflectionTestUtils.setField(request, "price", price);
 		ReflectionTestUtils.setField(request, "currentStock", currentStock);
