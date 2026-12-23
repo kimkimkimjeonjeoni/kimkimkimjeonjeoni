@@ -69,7 +69,7 @@ class ReviewServiceTest {
 		// when & then
 		assertThatThrownBy(() -> reviewService.createReview(1L, request))
 			.isInstanceOf(BusinessException.class)
-			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.DUPLICATE_REVIEW);
 
 		verify(reviewRepository, never()).save(any());
@@ -135,7 +135,7 @@ class ReviewServiceTest {
 		// when & then
 		assertThatThrownBy(() -> reviewService.updateReview(2L, 10L, request))
 			.isInstanceOf(BusinessException.class)
-			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.REVIEW_FORBIDDEN);
 	}
 
@@ -149,7 +149,7 @@ class ReviewServiceTest {
 		// when & then
 		assertThatThrownBy(() -> reviewService.updateReview(1L, 999L, request))
 			.isInstanceOf(BusinessException.class)
-			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.REVIEW_NOT_FOUND);
 	}
 
@@ -177,7 +177,7 @@ class ReviewServiceTest {
 		// when & then
 		assertThatThrownBy(() -> reviewService.deleteReview(2L, 10L))
 			.isInstanceOf(BusinessException.class)
-			.extracting(ex -> ((BusinessException) ex).getErrorCode())
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.REVIEW_FORBIDDEN);
 	}
 }
