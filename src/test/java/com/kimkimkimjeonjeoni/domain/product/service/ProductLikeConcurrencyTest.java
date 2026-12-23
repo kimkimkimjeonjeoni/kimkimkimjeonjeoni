@@ -2,19 +2,25 @@ package com.kimkimkimjeonjeoni.domain.product.service;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
@@ -36,6 +42,9 @@ class ProductLikeConcurrencyTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
 
 	private Long productId;
 
@@ -93,11 +102,42 @@ class ProductLikeConcurrencyTest {
 	void unlikeProduct_sameCustomerAtOnce_decreasesOnlyOnce() throws InterruptedException {
 		productLikeService.likeProduct(1_000_000L, productId);
 		int requestCount = 30;
+		AtomicInteger notFoundCount = new AtomicInteger();
 
-		AtomicInteger successCount = runConcurrently(requestCount,
-			index -> productLikeService.unlikeProduct(1_000_000L, productId));
+		AtomicInteger successCount = runConcurrently(requestCount, index -> {
+			try {
+				productLikeService.unlikeProduct(1_000_000L, productId);
+			} catch (BusinessException exception) {
+				if (exception.getErrorCode() == ProductErrorCode.PRODUCT_LIKE_NOT_FOUND) {
+					notFoundCount.incrementAndGet();
+				}
+				throw exception;
+			}
+		});
 
 		assertThat(successCount.get()).isEqualTo(1);
+		// 나머지가 DB 오류가 아니라 모두 "좋아요하지 않은 상품"으로 실패했는지 확인한다
+		assertThat(notFoundCount.get()).isEqualTo(requestCount - 1);
+		assertThat(productRepository.findLikeCountById(productId)).isZero();
+		assertThat(countLikeRows()).isZero();
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@ValueSource(strings = {"deleted_at = now()", "status = 'PENDING'"})
+	@DisplayName("좋아요를 처리하는 사이 상품이 삭제되거나 승인이 풀리면 404를 던지고 좋아요를 남기지 않는다")
+	void likeProduct_productBecomesUnavailable_rollsBack(String change) {
+		CompletableFuture<?> like = new TransactionTemplate(transactionManager).execute(status -> {
+			// 셀러의 변경이 아직 커밋되지 않아서, 좋아요 요청은 승인된 상품으로 보고 확인을 통과한다
+			jdbcTemplate.update("update products set " + change + " where id = ?", productId);
+			CompletableFuture<?> future = CompletableFuture
+				.supplyAsync(() -> productLikeService.likeProduct(1_000_000L, productId));
+			// 좋아요 수를 늘리는 UPDATE 는 셀러의 변경이 끝날 때까지 기다린다
+			assertThatThrownBy(() -> future.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+			return future;
+		});
+
+		assertThatThrownBy(() -> like.get(10, TimeUnit.SECONDS)).cause()
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 		assertThat(productRepository.findLikeCountById(productId)).isZero();
 		assertThat(countLikeRows()).isZero();
 	}

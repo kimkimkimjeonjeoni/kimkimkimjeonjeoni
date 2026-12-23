@@ -44,6 +44,7 @@ class ProductLikeServiceTest {
 	void likeProduct_success() {
 		givenApprovedProduct();
 		given(productLikeRepository.existsByCustomerIdAndProductId(CUSTOMER_ID, PRODUCT_ID)).willReturn(false);
+		given(productRepository.increaseLikeCount(PRODUCT_ID)).willReturn(1);
 		given(productRepository.findLikeCountById(PRODUCT_ID)).willReturn(1);
 
 		ProductLikeResponse response = productLikeService.likeProduct(CUSTOMER_ID, PRODUCT_ID);
@@ -92,6 +93,18 @@ class ProductLikeServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_LIKE_ALREADY_EXISTS);
 		then(productRepository).should(never()).increaseLikeCount(any());
+	}
+
+	@Test
+	@DisplayName("확인한 뒤 상품이 삭제되거나 승인이 풀려 좋아요 수를 늘리지 못하면 404를 던진다")
+	void likeProduct_productBecomesUnavailable_throws404() {
+		givenApprovedProduct();
+		given(productLikeRepository.existsByCustomerIdAndProductId(CUSTOMER_ID, PRODUCT_ID)).willReturn(false);
+		given(productRepository.increaseLikeCount(PRODUCT_ID)).willReturn(0);
+
+		assertThatThrownBy(() -> productLikeService.likeProduct(CUSTOMER_ID, PRODUCT_ID))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
 	}
 
 	@Test
