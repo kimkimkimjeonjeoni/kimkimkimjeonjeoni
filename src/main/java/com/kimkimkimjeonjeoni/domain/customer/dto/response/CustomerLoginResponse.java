@@ -21,7 +21,7 @@ public class CustomerLoginResponse {
 	// 생성자
 
 	// 기능
-	public static CustomerLoginResponse of(Customer customer, String accessToken, String refreshToken) {
+	public static CustomerLoginResponse from(Customer customer, String accessToken, String refreshToken) {
 		return new CustomerLoginResponse(
 			accessToken,
 			refreshToken,

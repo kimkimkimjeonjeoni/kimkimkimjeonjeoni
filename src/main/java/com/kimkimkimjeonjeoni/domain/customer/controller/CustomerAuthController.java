@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.customer.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -8,7 +9,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerAuthService;
 
 import jakarta.validation.Valid;
@@ -22,6 +25,18 @@ public class CustomerAuthController {
 	// 속성
 	private final CustomerAuthService customerAuthService;
 
+	// 회원가입
+	@PostMapping("/signup")
+	public ResponseEntity<ApiResponse<CustomerSignupResponse>> signup(
+		@Valid
+		@RequestBody
+		CustomerSignupRequest request) {
+
+		CustomerSignupResponse response = customerAuthService.signup(request);
+
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
+	}
+
 	// 회원 로그인
 	@PostMapping("/login")
 	public ResponseEntity<ApiResponse<CustomerLoginResponse>> login(
@@ -33,4 +48,5 @@ public class CustomerAuthController {
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
+
 }

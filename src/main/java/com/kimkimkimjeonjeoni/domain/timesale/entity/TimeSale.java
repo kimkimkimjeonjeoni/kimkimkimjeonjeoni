@@ -2,6 +2,9 @@ package com.kimkimkimjeonjeoni.domain.timesale.entity;
 
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -53,5 +56,12 @@ public class TimeSale {
 			.endAt(endAt)
 			.createdByAdminId(createdByAdminId)
 			.build();
+	}
+
+	// 진행 중인지 확인 (startAt <= now <= endAt)
+	public void validateInProgress(LocalDateTime now) {
+		if (now.isBefore(startAt) || now.isAfter(endAt)) {
+			throw new BusinessException(TimeSaleErrorCode.TIME_SALE_NOT_IN_PROGRESS);
+		}
 	}
 }

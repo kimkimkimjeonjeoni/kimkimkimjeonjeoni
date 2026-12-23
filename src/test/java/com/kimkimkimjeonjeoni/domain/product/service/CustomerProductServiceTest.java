@@ -1,0 +1,151 @@
+package com.kimkimkimjeonjeoni.domain.product.service;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.*;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CategoryErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.category.entity.Category;
+import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+
+@ExtendWith(MockitoExtension.class)
+class CustomerProductServiceTest {
+
+	@Mock
+	private ProductRepository productRepository;
+
+	@Mock
+	private CategoryRepository categoryRepository;
+
+	@InjectMocks
+	private CustomerProductService customerProductService;
+
+	@Test
+	@DisplayName("대분류로 조회하면 그 아래 중분류·소분류 카테고리의 승인된 상품을 함께 조회한다")
+	@SuppressWarnings("unchecked")
+	void findProductList_topCategory_includesDescendants() {
+		// 상의(1) > 티셔츠(2) > 반소매(3), 긴소매(4) / 하의(5)
+		Category top = category(1L, "상의", null);
+		Category middle = category(2L, "티셔츠", top);
+		given(categoryRepository.findAll()).willReturn(List.of(top, middle, category(3L, "반소매", middle),
+			category(4L, "긴소매", middle), category(5L, "하의", null)));
+		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
+		given(productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(any(), eq(ProductStatus.APPROVED),
+			eq(pageable))).willReturn(new PageImpl<>(List.of(), pageable, 0));
+
+		customerProductService.findProductList(1L, pageable);
+
+		ArgumentCaptor<Collection<Long>> captor = ArgumentCaptor.forClass(Collection.class);
+		then(productRepository).should()
+			.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(captor.capture(), any(), any());
+		assertThat(captor.getValue()).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
+	}
+
+	@Test
+	@DisplayName("카테고리 없이 조회하면 승인된 상품 전체를 조회한다")
+	void findProductList_withoutCategory_findsAllApproved() {
+		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
+		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, pageable))
+			.willReturn(new PageImpl<>(List.of(approvedProduct()), pageable, 1));
+
+		assertThat(customerProductService.findProductList(null, pageable).getContent()).hasSize(1);
+		then(categoryRepository).should(never()).findAll();
+	}
+
+	@Test
+	@DisplayName("가격순으로 조회하면 가격이 같은 상품의 순서가 바뀌지 않도록 마지막에 id 정렬을 붙인다")
+	void findProductList_sortWithoutId_appendsIdSort() {
+		PageRequest expected = PageRequest.of(2, 10, Sort.by("price").and(Sort.by(Sort.Direction.DESC, "id")));
+		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, expected))
+			.willReturn(new PageImpl<>(List.of(approvedProduct()), expected, 21));
+
+		assertThat(customerProductService.findProductList(null, PageRequest.of(2, 10, Sort.by("price")))
+			.getContent()).hasSize(1);
+	}
+
+	@Test
+	@DisplayName("없는 카테고리로 조회하면 404를 던진다")
+	void findProductList_missingCategory_throwsNotFound() {
+		given(categoryRepository.findAll()).willReturn(List.of(category(1L, "상의", null)));
+
+		assertThatThrownBy(() -> customerProductService.findProductList(99L, PageRequest.of(0, 10)))
+			.extracting("errorCode").isEqualTo(CategoryErrorCode.CATEGORY_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("허용하지 않은 필드로 정렬하면 쿼리 전에 400을 던진다")
+	void findProductList_unsupportedSort_throwsBadRequest() {
+		PageRequest pageable = PageRequest.of(0, 10, Sort.by("sellerId"));
+
+		assertThatThrownBy(() -> customerProductService.findProductList(null, pageable))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_INVALID_SORT);
+		then(productRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("승인된 상품 상세는 품절 여부와 함께 조회된다")
+	void findProduct_approved_returnsDetail() {
+		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+			.willReturn(Optional.of(approvedProduct()));
+
+		CustomerProductResponse response = customerProductService.findProduct(100L);
+
+		assertThat(response.getName()).isEqualTo("반소매 티셔츠");
+		assertThat(response.isSoldOut()).isFalse();
+	}
+
+	@Test
+	@DisplayName("재고가 0인 상품 상세는 품절로 조회된다")
+	void findProduct_noStock_isSoldOut() {
+		Product product = approvedProduct();
+		product.updatePriceAndStock(19000, 0);
+		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+			.willReturn(Optional.of(product));
+
+		assertThat(customerProductService.findProduct(100L).isSoldOut()).isTrue();
+	}
+
+	@Test
+	@DisplayName("승인되지 않았거나 삭제된 상품 상세는 404를 던진다")
+	void findProduct_notApproved_throwsNotFound() {
+		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+			.willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> customerProductService.findProduct(100L))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	private Product approvedProduct() {
+		Product product = Product.create(1L, 10L, 3L, "반소매 티셔츠", 19000, "설명", 10, null);
+		ReflectionTestUtils.setField(product, "id", 100L);
+		product.approve();
+		return product;
+	}
+
+	private Category category(Long id, String name, Category parent) {
+		Category category = Category.create(name, parent, 0);
+		ReflectionTestUtils.setField(category, "id", id);
+		return category;
+	}
+}
