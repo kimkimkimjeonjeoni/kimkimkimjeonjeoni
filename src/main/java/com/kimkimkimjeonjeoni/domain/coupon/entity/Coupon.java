@@ -135,11 +135,11 @@ public class Coupon {
 
 	// 발급 가능한지 검사 (발급 중지·발급 기간)
 	public void validateIssuable(LocalDateTime now) {
-		if (status == CouponStatus.STOPPED) {
-			throw new BusinessException(CouponErrorCode.COUPON_STOPPED);
-		}
-		if (now.isBefore(issueStartAt) || now.isAfter(issueEndAt)) {
+		if (now.isBefore(issueStartAt)) {
 			throw new BusinessException(CouponErrorCode.COUPON_NOT_OPENED);
+		}
+		if (now.isAfter(issueEndAt)) {
+			throw new BusinessException(CouponErrorCode.COUPON_ISSUE_ENDED);
 		}
 	}
 

@@ -23,7 +23,8 @@ public enum CouponErrorCode implements ErrorCode {
 	COUPON_NOT_YET_VALID("COUPON-012", "아직 사용 기간이 시작되지 않은 쿠폰입니다.", 400),
 	COUPON_EVENT_NOT_FOUND("COUPON-013", "선착순 이벤트를 찾을 수 없습니다.", 404),
 	COUPON_EVENT_NOT_OPENED("COUPON-014", "아직 선착순 이벤트 오픈 전입니다.", 400),
-	COUPON_ALREADY_ISSUED("COUPON-015", "이미 발급받은 쿠폰입니다.", 409);
+	COUPON_ALREADY_ISSUED("COUPON-015", "이미 발급받은 쿠폰입니다.", 409),
+	COUPON_ISSUE_ENDED("COUPON-016", "쿠폰 발급 기간이 끝났습니다.", 400);
 
 	private final String code;
 	private final String message;
