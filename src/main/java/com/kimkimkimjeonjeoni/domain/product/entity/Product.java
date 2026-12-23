@@ -106,11 +106,16 @@ public class Product {
 			.build();
 	}
 
+	// 설명과 썸네일은 선택값이라, 요청에 없으면(null) 기존 값을 유지한다
 	public void update(String name, String description, Long categoryId, String thumbnailUrl) {
 		this.name = name;
-		this.description = description;
 		this.categoryId = categoryId;
-		this.thumbnailUrl = thumbnailUrl;
+		if (description != null) {
+			this.description = description;
+		}
+		if (thumbnailUrl != null) {
+			this.thumbnailUrl = thumbnailUrl;
+		}
 		// 거절된 상품을 고치면 다시 승인을 요청한다
 		if (status == ProductStatus.REJECTED) {
 			this.status = ProductStatus.PENDING;

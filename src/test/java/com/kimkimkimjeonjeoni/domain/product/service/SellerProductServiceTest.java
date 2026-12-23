@@ -102,6 +102,21 @@ class SellerProductServiceTest {
 	}
 
 	@Test
+	@DisplayName("설명과 썸네일을 보내지 않으면 기존 값을 유지한다")
+	void updateProduct_withoutOptionalFields_keepsExistingValues() {
+		Product product = Product.create(SELLER_ID, BRAND_ID, LEAF_CATEGORY_ID, "반소매 티셔츠", 19000, "기존 설명", 10,
+			"https://example.com/old.png");
+		given(productRepository.findByIdAndDeletedAtIsNull(100L)).willReturn(Optional.of(product));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+
+		assertThat(product.getName()).isEqualTo("오버핏 티셔츠");
+		assertThat(product.getDescription()).isEqualTo("기존 설명");
+		assertThat(product.getThumbnailUrl()).isEqualTo("https://example.com/old.png");
+	}
+
+	@Test
 	@DisplayName("가격·재고 수정은 비관적 락으로 잠근 상품을 수정한다")
 	void updateProductStock_usesPessimisticLock() {
 		Product product = product(100L, SELLER_ID);
