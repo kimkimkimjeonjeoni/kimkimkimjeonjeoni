@@ -26,7 +26,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 	private final JPAQueryFactory queryFactory;
 
 	@Override
-	public Page<Product> searchApprovedProducts(String keyword, Collection<Long> categoryIds, Long brandId,
+	public Page<Product> findApprovedProductList(String keyword, Collection<Long> categoryIds, Long brandId,
 		Long minPrice, Long maxPrice, Pageable pageable) {
 		// where 에 넘긴 null 은 무시되므로 값이 없는 조건은 쿼리에서 빠진다
 		BooleanExpression[] conditions = {
@@ -42,7 +42,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 
 		List<Product> content = queryFactory.selectFrom(product)
 			.where(conditions)
-			.orderBy(toOrderSpecifiers(pageable.getSort()))
+			.orderBy(createOrderSpecifiers(pageable.getSort()))
 			.offset(pageable.getOffset())
 			.limit(pageable.getPageSize())
 			.fetch();
@@ -54,10 +54,10 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 			.fetchOne());
 	}
 
-	private OrderSpecifier<?>[] toOrderSpecifiers(Sort sort) {
+	private OrderSpecifier<?>[] createOrderSpecifiers(Sort sort) {
 		List<OrderSpecifier<?>> specifiers = new ArrayList<>();
 		for (Sort.Order order : sort) {
-			ComparableExpressionBase<?> path = toSortPath(order.getProperty());
+			ComparableExpressionBase<?> path = findSortPath(order.getProperty());
 			specifiers.add(order.isAscending() ? path.asc() : path.desc());
 		}
 		// 가격이나 좋아요 수가 같은 상품이 페이지마다 중복되거나 빠지지 않도록 마지막에 id 로 순서를 고정한다
@@ -67,7 +67,7 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 		return specifiers.toArray(OrderSpecifier[]::new);
 	}
 
-	private ComparableExpressionBase<?> toSortPath(String property) {
+	private ComparableExpressionBase<?> findSortPath(String property) {
 		return switch (property) {
 			case "id" -> product.id;
 			case "price" -> product.price;

@@ -40,14 +40,14 @@ class ProductSearchControllerTest {
 
 	@Test
 	@DisplayName("비로그인 사용자도 검색할 수 있고 쿼리 파라미터가 검색 조건으로 전달된다")
-	void searchProductList_withoutLogin_bindsParameters() throws Exception {
+	void findProductSearchList_withoutLogin_bindsParameters() throws Exception {
 		mockMvc.perform(get(SEARCH_URL).param("keyword", "티셔츠").param("brandId", "10")
 			.param("minPrice", "1000"))
 			.andExpect(status().isOk());
 
 		ArgumentCaptor<ProductSearchRequest> request = ArgumentCaptor.forClass(ProductSearchRequest.class);
 		ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-		then(customerProductService).should().searchProductList(request.capture(), pageable.capture());
+		then(customerProductService).should().findProductSearchList(request.capture(), pageable.capture());
 		assertThat(request.getValue().getKeyword()).isEqualTo("티셔츠");
 		assertThat(request.getValue().getBrandId()).isEqualTo(10L);
 		assertThat(request.getValue().getMinPrice()).isEqualTo(1000L);
@@ -57,7 +57,7 @@ class ProductSearchControllerTest {
 
 	@Test
 	@DisplayName("검색어가 없거나 공백이면 400을 반환한다")
-	void searchProductList_blankKeyword_returns400() throws Exception {
+	void findProductSearchList_blankKeyword_returns400() throws Exception {
 		mockMvc.perform(get(SEARCH_URL)).andExpect(status().isBadRequest());
 		mockMvc.perform(get(SEARCH_URL).param("keyword", "  ")).andExpect(status().isBadRequest());
 		then(customerProductService).shouldHaveNoInteractions();
@@ -65,11 +65,11 @@ class ProductSearchControllerTest {
 
 	@Test
 	@DisplayName("가격이 음수이거나 숫자가 아니면 500이 아니라 400을 반환한다")
-	void searchProductList_invalidPrice_returns400() throws Exception {
+	void findProductSearchList_invalidPrice_returns400() throws Exception {
 		mockMvc.perform(get(SEARCH_URL).param("keyword", "티셔츠").param("minPrice", "-1"))
 			.andExpect(status().isBadRequest());
 		mockMvc.perform(get(SEARCH_URL).param("keyword", "티셔츠").param("maxPrice", "abc"))
 			.andExpect(status().isBadRequest());
-		then(customerProductService).should(never()).searchProductList(any(), any());
+		then(customerProductService).should(never()).findProductSearchList(any(), any());
 	}
 }

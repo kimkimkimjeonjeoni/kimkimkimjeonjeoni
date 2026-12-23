@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.product.repository;
 import static org.assertj.core.api.Assertions.*;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,8 +23,8 @@ import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 @Transactional
 class ProductSearchRepositoryTest {
 
-	// 개발 DB 에 있는 다른 상품이 결과에 섞이지 않도록 흔하지 않은 검색어를 쓴다
-	private static final String KEYWORD = "검색테스트zq";
+	// 개발 DB 에 있는 다른 상품이 결과에 섞이지 않도록 실행할 때마다 다른 검색어를 쓴다
+	private static final String KEYWORD = "검색테스트" + UUID.randomUUID();
 	private static final PageRequest LATEST = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "id"));
 
 	@Autowired
@@ -39,14 +40,14 @@ class ProductSearchRepositoryTest {
 
 	@Test
 	@DisplayName("상품명 어디에 있든 검색어가 포함된 상품을 최신순으로 찾는다")
-	void searchApprovedProducts_keywordOnly() {
+	void findApprovedProductList_keywordOnly() {
 		assertThat(search(KEYWORD, null, null, null, null)).containsExactly(
 			KEYWORD + " 100% 면", "여름 " + KEYWORD + " 긴소매", KEYWORD + " 반소매");
 	}
 
 	@Test
 	@DisplayName("승인 대기·반려·삭제된 상품은 검색되지 않는다")
-	void searchApprovedProducts_excludesHiddenProducts() {
+	void findApprovedProductList_excludesHiddenProducts() {
 		productRepository.save(product(KEYWORD + " 대기", 1L, 10L, 10000));
 		Product rejected = product(KEYWORD + " 반려", 1L, 10L, 10000);
 		rejected.reject("사유");
@@ -61,7 +62,7 @@ class ProductSearchRepositoryTest {
 
 	@Test
 	@DisplayName("카테고리·브랜드·가격 조건은 값이 있을 때만 함께 적용되고 가격 경계값을 포함한다")
-	void searchApprovedProducts_optionalConditions() {
+	void findApprovedProductList_optionalConditions() {
 		assertThat(search(KEYWORD, List.of(2L), null, null, null)).hasSize(2);
 		assertThat(search(KEYWORD, List.of(2L), 10L, null, null)).containsExactly("여름 " + KEYWORD + " 긴소매");
 		assertThat(search(KEYWORD, null, null, 10000L, 20000L)).hasSize(2);
@@ -70,7 +71,7 @@ class ProductSearchRepositoryTest {
 
 	@Test
 	@DisplayName("int 범위를 넘는 가격도 가격 조건으로 찾는다")
-	void searchApprovedProducts_priceOverIntRange() {
+	void findApprovedProductList_priceOverIntRange() {
 		saveApproved(KEYWORD + " 고가", 1L, 10L, 3_000_000_000L);
 
 		assertThat(search(KEYWORD, null, null, 2_500_000_000L, null)).containsExactly(KEYWORD + " 고가");
@@ -78,23 +79,34 @@ class ProductSearchRepositoryTest {
 
 	@Test
 	@DisplayName("검색어의 % 와 _ 는 와일드카드가 아니라 글자로 찾는다")
-	void searchApprovedProducts_escapesWildcards() {
+	void findApprovedProductList_escapesWildcards() {
 		assertThat(search(KEYWORD + " 100%", null, null, null, null)).containsExactly(KEYWORD + " 100% 면");
 		assertThat(search(KEYWORD + "%면", null, null, null, null)).isEmpty();
 		assertThat(search(KEYWORD + "_반소매", null, null, null, null)).isEmpty();
 	}
 
 	@Test
+	@DisplayName("특수문자(_, !, 역슬래시)가 들어간 상품명을 그 문자로 찾는다")
+	void findApprovedProductList_specialCharacters() {
+		for (String special : List.of("_", "!", "\\")) {
+			String name = KEYWORD + special + "특수";
+			saveApproved(name, 1L, 10L, 10000);
+
+			assertThat(search(KEYWORD + special, null, null, null, null)).containsExactly(name);
+		}
+	}
+
+	@Test
 	@DisplayName("가격이 같은 상품이 여러 페이지에 걸쳐도 중복되거나 빠지지 않는다")
-	void searchApprovedProducts_samePrice_pagesDoNotOverlap() {
+	void findApprovedProductList_samePrice_pagesDoNotOverlap() {
 		for (int i = 0; i < 7; i++) {
 			saveApproved(KEYWORD + " 동일가 " + i, 1L, 10L, 5000);
 		}
 		Sort byPrice = Sort.by("price");
 
-		Page<Product> first = productRepository.searchApprovedProducts(KEYWORD, null, null, null, null,
+		Page<Product> first = productRepository.findApprovedProductList(KEYWORD, null, null, null, null,
 			PageRequest.of(0, 5, byPrice));
-		Page<Product> second = productRepository.searchApprovedProducts(KEYWORD, null, null, null, null,
+		Page<Product> second = productRepository.findApprovedProductList(KEYWORD, null, null, null, null,
 			PageRequest.of(1, 5, byPrice));
 
 		assertThat(first.getTotalElements()).isEqualTo(10);
@@ -107,7 +119,7 @@ class ProductSearchRepositoryTest {
 
 	private List<String> search(String keyword, List<Long> categoryIds, Long brandId, Long minPrice,
 		Long maxPrice) {
-		return productRepository.searchApprovedProducts(keyword, categoryIds, brandId, minPrice, maxPrice, LATEST)
+		return productRepository.findApprovedProductList(keyword, categoryIds, brandId, minPrice, maxPrice, LATEST)
 			.map(Product::getName)
 			.getContent();
 	}

@@ -57,7 +57,7 @@ public class CustomerProductService {
 	}
 
 	// 상품명에 검색어가 포함된 승인 상품을 찾고, 카테고리·브랜드·가격 조건은 값이 있을 때만 적용한다
-	public PageResponse<CustomerProductResponse> searchProductList(ProductSearchRequest request,
+	public PageResponse<CustomerProductResponse> findProductSearchList(ProductSearchRequest request,
 		Pageable pageable) {
 		validateSort(pageable.getSort());
 		if (request.hasInvalidPriceRange()) {
@@ -66,7 +66,7 @@ public class CustomerProductService {
 		List<Long> categoryIds = request.getCategoryId() == null
 			? null
 			: findSelfAndDescendantIds(request.getCategoryId());
-		Page<Product> products = productRepository.searchApprovedProducts(request.getKeyword().trim(), categoryIds,
+		Page<Product> products = productRepository.findApprovedProductList(request.getKeyword().trim(), categoryIds,
 			request.getBrandId(), request.getMinPrice(), request.getMaxPrice(), pageable);
 		return PageResponse.from(products, CustomerProductResponse::from);
 	}

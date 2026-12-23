@@ -28,12 +28,12 @@ public class ProductSearchController {
 
 	// v1: 캐시 없이 매번 DB 에서 검색한다. 정렬 기준은 상품 목록과 같고 기본은 최신순
 	@GetMapping("/v1/products/search")
-	public ResponseEntity<ApiResponse<PageResponse<CustomerProductResponse>>> searchProductList(
+	public ResponseEntity<ApiResponse<PageResponse<CustomerProductResponse>>> findProductSearchList(
 		@Valid
 		@ModelAttribute
 		ProductSearchRequest request,
 		@PageableDefault(sort = "id", direction = Sort.Direction.DESC)
 		Pageable pageable) {
-		return ResponseEntity.ok(ApiResponse.ok(customerProductService.searchProductList(request, pageable)));
+		return ResponseEntity.ok(ApiResponse.ok(customerProductService.findProductSearchList(request, pageable)));
 	}
 }

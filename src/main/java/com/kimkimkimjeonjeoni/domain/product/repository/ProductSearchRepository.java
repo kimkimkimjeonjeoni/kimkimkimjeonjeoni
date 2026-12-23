@@ -11,6 +11,6 @@ import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 public interface ProductSearchRepository {
 
 	// keyword 외의 조건은 null 이면 적용하지 않는다
-	Page<Product> searchApprovedProducts(String keyword, Collection<Long> categoryIds, Long brandId,
+	Page<Product> findApprovedProductList(String keyword, Collection<Long> categoryIds, Long brandId,
 		Long minPrice, Long maxPrice, Pageable pageable);
 }
