@@ -12,7 +12,11 @@ public enum ProductErrorCode implements ErrorCode {
 	// 다른 셀러의 상품도 존재 여부를 숨기기 위해 404로 응답한다
 	PRODUCT_NOT_FOUND("PRODUCT-001", "상품을 찾을 수 없습니다.", 404),
 	PRODUCT_CATEGORY_NOT_LEAF("PRODUCT-002", "상품은 소분류 카테고리에만 등록할 수 있습니다.", 400),
-	SELLER_BRAND_NOT_FOUND("PRODUCT-003", "셀러의 브랜드 정보를 찾을 수 없습니다.", 404);
+	SELLER_BRAND_NOT_FOUND("PRODUCT-003", "셀러의 브랜드 정보를 찾을 수 없습니다.", 404),
+	// 이미 승인·반려된 상품을 다시 심사하면 상태 충돌로 본다
+	PRODUCT_NOT_PENDING("PRODUCT-004", "승인 대기 중인 상품만 승인하거나 반려할 수 있습니다.", 409),
+	// 정렬 기준을 제한하지 않으면 없는 필드로 정렬할 때 쿼리 실행 중 예외가 나서 500이 된다
+	PRODUCT_INVALID_SORT("PRODUCT-005", "지원하지 않는 정렬 기준입니다. (id, price, likeCount)", 400);
 
 	private final String code;
 	private final String message;
