@@ -23,4 +23,5 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
 		@Param("name")
 		String name);
 
+	boolean existsBySellerIdAndDeletedAtIsNull(Long sellerId);
 }
