@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Pageable;
@@ -12,8 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
@@ -34,6 +38,7 @@ public class TimeSaleService {
 
 	private final TimeSaleRepository timeSaleRepository;
 	private final TimeSaleProductRepository timeSaleProductRepository;
+	private final ProductRepository productRepository;
 
 	// 타임세일 등록 (타임세일 1개 + 상품 여러 개)
 	@Transactional
@@ -42,12 +47,14 @@ public class TimeSaleService {
 			throw new BusinessException(TimeSaleErrorCode.INVALID_TIME_SALE_PERIOD);
 		}
 		validateDuplicateProduct(request.getProducts());
+		validateSalePrice(request.getProducts());
 
 		TimeSale timeSale = timeSaleRepository.save(
 			TimeSale.create(request.getName(), request.getStartAt(), request.getEndAt(), adminId));
 
 		List<TimeSaleProduct> timeSaleProducts = request.getProducts().stream()
-			.map(product -> TimeSaleProduct.create(timeSale, product.getProductId(), product.getLimitQuantity()))
+			.map(product -> TimeSaleProduct.create(timeSale, product.getProductId(), product.getLimitQuantity(),
+				product.getSalePrice()))
 			.toList();
 		timeSaleProductRepository.saveAll(timeSaleProducts);
 
@@ -77,6 +84,23 @@ public class TimeSaleService {
 			.map(timeSale -> TimeSaleCurrentResponse.of(timeSale,
 				productsByTimeSaleId.getOrDefault(timeSale.getId(), List.of())))
 			.toList();
+	}
+
+	// 상품이 있는지, 타임세일 가격이 상품 가격보다 낮은지 확인 (상품은 IN 한 번으로 조회)
+	private void validateSalePrice(List<TimeSaleProductCreateRequest> products) {
+		List<Long> productIds = products.stream().map(TimeSaleProductCreateRequest::getProductId).toList();
+		Map<Long, Product> productById = productRepository.findAllById(productIds).stream()
+			.collect(Collectors.toMap(Product::getId, Function.identity()));
+
+		for (TimeSaleProductCreateRequest request : products) {
+			Product product = productById.get(request.getProductId());
+			if (product == null || product.isDeleted()) {
+				throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+			}
+			if (request.getSalePrice() >= product.getPrice()) {
+				throw new BusinessException(TimeSaleErrorCode.INVALID_SALE_PRICE);
+			}
+		}
 	}
 
 	// 요청 안에 같은 상품이 두 번 들어왔는지 확인

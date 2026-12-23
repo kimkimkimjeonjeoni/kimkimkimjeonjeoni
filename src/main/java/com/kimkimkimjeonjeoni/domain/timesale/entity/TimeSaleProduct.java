@@ -42,23 +42,31 @@ public class TimeSaleProduct {
 	@Column(nullable = false)
 	private int limitQuantity;
 
+	// 타임세일 가격 (0 < salePrice < 상품 가격)
+	@Column(nullable = false)
+	private int salePrice;
+
 	// 판매 수량 (동시성 제어 대상)
 	@Column(nullable = false)
 	private int soldQuantity;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private TimeSaleProduct(TimeSale timeSale, Long productId, int limitQuantity, int soldQuantity) {
+	private TimeSaleProduct(TimeSale timeSale, Long productId, int limitQuantity, int salePrice,
+		int soldQuantity) {
 		this.timeSale = timeSale;
 		this.productId = productId;
 		this.limitQuantity = limitQuantity;
+		this.salePrice = salePrice;
 		this.soldQuantity = soldQuantity;
 	}
 
-	public static TimeSaleProduct create(TimeSale timeSale, Long productId, int limitQuantity) {
+	public static TimeSaleProduct create(TimeSale timeSale, Long productId, int limitQuantity,
+		int salePrice) {
 		return TimeSaleProduct.builder()
 			.timeSale(timeSale)
 			.productId(productId)
 			.limitQuantity(limitQuantity)
+			.salePrice(salePrice)
 			.soldQuantity(0)
 			.build();
 	}
