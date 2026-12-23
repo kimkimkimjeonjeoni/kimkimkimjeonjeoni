@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.common.security.jwt;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -11,6 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
@@ -105,7 +107,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			// 토큰 유효 -> 어떤 정보를 가지고 있는지 확인 및 AuthUser에 저장
 			Long userId = Long.parseLong(claims.getSubject());
 			UserRole userRole = UserRole.valueOf(claims.get("role", String.class));
-			authUser = new AuthUser(userId, userRole);
+			AdminRole adminRole = jwtUtil.extractAdminRole(claims);
+			authUser = new AuthUser(userId, userRole, adminRole);
 
 		} catch (ExpiredJwtException e) {
 			log.warn("Expired JWT token, 만료된 JWT 토큰입니다.");
@@ -118,11 +121,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 
+		// 한 사용자가 권한을 여러 개 가질 수 있어서 List로 감쌈
+		List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+		authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()));
+
+		// 관리자는 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
+		if (authUser.getAdminRole() != null) {
+			authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getAdminRole().name()));
+		}
+
 		// spring Security에 등록하기
 		SecurityContextHolder.getContext()
-			.setAuthentication(new UsernamePasswordAuthenticationToken(authUser, null,
-				// 한 사용자가 권한을 여러 개 가질 수 있어서 List로 감쌈
-				List.of(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()))));
+			.setAuthentication(new UsernamePasswordAuthenticationToken(authUser, null, authorities));
 
 		// 토큰 검사가 끝난 뒤에 다음 필터로 넘긴다 (뒤쪽에서 난 예외를 토큰 에러로 착각하지 않도록 try 밖에서 호출)
 		filterChain.doFilter(request, response);
