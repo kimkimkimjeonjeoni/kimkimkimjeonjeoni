@@ -38,6 +38,7 @@ public class SecurityConfig {
 		"/v1/products/search", "/v2/products/search",
 		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
 		"/brands", "/brands/*", "/customer/brands", "/customer/brands/*",
+		"/search/popular-keywords", "/customer/products", "/customer/products/*", "/products/*/reviews",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
 		"/customer/categories"
 	};
