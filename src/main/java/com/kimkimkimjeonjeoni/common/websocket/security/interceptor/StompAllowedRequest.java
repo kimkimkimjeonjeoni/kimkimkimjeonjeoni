@@ -19,8 +19,8 @@ public enum StompAllowedRequest {
 
 	// 공용
 	CONNECT(StompCommand.CONNECT, null),
-	STOMP(StompCommand.STOMP, null),  // Connect와 같은 연결 요청
-	UNSUBSCRIBE(StompCommand.UNSUBSCRIBE, null),  // 목적지가 아닌 구독id로 구독 취소
+	STOMP(StompCommand.STOMP, null), // Connect와 같은 연결 요청
+	UNSUBSCRIBE(StompCommand.UNSUBSCRIBE, null), // 목적지가 아닌 구독id로 구독 취소
 	DISCONNECT(StompCommand.DISCONNECT, null),
 	SUBSCRIBE_ACK(StompCommand.SUBSCRIBE, Pattern.compile("/user/queue/ack")),
 
@@ -45,7 +45,7 @@ public enum StompAllowedRequest {
 		Matcher matcher = pattern.matcher(destination);
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException(
-				"STOMP 경로 변수 추출 실패. request=%s, destination=%s".formatted(name(), destination));  // 서버 실수. 이후 핸들러에서 로깅
+				"STOMP 경로 변수 추출 실패. request=%s, destination=%s".formatted(name(), destination)); // 서버 실수. 이후 핸들러에서 로깅
 		}
 		return Long.valueOf(matcher.group(1));
 	}

@@ -39,15 +39,14 @@ import lombok.RequiredArgsConstructor;
 public class StompConversationAuthorizationInterceptor implements ChannelInterceptor {
 
 	// STOMP 허용 목록 중 문의 인가에 사용되는 목록 추출
-	private static final Set<StompAllowedRequest> CONVERSATION_REQUESTS =
-		EnumSet.of(StompAllowedRequest.SUBSCRIBE_CONVERSATION, StompAllowedRequest.SEND_CONVERSATION_MESSAGE);
+	private static final Set<StompAllowedRequest> CONVERSATION_REQUESTS = EnumSet
+		.of(StompAllowedRequest.SUBSCRIBE_CONVERSATION, StompAllowedRequest.SEND_CONVERSATION_MESSAGE);
 
 	private final ConversationRepository conversationRepository;
 
 	@Override
 	public @Nullable Message<?> preSend(Message<?> message, MessageChannel channel) {
-		StompHeaderAccessor accessor =
-			MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+		StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
 		// NPE 방지 (현재 구조에선 없음)
 		if (accessor == null) {
@@ -74,14 +73,14 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 	// 인가가 필요한 문의 요청 찾기 (채팅방 Sub, Send)
 	private Optional<StompAllowedRequest> findConversationRequest(StompHeaderAccessor accessor) {
 		return CONVERSATION_REQUESTS.stream()
-			.filter(conversationRequest ->
-				conversationRequest.matches(accessor.getCommand(), accessor.getDestination()))
+			.filter(
+				conversationRequest -> conversationRequest.matches(accessor.getCommand(), accessor.getDestination()))
 			.findFirst();
 	}
 
 	private void authorize(Long conversationId, WebSocketAuthUser user) {
 		Conversation conversation = conversationRepository.findById(conversationId)
-			.orElseThrow();    // TODO: 에러 예외 처리 구현 후 방식 변경 (채팅방 없음)
+			.orElseThrow(); // TODO: 에러 예외 처리 구현 후 방식 변경 (채팅방 없음)
 
 		// WebSocketAuthUser의 type 검사 및 채팅방 소속 여부를 모두 검증
 		boolean isParticipant = switch (user.getType()) {

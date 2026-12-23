@@ -45,8 +45,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 
 	@Override
 	public @Nullable Message<?> preSend(Message<?> message, MessageChannel channel) {
-		StompHeaderAccessor accessor =
-			MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+		StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
 		// NPE 방지 (현재 구조에선 없음)
 		if (accessor == null) {
@@ -57,7 +56,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 			try {
 				authenticate(accessor);
 			} catch (Exception e) {
-				closeAfterAuthFailure(accessor);    // 인증 실패시 연결 제거
+				closeAfterAuthFailure(accessor); // 인증 실패시 연결 제거
 				throw e;
 			}
 			return message;
@@ -66,7 +65,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 		if (accessor.getCommand() == SEND || accessor.getCommand() == SUBSCRIBE) {
 			if (accessor.getUser() == null) {
 				closeAfterAuthFailure(accessor); // 인증 정보 없을 경우 연결 제거
-				throw new RuntimeException();    // TODO: 에러 예외 처리 구현 후 방식 변경 (인증되지 않은 사용자)
+				throw new RuntimeException(); // TODO: 에러 예외 처리 구현 후 방식 변경 (인증되지 않은 사용자)
 			}
 		}
 

@@ -22,8 +22,7 @@ public class StompWhiteListInterceptor implements ChannelInterceptor {
 
 	@Override
 	public @Nullable Message<?> preSend(Message<?> message, MessageChannel channel) {
-		StompHeaderAccessor accessor =
-			MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+		StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
 		// NPE 방지 (현재 구조에선 없음) || heartbeat일 경우
 		if (accessor == null || accessor.isHeartbeat()) {
