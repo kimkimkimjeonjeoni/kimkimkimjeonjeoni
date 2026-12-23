@@ -139,8 +139,11 @@ public class Coupon {
 		if (status == CouponStatus.STOPPED) {
 			throw new BusinessException(CouponErrorCode.COUPON_STOPPED);
 		}
-		if (now.isBefore(issueStartAt) || now.isAfter(issueEndAt)) {
+		if (now.isBefore(issueStartAt)) {
 			throw new BusinessException(CouponErrorCode.COUPON_NOT_OPENED);
+		}
+		if (now.isAfter(issueEndAt)) {
+			throw new BusinessException(CouponErrorCode.COUPON_ISSUE_ENDED);
 		}
 	}
 

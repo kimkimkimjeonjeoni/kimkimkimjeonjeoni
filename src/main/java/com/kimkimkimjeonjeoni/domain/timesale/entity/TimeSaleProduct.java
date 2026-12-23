@@ -1,5 +1,8 @@
 package com.kimkimkimjeonjeoni.domain.timesale.entity;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -39,24 +42,57 @@ public class TimeSaleProduct {
 	@Column(nullable = false)
 	private int limitQuantity;
 
+	// 타임세일 가격 (0 < salePrice < 상품 가격)
+	@Column(nullable = false)
+	private int salePrice;
+
 	// 판매 수량 (동시성 제어 대상)
 	@Column(nullable = false)
 	private int soldQuantity;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private TimeSaleProduct(TimeSale timeSale, Long productId, int limitQuantity, int soldQuantity) {
+	private TimeSaleProduct(TimeSale timeSale, Long productId, int limitQuantity, int salePrice,
+		int soldQuantity) {
 		this.timeSale = timeSale;
 		this.productId = productId;
 		this.limitQuantity = limitQuantity;
+		this.salePrice = salePrice;
 		this.soldQuantity = soldQuantity;
 	}
 
-	public static TimeSaleProduct create(TimeSale timeSale, Long productId, int limitQuantity) {
+	public static TimeSaleProduct create(TimeSale timeSale, Long productId, int limitQuantity,
+		int salePrice) {
 		return TimeSaleProduct.builder()
 			.timeSale(timeSale)
 			.productId(productId)
 			.limitQuantity(limitQuantity)
+			.salePrice(salePrice)
 			.soldQuantity(0)
 			.build();
+	}
+
+	// 판매 수량 차감 (주문 시, 동시성 제어 대상)
+	public void deduct(int quantity) {
+		validateQuantity(quantity);
+		// soldQuantity + quantity로 비교하면 int 오버플로가 날 수 있어서 남은 수량과 비교한다
+		if (quantity > limitQuantity - soldQuantity) {
+			throw new BusinessException(TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		}
+		soldQuantity += quantity;
+	}
+
+	// 판매 수량 복구 (주문 취소 시)
+	public void restore(int quantity) {
+		validateQuantity(quantity);
+		if (quantity > soldQuantity) {
+			throw new BusinessException(TimeSaleErrorCode.INVALID_RESTORE_QUANTITY);
+		}
+		soldQuantity -= quantity;
+	}
+
+	private void validateQuantity(int quantity) {
+		if (quantity < 1) {
+			throw new BusinessException(TimeSaleErrorCode.INVALID_QUANTITY);
+		}
 	}
 }
