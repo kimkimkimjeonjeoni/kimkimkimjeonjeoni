@@ -17,6 +17,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
@@ -75,8 +76,10 @@ public class TimeSaleService {
 		}
 
 		List<Long> timeSaleIds = timeSales.stream().map(TimeSale::getId).toList();
-		Map<Long, List<TimeSaleProductResponse>> productsByTimeSaleId = timeSaleProductRepository
-			.findAllByTimeSaleIdIn(timeSaleIds).stream()
+		List<TimeSaleProduct> timeSaleProducts = timeSaleProductRepository.findAllByTimeSaleIdIn(timeSaleIds);
+		Set<Long> visibleProductIds = findVisibleProductIds(timeSaleProducts);
+		Map<Long, List<TimeSaleProductResponse>> productsByTimeSaleId = timeSaleProducts.stream()
+			.filter(product -> visibleProductIds.contains(product.getProductId()))
 			.collect(Collectors.groupingBy(product -> product.getTimeSale().getId(),
 				Collectors.mapping(TimeSaleProductResponse::from, Collectors.toList())));
 
@@ -84,6 +87,16 @@ public class TimeSaleService {
 			.map(timeSale -> TimeSaleCurrentResponse.of(timeSale,
 				productsByTimeSaleId.getOrDefault(timeSale.getId(), List.of())))
 			.toList();
+	}
+
+	// 고객에게 보여줄 수 있는 상품(승인됨, 삭제 안 됨)의 ID만 고른다 (상품은 IN 한 번으로 조회)
+	// 등록 후 상품이 삭제되거나 승인이 취소될 수 있어서 조회할 때마다 현재 상태로 거른다
+	private Set<Long> findVisibleProductIds(List<TimeSaleProduct> timeSaleProducts) {
+		List<Long> productIds = timeSaleProducts.stream().map(TimeSaleProduct::getProductId).distinct().toList();
+		return productRepository.findAllById(productIds).stream()
+			.filter(product -> !product.isDeleted() && product.getStatus() == ProductStatus.APPROVED)
+			.map(Product::getId)
+			.collect(Collectors.toSet());
 	}
 
 	// 상품이 있는지, 타임세일 가격이 상품 가격보다 낮은지 확인 (상품은 IN 한 번으로 조회)

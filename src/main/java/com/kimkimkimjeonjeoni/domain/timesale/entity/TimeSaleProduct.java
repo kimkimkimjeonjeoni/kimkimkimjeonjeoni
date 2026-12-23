@@ -73,7 +73,9 @@ public class TimeSaleProduct {
 
 	// 판매 수량 차감 (주문 시, 동시성 제어 대상)
 	public void deduct(int quantity) {
-		if (soldQuantity + quantity > limitQuantity) {
+		validateQuantity(quantity);
+		// soldQuantity + quantity로 비교하면 int 오버플로가 날 수 있어서 남은 수량과 비교한다
+		if (quantity > limitQuantity - soldQuantity) {
 			throw new BusinessException(TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
 		}
 		soldQuantity += quantity;
@@ -81,9 +83,16 @@ public class TimeSaleProduct {
 
 	// 판매 수량 복구 (주문 취소 시)
 	public void restore(int quantity) {
+		validateQuantity(quantity);
 		if (quantity > soldQuantity) {
 			throw new BusinessException(TimeSaleErrorCode.INVALID_RESTORE_QUANTITY);
 		}
 		soldQuantity -= quantity;
+	}
+
+	private void validateQuantity(int quantity) {
+		if (quantity < 1) {
+			throw new BusinessException(TimeSaleErrorCode.INVALID_QUANTITY);
+		}
 	}
 }

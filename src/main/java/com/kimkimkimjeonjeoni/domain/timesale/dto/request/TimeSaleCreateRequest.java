@@ -25,5 +25,5 @@ public class TimeSaleCreateRequest {
 
 	@NotEmpty(message = "타임세일 상품은 1개 이상이어야 합니다.")
 	@Valid
-	private List<TimeSaleProductCreateRequest> products;
+	private List<@NotNull(message = "타임세일 상품 정보는 비어 있을 수 없습니다.") TimeSaleProductCreateRequest> products;
 }
