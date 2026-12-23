@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.customer.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -24,6 +25,7 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "customers")
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -42,7 +44,7 @@ public class Customer {
 	@Column(nullable = false, length = 10)
 	private String nickname;
 
-	@Column(nullable = false)
+	@Column(nullable = false, unique = true)
 	private String email;
 
 	@Column(nullable = false, length = 13)
@@ -98,5 +100,17 @@ public class Customer {
 			.grade(GradeName.WELCOME)
 			.totalPurchaseAmount(0L)
 			.build();
+	}
+
+	public void updateNickname(String nickname) {
+		this.nickname = nickname;
+	}
+
+	public void updatePassword(String newPassword) {
+		this.password = newPassword;
+	}
+
+	public void remove() {
+		this.deletedAt = LocalDateTime.now();
 	}
 }

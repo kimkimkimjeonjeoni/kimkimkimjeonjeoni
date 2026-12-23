@@ -1,0 +1,89 @@
+package com.kimkimkimjeonjeoni.domain.conversation.entity;
+
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "conversations", indexes = {
+	@Index(name = "idx_conversations_status", // 전체 대기 상담 오래된순(id) 조회
+		columnList = "status"),
+	@Index(name = "idx_conversations_admin_status_last_msg", // 관리자의 상담중, 종료 최근 메시지순 조회
+		columnList = "admin_id, status, last_message_id"),
+	@Index(name = "idx_conversations_customer_last_msg", // 고객의 문의 최근 메시지순 조회
+		columnList = "customer_id, last_message_id")
+})
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Conversation {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	private Long adminId; // 배정 전이거나 담당 취소 시 null
+
+	@Column(nullable = false, updatable = false)
+	private Long customerId;
+
+	private Long orderId; // 주문 관련 문의 아닐 경우 null
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false, length = 20)
+	private InquiryType inquiryType;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(nullable = false, length = 20)
+	private ConversationStatus status;
+
+	private Long lastMessageId;
+
+	private Long customerLastReadMessageId;
+
+	private Long adminLastReadMessageId;
+
+	@CreationTimestamp
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	private LocalDateTime closedAt;
+
+	private LocalDateTime customerLeftAt;
+
+	@Builder(access = AccessLevel.PRIVATE)
+	private Conversation(Long customerId, Long orderId, InquiryType inquiryType) {
+		this.customerId = customerId;
+		this.orderId = orderId;
+		this.inquiryType = inquiryType;
+		this.status = ConversationStatus.WAITING;
+	}
+
+	public static Conversation create(Long customerId, Long orderId, InquiryType inquiryType) {
+		return Conversation.builder()
+			.customerId(customerId)
+			.orderId(orderId)
+			.inquiryType(inquiryType)
+			.build();
+	}
+}
