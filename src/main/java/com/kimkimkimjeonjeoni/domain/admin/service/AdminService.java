@@ -14,6 +14,7 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
@@ -161,6 +162,31 @@ public class AdminService {
 		AdminStatusUpdateResponse response = AdminStatusUpdateResponse.from(admin);
 
 		return response;
+	}
+
+	// 관리자 본인 비밀번호 변경
+	@Transactional
+	public void updatePassword(AuthUser authUser, AdminPasswordUpdateRequest request) {
+
+		// 1. 존재하는 adminid 인지
+		Admin admin = findAdminById(authUser.getId());
+
+		// 2. 기존 비밀번호랑 일치하는지 확인
+		if (!passwordEncoder.matches(request.getCurrentPassword(), admin.getPassword())) {
+			throw new BusinessException(AdminErrorCode.INVALID_CURRENT_PASSWORD);
+		}
+
+		// 3. 현재 비밀번호와 새 비밀번호가 같으면 변경 불가
+		if (request.getCurrentPassword().equals(request.getNewPassword())) {
+			throw new BusinessException(AdminErrorCode.SAME_AS_CURRENT_PASSWORD);
+		}
+
+		// 4. 비밀번호 암호화
+		String password = passwordEncoder.encode(request.getNewPassword());
+
+		// 5. 새로운 비밀번호 저장
+		admin.updatePassword(password);
+
 	}
 
 	// 관리자 단건 조회, 없으면 에러

@@ -16,7 +16,9 @@ public enum AdminErrorCode implements ErrorCode {
 	CANNOT_UPDATE_OWN_ROLE("ADMIN-005", "본인의 권한은 변경할 수 없습니다.", 400),
 	SAME_AS_CURRENT_ROLE("ADMIN-006", "새 권한은 현재 권한과 달라야 합니다.", 400),
 	CANNOT_UPDATE_OWN_STATUS("ADMIN-007", "본인의 상태는 변경할 수 없습니다.", 400),
-	SAME_AS_CURRENT_STATUS("ADMIN-008", "새 상태는 현재 상태와 달라야 합니다.", 400);
+	SAME_AS_CURRENT_STATUS("ADMIN-008", "새 상태는 현재 상태와 달라야 합니다.", 400),
+	INVALID_CURRENT_PASSWORD("ADMIN-009", "현재 비밀번호가 올바르지 않습니다.", 400),
+	SAME_AS_CURRENT_PASSWORD("ADMIN-010", "새 비밀번호는 현재 비밀번호와 달라야 합니다.", 400);
 
 	private final String code;
 	private final String message;
