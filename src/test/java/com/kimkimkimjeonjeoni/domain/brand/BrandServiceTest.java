@@ -43,7 +43,8 @@ class BrandServiceTest {
 		Long sellerId = 1L;
 		BrandCreateRequest request = new BrandCreateRequest();
 		ReflectionTestUtils.setField(request, "name", "  아디다스  ");
-		given(brandRepository.existsByNameAndDeletedAtIsNull("아디다스")).willReturn(false);
+		given(brandRepository.existsByName("아디다스")).willReturn(false);
+		given(brandRepository.existsBySellerId(sellerId)).willReturn(false);
 		given(brandRepository.save(any(Brand.class))).willAnswer(invocation -> invocation.getArgument(0));
 
 		// when
@@ -51,24 +52,24 @@ class BrandServiceTest {
 
 		// then
 		assertThat(response).isNotNull();
-		then(brandRepository).should().existsByNameAndDeletedAtIsNull("아디다스");
+		then(brandRepository).should().existsByName("아디다스");
 		then(brandRepository).should().save(argThat(brand -> brand.getName().equals("아디다스") && !brand.isDeleted()));
 	}
 
 	@Test
-	@DisplayName("활성 브랜드명이 중복되면 409 예외가 발생한다")
+	@DisplayName("브랜드명이 중복되면 409 예외(DUPLICATE_BRAND_NAME)가 발생한다")
 	void createBrand_duplicateName_throwsConflict() {
 		// given
 		Long sellerId = 1L;
 		BrandCreateRequest request = new BrandCreateRequest();
 		ReflectionTestUtils.setField(request, "name", "나이키");
-		given(brandRepository.existsByNameAndDeletedAtIsNull("나이키")).willReturn(true);
+		given(brandRepository.existsByName("나이키")).willReturn(true);
 
 		// when & then
 		assertThatThrownBy(() -> brandService.createBrand(sellerId, request))
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException)ex).getErrorCode())
-			.isEqualTo(BrandErrorCode.DUPLICATE_BRAND_NAME); // 팀 enum 상수명으로 맞춤
+			.isEqualTo(BrandErrorCode.DUPLICATE_BRAND_NAME);
 
 		then(brandRepository).should(never()).save(any());
 	}
@@ -80,7 +81,7 @@ class BrandServiceTest {
 		Pageable pageable = PageRequest.of(0, 20);
 		Brand brand = Brand.create("나이키", 1L);
 		Page<Brand> page = new PageImpl<>(List.of(brand), pageable, 1);
-		given(brandRepository.findAllByDeletedAtIsNull(pageable)).willReturn(page); // 실제 메서드명으로 맞춤
+		given(brandRepository.findAllByDeletedAtIsNull(pageable)).willReturn(page);
 
 		// when
 		var response = brandService.getBrands(pageable);
@@ -135,5 +136,58 @@ class BrandServiceTest {
 			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
 				.isEqualTo(BrandErrorCode.BRAND_FORBIDDEN));
 		assertThat(brand.isDeleted()).isFalse();
+	}
+
+	@Test
+	@DisplayName("이미 브랜드를 등록한 셀러(삭제한 경우 포함)는 새로 생성할 수 없다")
+	void createBrand_sellerAlreadyHasBrand_throwsException() {
+		// given
+		Long sellerId = 1L;
+		BrandCreateRequest request = new BrandCreateRequest();
+		ReflectionTestUtils.setField(request, "name", "아디다스");
+		given(brandRepository.existsBySellerId(sellerId)).willReturn(true);
+
+		// when & then
+		assertThatThrownBy(() -> brandService.createBrand(sellerId, request))
+			.isInstanceOf(BusinessException.class)
+			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
+				.isEqualTo(BrandErrorCode.BRAND_ALREADY_EXISTS));
+		then(brandRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("본인이 삭제한 브랜드를 복구하면 deletedAt이 초기화된다")
+	void restoreBrand_restoresDeletedBrand() {
+		// given
+		Long sellerId = 1L;
+		Long brandId = 1L;
+		Brand brand = Brand.create("나이키", sellerId);
+		brand.softDelete();
+		given(brandRepository.findById(brandId)).willReturn(Optional.of(brand));
+
+		// when
+		brandService.restoreBrand(sellerId, brandId);
+
+		// then
+		assertThat(brand.isDeleted()).isFalse();
+	}
+
+	@Test
+	@DisplayName("다른 셀러의 브랜드를 복구하려 하면 BRAND_FORBIDDEN 예외가 발생한다")
+	void restoreBrand_forbiddenWhenNotOwner() {
+		// given
+		Long ownerId = 1L;
+		Long otherSellerId = 2L;
+		Long brandId = 1L;
+		Brand brand = Brand.create("나이키", ownerId);
+		brand.softDelete();
+		given(brandRepository.findById(brandId)).willReturn(Optional.of(brand));
+
+		// when & then
+		assertThatThrownBy(() -> brandService.restoreBrand(otherSellerId, brandId))
+			.isInstanceOf(BusinessException.class)
+			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
+				.isEqualTo(BrandErrorCode.BRAND_FORBIDDEN));
+		assertThat(brand.isDeleted()).isTrue();
 	}
 }
