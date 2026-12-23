@@ -20,7 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
-import com.kimkimkimjeonjeoni.domain.coupon.service.CouponService;
+import com.kimkimkimjeonjeoni.domain.coupon.service.CustomerCouponService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,7 +30,7 @@ class OrderCalculatorTest {
 	private static final Long SELLER_COUPON_ID = 2L;
 
 	@Mock
-	private CouponService couponService;
+	private CustomerCouponService customerCouponService;
 
 	@InjectMocks
 	private OrderCalculator orderCalculator;
@@ -44,8 +44,8 @@ class OrderCalculatorTest {
 		addItem(10_000L, 1, null);
 		addItem(10_000L, 1, null);
 		addItem(5_000L, 1, SELLER_COUPON_ID);
-		given(couponService.calculateDiscount(SELLER_COUPON_ID, 5_000L)).willReturn(5_000L);
-		given(couponService.calculateDiscount(PLATFORM_COUPON_ID, 20_000L)).willReturn(3_333L);
+		given(customerCouponService.calculateDiscount(SELLER_COUPON_ID, 5_000L)).willReturn(5_000L);
+		given(customerCouponService.calculateDiscount(PLATFORM_COUPON_ID, 20_000L)).willReturn(3_333L);
 
 		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
 
@@ -72,7 +72,8 @@ class OrderCalculatorTest {
 				totalAmount += price * quantity;
 			}
 			long platformDiscount = random.nextLong(0, totalAmount + 1);
-			given(couponService.calculateDiscount(PLATFORM_COUPON_ID, totalAmount)).willReturn(platformDiscount);
+			given(customerCouponService.calculateDiscount(PLATFORM_COUPON_ID, totalAmount))
+				.willReturn(platformDiscount);
 
 			OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
 
@@ -87,7 +88,7 @@ class OrderCalculatorTest {
 	@DisplayName("쿠폰 할인이 상품 금액보다 크면 상품 금액까지만 할인한다")
 	void calculate_discountExceedsAmount_isCapped() {
 		addItem(5_000L, 1, null);
-		given(couponService.calculateDiscount(eq(PLATFORM_COUPON_ID), anyLong())).willReturn(10_000L);
+		given(customerCouponService.calculateDiscount(eq(PLATFORM_COUPON_ID), anyLong())).willReturn(10_000L);
 
 		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
 
@@ -99,7 +100,7 @@ class OrderCalculatorTest {
 	@DisplayName("쿠폰 할인이 음수면 할인하지 않는다")
 	void calculate_negativeDiscount_isTreatedAsZero() {
 		addItem(5_000L, 1, SELLER_COUPON_ID);
-		given(couponService.calculateDiscount(anyLong(), anyLong())).willReturn(-1_000L);
+		given(customerCouponService.calculateDiscount(anyLong(), anyLong())).willReturn(-1_000L);
 
 		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
 

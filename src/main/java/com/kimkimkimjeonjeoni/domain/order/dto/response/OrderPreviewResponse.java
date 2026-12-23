@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
 import java.util.List;
 
+import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 
 import lombok.AccessLevel;
@@ -12,7 +13,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class OrderPreviewResponse {
 
+	private final String nickname;
+	private final String email;
+	private final String phone;
 	private final String deliveryAddress;
+
 	private final List<OrderPreviewItemResponse> items;
 
 	private final long totalProductAmount;
@@ -21,9 +26,12 @@ public class OrderPreviewResponse {
 	private final long deliveryFee;
 	private final long paymentAmount;
 
-	public static OrderPreviewResponse of(OrderCalculation calculation, String deliveryAddress) {
+	public static OrderPreviewResponse of(OrderCalculation calculation, CustomerOrderInfo customer) {
 		return new OrderPreviewResponse(
-			deliveryAddress,
+			customer.getNickname(),
+			customer.getEmail(),
+			customer.getPhone(),
+			customer.getAddress(),
 			calculation.getItems().stream().map(OrderPreviewItemResponse::from).toList(),
 			calculation.getTotalProductAmount(),
 			calculation.getTotalSellerDiscountAmount(),

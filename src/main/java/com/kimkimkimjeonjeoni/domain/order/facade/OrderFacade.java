@@ -14,8 +14,8 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
-import com.kimkimkimjeonjeoni.domain.coupon.service.CouponService;
-import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.coupon.service.CustomerCouponService;
+import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculator;
@@ -35,12 +35,12 @@ public class OrderFacade {
 	private final CustomerService customerService;
 	private final CartService cartService;
 	private final CustomerProductService productService;
-	private final CouponService couponService;
+	private final CustomerCouponService couponService;
 
 	// 기능 : 주문서 미리보기
 	public OrderPreviewResponse findOrderPreview(Long customerId, List<Long> cartItemIds, Long platformCouponId) {
 		// 1. 회원 조회
-		Customer customer = customerService.findCustomer(customerId);
+		CustomerOrderInfo customer = customerService.findCustomerOrderInfo(customerId);
 
 		// 2. 장바구니
 		List<CartItemInfo> cartItems = cartService.findCartItemList(customerId, cartItemIds);
@@ -57,7 +57,7 @@ public class OrderFacade {
 		// 5. 금액 계산
 		OrderCalculation calculation = orderCalculator.calculate(cartItems, products, platformCouponId);
 
-		return OrderPreviewResponse.of(calculation, customer.getAddress());
+		return OrderPreviewResponse.of(calculation, customer);
 	}
 
 	// ================================= Helper =======================================
