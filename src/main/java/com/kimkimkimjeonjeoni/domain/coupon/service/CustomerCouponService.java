@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.time.LocalDateTime;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -12,10 +13,12 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponIssueResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponEventListResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
@@ -39,6 +42,15 @@ public class CustomerCouponService {
 			CustomerCouponEventListResponse::from);
 	}
 
+	// 내 쿠폰함: 상태를 안 보내면 전체, 보내면 그 상태만
+	public PageResponse<CustomerCouponListResponse> findCustomerCouponList(Long customerId,
+		CustomerCouponStatus status, Pageable pageable) {
+		Page<CustomerCoupon> customerCoupons = status == null
+			? customerCouponRepository.findByCustomerId(customerId, pageable)
+			: customerCouponRepository.findByCustomerIdAndStatus(customerId, status, pageable);
+		return PageResponse.from(customerCoupons, CustomerCouponListResponse::from);
+	}
+
 	// 선착순 쿠폰 발급
 	// REPEATABLE READ면 락 전에 만든 스냅샷 때문에 다른 요청이 커밋한 발급 행을 못 봐서 중복 확인을 놓친다
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -53,6 +65,7 @@ public class CustomerCouponService {
 
 		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+
 		// 락을 기다리는 동안 시간이 지났을 수 있어서 락을 얻은 뒤 시각으로 다시 검증한다
 		LocalDateTime issuedAt = LocalDateTime.now();
 		coupon.validateIssuable(issuedAt);
