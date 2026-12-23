@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -23,6 +25,19 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 
 	@EntityGraph(attributePaths = "coupon")
 	Page<CustomerCoupon> findByCustomerIdAndStatus(Long customerId, CustomerCouponStatus status, Pageable pageable);
+
+	// 사용 가능 쿠폰: 미사용 + 유효 시작 <= now <= 만료 (CustomerCoupon.use와 같은 조건)
+	@Query("select cc from CustomerCoupon cc join fetch cc.coupon c"
+		+ " where cc.customerId = :customerId and cc.status = :status"
+		+ " and c.validStartAt <= :now and cc.expiresAt >= :now"
+		+ " order by cc.expiresAt asc")
+	List<CustomerCoupon> findAvailableList(
+		@Param("customerId")
+		Long customerId,
+		@Param("status")
+		CustomerCouponStatus status,
+		@Param("now")
+		LocalDateTime now);
 
 	// 1인 1매 확인
 	boolean existsByCustomerIdAndCouponId(Long customerId, Long couponId);

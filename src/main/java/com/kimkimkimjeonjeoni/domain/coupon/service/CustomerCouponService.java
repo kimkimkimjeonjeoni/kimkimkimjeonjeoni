@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -49,6 +50,14 @@ public class CustomerCouponService {
 			? customerCouponRepository.findByCustomerId(customerId, pageable)
 			: customerCouponRepository.findByCustomerIdAndStatus(customerId, status, pageable);
 		return PageResponse.from(customerCoupons, CustomerCouponListResponse::from);
+	}
+
+	// 사용 가능 쿠폰: 미사용이고 지금 유효기간 안에 있는 쿠폰 (곧 만료되는 순)
+	public List<CustomerCouponListResponse> findAvailableCustomerCouponList(Long customerId) {
+		return customerCouponRepository.findAvailableList(customerId, CustomerCouponStatus.UNUSED, LocalDateTime.now())
+			.stream()
+			.map(CustomerCouponListResponse::from)
+			.toList();
 	}
 
 	// 선착순 쿠폰 발급

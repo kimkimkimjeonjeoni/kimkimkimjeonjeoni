@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.controller;
 
+import java.util.List;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -53,5 +55,13 @@ public class CustomerCouponController {
 		Pageable pageable) {
 		return ResponseEntity.ok(
 			ApiResponse.ok(customerCouponService.findCustomerCouponList(authUser.getId(), status, pageable)));
+	}
+
+	@GetMapping("/available")
+	public ResponseEntity<ApiResponse<List<CustomerCouponListResponse>>> findAvailableCustomerCouponList(
+		@AuthenticationPrincipal
+		AuthUser authUser) {
+		return ResponseEntity
+			.ok(ApiResponse.ok(customerCouponService.findAvailableCustomerCouponList(authUser.getId())));
 	}
 }
