@@ -59,6 +59,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 			WHERE p.id IN :productIds
 				AND p.status = :status
 				AND p.deletedAt is NULL
+				AND b.deletedAt IS NULL
 		""")
 	List<ProductOrderInfo> findAllOrderInfoByIdWithBrand(
 		@Param("productIds")
