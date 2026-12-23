@@ -28,7 +28,7 @@ public class ReviewService {
 			throw new BusinessException(ReviewErrorCode.DUPLICATE_REVIEW);
 		}
 
-		Review review = new Review(
+		Review review = Review.create(
 			request.getOrderItemId(),
 			request.getProductId(),
 			memberId,

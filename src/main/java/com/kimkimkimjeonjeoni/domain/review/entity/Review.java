@@ -12,12 +12,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@Table(name = "review")
+@Table(name = "reviews")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Review {
 
@@ -55,13 +56,24 @@ public class Review {
 	@Column(name = "deleted_at")
 	private LocalDateTime deletedAt;
 
-	public Review(Long orderItemId, Long productId, Long memberId, Integer rating, String content) {
+	@Builder
+	private Review(Long orderItemId, Long productId, Long memberId, Integer rating, String content) {
 		validateRating(rating);
 		this.orderItemId = orderItemId;
 		this.productId = productId;
 		this.memberId = memberId;
 		this.rating = rating;
 		this.content = content;
+	}
+
+	public static Review create(Long orderItemId, Long productId, Long memberId, Integer rating, String content) {
+		return Review.builder()
+			.orderItemId(orderItemId)
+			.productId(productId)
+			.memberId(memberId)
+			.rating(rating)
+			.content(content)
+			.build();
 	}
 
 	public void update(Integer rating, String content) {
