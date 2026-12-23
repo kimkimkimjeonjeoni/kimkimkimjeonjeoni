@@ -19,7 +19,7 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
 	boolean existsByNameAndDeletedAtIsNull(String name);
 
 	@Query(value = "SELECT EXISTS(SELECT 1 FROM brand WHERE name = :name)", nativeQuery = true)
-	int existsByNameIncludingDeleted(
+	int countByNameIncludingDeleted(
 		@Param("name")
 		String name);
 

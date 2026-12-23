@@ -67,7 +67,7 @@ public class BrandService {
 
 	// 생성시 중복 브랜드명 검증(+ 과거 삭제된 브랜드명까지 고려)
 	private void validateDuplicateNameForCreate(String name) {
-		if (brandRepository.existsByNameIncludingDeleted(name) > 0) {
+		if (brandRepository.countByNameIncludingDeleted(name) > 0) {
 			throw new BusinessException(BrandErrorCode.DUPLICATE_BRAND_NAME);
 		}
 	}
