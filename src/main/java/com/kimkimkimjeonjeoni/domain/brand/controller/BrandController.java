@@ -73,13 +73,11 @@ public class BrandController {
 	}
 
 	// 브랜드 복구
-	@PatchMapping("/seller/brands/{brandId}/restore")
+	@PatchMapping("/seller/brands/restore")
 	public ResponseEntity<ApiResponse<BrandResponse>> restoreBrand(
 		@AuthenticationPrincipal
-		AuthUser authUser,
-		@PathVariable
-		Long brandId) {
-		BrandResponse response = brandService.restoreBrand(authUser.getId(), brandId);
+		AuthUser authUser) {
+		BrandResponse response = brandService.restoreBrand(authUser.getId());
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
