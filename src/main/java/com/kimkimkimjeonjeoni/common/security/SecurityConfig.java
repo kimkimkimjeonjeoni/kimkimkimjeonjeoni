@@ -39,7 +39,7 @@ public class SecurityConfig {
 		"/search/popular-keywords", "/customer/products", "/customer/products/*", "/products/*/reviews",
 		"/time-sales/current",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
-		"/customer/categories"
+		"/customer/categories", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;
