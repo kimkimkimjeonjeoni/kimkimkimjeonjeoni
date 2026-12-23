@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
@@ -93,5 +95,11 @@ public class CustomerProductService {
 				.toList();
 		}
 		return ids;
+	}
+
+	// 상품 + 브랜드 매핑
+	public Map<Long, ProductOrderInfo> findProductOrderInfoMap(List<Long> productIds) {
+		return productRepository.findAllOrderInfoByIdWithBrand(productIds, ProductStatus.APPROVED).stream()
+			.collect(Collectors.toMap(ProductOrderInfo::getProductId, Function.identity()));
 	}
 }
