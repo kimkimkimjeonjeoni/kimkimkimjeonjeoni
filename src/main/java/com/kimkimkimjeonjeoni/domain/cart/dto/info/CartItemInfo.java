@@ -20,7 +20,6 @@ public class CartItemInfo {
 			cartItem.getId(),
 			cartItem.getProductId(),
 			cartItem.getQuantity(),
-			cartItem.getMemberCouponId()
-		);
+			cartItem.getMemberCouponId());
 	}
 }

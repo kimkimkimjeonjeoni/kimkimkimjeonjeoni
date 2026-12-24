@@ -1,7 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -21,9 +20,9 @@ import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponListRespo
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
-import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
