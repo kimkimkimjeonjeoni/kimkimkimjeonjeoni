@@ -55,8 +55,7 @@ class StompAuthInterceptorTest {
 		argumentSet("리프레시 토큰", bearer(refreshToken(1L, UserRole.CUSTOMER)),
 			WebSocketErrorCode.WEBSOCKET_NOT_ACCESS_TOKEN),
 		argumentSet("웹 소켓 불가 사용자 유형", accessToken(1L, UserRole.SELLER),
-			WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED)
-	);
+			WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED));
 
 	// 인터셉터가 해당 객체의 scheduleClose를 호출했는지 확인
 	@Mock

@@ -32,7 +32,6 @@ public enum WebSocketUserType {
 		return ALL.stream()
 			.filter(type -> type.userRole == userRole)
 			.findFirst()
-			.orElseThrow(()->
-				new BusinessException(WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED));
+			.orElseThrow(() -> new BusinessException(WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED));
 	}
 }

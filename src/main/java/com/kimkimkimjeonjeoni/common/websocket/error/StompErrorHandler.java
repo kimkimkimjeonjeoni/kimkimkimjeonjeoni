@@ -34,12 +34,15 @@ public class StompErrorHandler extends StompSubProtocolErrorHandler {
 
 	@Override
 	protected Message<byte[]> handleInternal(StompHeaderAccessor errorHeaderAccessor, byte[] errorPayload,
-		@Nullable Throwable cause, @Nullable StompHeaderAccessor clientHeaderAccessor) {
+		@Nullable
+		Throwable cause,
+		@Nullable
+		StompHeaderAccessor clientHeaderAccessor) {
 
 		String sessionId = (clientHeaderAccessor != null) ? clientHeaderAccessor.getSessionId() : null;
 		StompErrorBody body = toErrorBody(cause, sessionId);
 
-		errorHeaderAccessor.setMessage(body.getCode());    // 클라에서 헤더로 바로 확인 가능
+		errorHeaderAccessor.setMessage(body.getCode()); // 클라에서 헤더로 바로 확인 가능
 		errorHeaderAccessor.setContentType(MimeTypeUtils.APPLICATION_JSON);
 
 		return MessageBuilder.createMessage(objectMapper.writeValueAsBytes(body),
@@ -68,6 +71,6 @@ public class StompErrorHandler extends StompSubProtocolErrorHandler {
 
 			cause = cause.getCause();
 		}
-		return Optional.empty();    // 없을 경우 서버쪽 예외
+		return Optional.empty(); // 없을 경우 서버쪽 예외
 	}
 }

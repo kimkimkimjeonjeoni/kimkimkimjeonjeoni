@@ -63,7 +63,7 @@ class StompAllowedRequestTest {
 		assertThat(StompAllowedRequest.SUBSCRIBE_CONVERSATION.extractPathId("/topic/conversations/1"))
 			.isEqualTo(1L);
 	}
-	
+
 	@DisplayName("ID 경로변수 추출시 패턴과 맞지않는 destination이면 예외를 던진다")
 	@Test
 	void throwWhenDestinationNotMatched() {
