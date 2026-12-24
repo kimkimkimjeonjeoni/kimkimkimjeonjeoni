@@ -15,7 +15,8 @@ public enum TimeSaleErrorCode implements ErrorCode {
 	TIME_SALE_SOLD_OUT("TIMESALE-004", "타임세일 한정 수량이 모두 판매되었습니다.", 409),
 	INVALID_RESTORE_QUANTITY("TIMESALE-005", "복구할 수량이 판매 수량보다 많습니다.", 400),
 	INVALID_SALE_PRICE("TIMESALE-006", "타임세일 가격은 상품 가격보다 낮아야 합니다.", 400),
-	INVALID_QUANTITY("TIMESALE-007", "수량은 1개 이상이어야 합니다.", 400);
+	INVALID_QUANTITY("TIMESALE-007", "수량은 1개 이상이어야 합니다.", 400),
+	PRODUCT_NOT_APPROVED("TIMESALE-008", "승인된 상품만 타임세일에 등록할 수 있습니다.", 400);
 
 	private final String code;
 	private final String message;

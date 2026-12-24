@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.seller.entity;
 
 import java.time.LocalDateTime;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 
 import jakarta.persistence.Column;
@@ -37,10 +39,6 @@ public class Seller {
 	@Column(nullable = false, unique = true, length = 100)
 	private String email;
 
-	// 마켓 = 브랜드 (1:1), 다른 도메인(brand) → ID 참조
-	@Column(nullable = false, unique = true)
-	private Long brandId;
-
 	// 사업자번호 (응답에 노출하지 않음)
 	@Column(nullable = false, unique = true, length = 20)
 	private String businessNumber;
@@ -64,12 +62,11 @@ public class Seller {
 	private LocalDateTime approvedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private Seller(String loginId, String password, String email, Long brandId, String businessNumber,
-		String ownerName, String ownerPhone, String businessAddress, SellerStatus status) {
+	private Seller(String loginId, String password, String email, String businessNumber, String ownerName,
+		String ownerPhone, String businessAddress, SellerStatus status) {
 		this.loginId = loginId;
 		this.password = password;
 		this.email = email;
-		this.brandId = brandId;
 		this.businessNumber = businessNumber;
 		this.ownerName = ownerName;
 		this.ownerPhone = ownerPhone;
@@ -78,18 +75,38 @@ public class Seller {
 	}
 
 	// 가입 직후에는 승인 대기(PENDING)
-	public static Seller create(String loginId, String encodedPassword, String email, Long brandId,
-		String businessNumber, String ownerName, String ownerPhone, String businessAddress) {
+	public static Seller create(String loginId, String encodedPassword, String email, String businessNumber,
+		String ownerName, String ownerPhone, String businessAddress) {
 		return Seller.builder()
 			.loginId(loginId)
 			.password(encodedPassword)
 			.email(email)
-			.brandId(brandId)
 			.businessNumber(businessNumber)
 			.ownerName(ownerName)
 			.ownerPhone(ownerPhone)
 			.businessAddress(businessAddress)
 			.status(SellerStatus.PENDING)
 			.build();
+	}
+
+	// 입점 승인 (PENDING → APPROVED)
+	public void approve(LocalDateTime now) {
+		validatePending();
+		this.status = SellerStatus.APPROVED;
+		this.approvedAt = now;
+	}
+
+	// 입점 반려 (PENDING → REJECTED)
+	public void reject(String reason) {
+		validatePending();
+		this.status = SellerStatus.REJECTED;
+		this.rejectReason = reason;
+	}
+
+	// 승인 대기 상태에서만 심사할 수 있다
+	private void validatePending() {
+		if (status != SellerStatus.PENDING) {
+			throw new BusinessException(SellerErrorCode.SELLER_NOT_PENDING);
+		}
 	}
 }
