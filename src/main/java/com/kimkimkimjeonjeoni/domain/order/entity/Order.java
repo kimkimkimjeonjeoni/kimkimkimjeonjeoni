@@ -7,6 +7,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.util.OrderNameFormatUtil;
+import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.Column;
@@ -91,6 +93,22 @@ public class Order {
 		this.deliveryAddress = deliveryAddress;
 		this.platformCustomerCouponId = platformCustomerCouponId;
 		validate();
+	}
+
+	public static Order create(String orderNumber, String thumbnailUrl, Long customerId, String deliveryAddress,
+		Long platformCustomerCouponId, OrderCalculation calculation) {
+		return Order.builder()
+			.orderNumber(orderNumber)
+			.orderName(OrderNameFormatUtil.format(calculation.getProductNames()))
+			.thumbnailUrl(thumbnailUrl)
+			.customerId(customerId)
+			.totalProductAmount(calculation.getTotalProductAmount())
+			.totalSellerDiscountAmount(calculation.getTotalSellerDiscountAmount())
+			.totalPlatformDiscountAmount(calculation.getTotalPlatformDiscountAmount())
+			.deliveryFee(calculation.getDeliveryFee())
+			.deliveryAddress(deliveryAddress)
+			.platformCustomerCouponId(platformCustomerCouponId)
+			.build();
 	}
 
 	public long getPaymentAmount() {
