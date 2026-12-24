@@ -20,6 +20,7 @@ import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductPriceUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductStockUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
@@ -71,6 +72,19 @@ public class SellerProductController {
 		ProductUpdateRequest request) {
 		return ResponseEntity.ok(
 			ApiResponse.ok(sellerProductService.updateProduct(authUser.getId(), productId, request)));
+	}
+
+	@PatchMapping("/{productId}/price")
+	public ResponseEntity<ApiResponse<SellerProductResponse>> updateProductPrice(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long productId,
+		@Valid
+		@RequestBody
+		ProductPriceUpdateRequest request) {
+		return ResponseEntity.ok(
+			ApiResponse.ok(sellerProductService.updateProductPrice(authUser.getId(), productId, request)));
 	}
 
 	@PatchMapping("/{productId}/stock")

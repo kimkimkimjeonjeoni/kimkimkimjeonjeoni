@@ -38,6 +38,10 @@ class AdminProductControllerTest {
 
 	private static final Long ADMIN_ID = 1L;
 
+	private static final String APPROVE_BODY = """
+		{"contentVersion": 0}
+		""";
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -53,10 +57,12 @@ class AdminProductControllerTest {
 	@Test
 	@DisplayName("관리자는 상품을 승인할 수 있다")
 	void approveProduct_byAdmin_returns200() throws Exception {
-		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR)))
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(APPROVE_BODY))
 			.andExpect(status().isOk());
 
-		then(adminProductService).should().approveProduct(ADMIN_ID, 100L);
+		then(adminProductService).should().approveProduct(eq(ADMIN_ID), eq(100L), any());
 	}
 
 	@Test
@@ -66,7 +72,7 @@ class AdminProductControllerTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("AUTH-002"));
 
-		then(adminProductService).should(never()).approveProduct(any(), any());
+		then(adminProductService).should(never()).approveProduct(any(), any(), any());
 	}
 
 	@Test
@@ -76,18 +82,39 @@ class AdminProductControllerTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("AUTH-002"));
 
-		then(adminProductService).should(never()).approveProduct(any(), any());
+		then(adminProductService).should(never()).approveProduct(any(), any(), any());
 	}
 
 	@Test
 	@DisplayName("이미 심사가 끝난 상품을 승인하면 409를 반환한다")
 	void approveProduct_notPending_returns409() throws Exception {
-		given(adminProductService.approveProduct(ADMIN_ID, 100L))
+		given(adminProductService.approveProduct(eq(ADMIN_ID), eq(100L), any()))
 			.willThrow(new BusinessException(ProductErrorCode.PRODUCT_NOT_PENDING));
 
-		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR)))
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(APPROVE_BODY))
 			.andExpect(status().isConflict())
 			.andExpect(jsonPath("$.code").value("PRODUCT-004"));
+	}
+
+	@Test
+	@DisplayName("심사 화면에서 본 버전(contentVersion)을 보내지 않으면 승인도 반려도 400을 반환한다")
+	void reviewProduct_withoutContentVersion_returns400() throws Exception {
+		mockMvc.perform(patch("/admin/products/100/approve").with(loginAsAdmin(AdminRole.OPERATOR))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("COMMON-001"));
+		mockMvc.perform(patch("/admin/products/100/reject").with(loginAsAdmin(AdminRole.OPERATOR))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+				{"reason": "이미지 불량"}
+				"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("COMMON-001"));
+
+		then(adminProductService).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -96,7 +123,7 @@ class AdminProductControllerTest {
 		mockMvc.perform(patch("/admin/products/100/reject").with(loginAsAdmin(AdminRole.OPERATOR))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
-				{"reason": " "}
+				{"reason": " ", "contentVersion": 0}
 				"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("COMMON-001"))

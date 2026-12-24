@@ -1,11 +1,14 @@
 package com.kimkimkimjeonjeoni.domain.conversation.entity;
 
+import static com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode.*;
+
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
 
@@ -85,6 +88,15 @@ public class Conversation {
 			.orderId(orderId)
 			.inquiryType(inquiryType)
 			.build();
+	}
+
+	public void assign(Long adminId) {
+		if (status != ConversationStatus.WAITING) {
+			throw new BusinessException(CONVERSATION_NOT_WAITING);
+		}
+
+		this.adminId = adminId;
+		this.status = ConversationStatus.IN_PROGRESS;
 	}
 
 	public boolean isOwnedBy(Long customerId) {

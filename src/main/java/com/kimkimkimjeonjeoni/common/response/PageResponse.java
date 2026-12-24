@@ -5,12 +5,15 @@ import java.util.function.Function;
 
 import org.springframework.data.domain.Page;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+// @JsonCreator: Redis 캐시에 저장한 JSON 을 다시 객체로 만들 때 이 생성자를 쓴다
 @Getter
-@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE, onConstructor_ = @JsonCreator)
 public class PageResponse<T> {
 
 	private final List<T> content;
