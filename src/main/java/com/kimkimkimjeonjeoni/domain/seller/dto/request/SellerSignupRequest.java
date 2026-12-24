@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 아이디·비밀번호·이메일·연락처 규칙은 고객 회원가입(CustomerSignupRequest)과 같다
+// 아이디, 비밀번호, 이메일, 연락처 규칙은 고객 회원가입(CustomerSignupRequest)과 같다
 @Getter
 @NoArgsConstructor
 public class SellerSignupRequest {
