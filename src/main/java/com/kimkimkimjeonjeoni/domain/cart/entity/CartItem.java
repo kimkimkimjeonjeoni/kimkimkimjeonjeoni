@@ -1,13 +1,15 @@
 package com.kimkimkimjeonjeoni.domain.cart.entity;
 
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
@@ -15,14 +17,10 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Entity
-@Table(
-	name = "cart_items",
-	uniqueConstraints = {
-		@UniqueConstraint(name = "uk_cart_item_cart_product", columnNames = {"cart_id", "product_id"})
-	}
-)
 @Getter
+@Entity
+@Table(name = "cart_items", uniqueConstraints = @UniqueConstraint(
+	name = "uk_cart_items_cart_product", columnNames = {"cart_id", "product_id"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class CartItem {
 
@@ -30,47 +28,47 @@ public class CartItem {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "cart_id", nullable = false)
-	private Cart cart;
+	@Column(name = "cart_id", nullable = false)
+	private Long cartId;
 
 	@Column(name = "product_id", nullable = false)
 	private Long productId;
 
-	@Column(nullable = false)
+	@Column(name = "quantity", nullable = false)
 	private int quantity;
 
+	// 적용한 쿠폰이 없으면 null
+	@Column(name = "member_coupon_id")
+	private Long memberCouponId;
+
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
+
 	@Builder
-	private CartItem(Long productId, int quantity) {
-		validateQuantity(quantity);
+	private CartItem(Long cartId, Long productId, int quantity) {
+		this.cartId = cartId;
 		this.productId = productId;
 		this.quantity = quantity;
 	}
 
-	public static CartItem create(Long productId, int quantity) {
+	public static CartItem create(Long cartId, Long productId, int quantity) {
 		return CartItem.builder()
+			.cartId(cartId)
 			.productId(productId)
 			.quantity(quantity)
 			.build();
 	}
 
-	void assignCart(Cart cart) {
-		this.cart = cart;
+	public void addQuantity(int quantity) {
+		this.quantity += quantity;
 	}
 
-	public void increaseQuantity(int amount) {
-		validateQuantity(amount);
-		this.quantity += amount;
-	}
-
-	public void changeQuantity(int quantity) {
-		validateQuantity(quantity);
+	public void updateQuantity(int quantity) {
 		this.quantity = quantity;
-	}
-
-	private static void validateQuantity(int quantity) {
-		if (quantity <= 0) {
-			throw new IllegalArgumentException("장바구니 수량은 1 이상이어야 합니다.");
-		}
 	}
 }

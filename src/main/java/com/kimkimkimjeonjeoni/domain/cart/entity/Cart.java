@@ -1,25 +1,24 @@
 package com.kimkimkimjeonjeoni.domain.cart.entity;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
 
-import jakarta.persistence.CascadeType;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+@Getter
 @Entity
 @Table(name = "carts")
-@Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Cart {
 
@@ -27,26 +26,25 @@ public class Cart {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "user_id", nullable = false, unique = true)
-	private Long userId;
+	@Column(name = "customer_id", nullable = false, unique = true)
+	private Long customerId;
 
-	@OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = false, fetch = FetchType.LAZY)
-	private List<CartItem> items = new ArrayList<>();
+	@CreationTimestamp
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private LocalDateTime createdAt;
+
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
 
 	@Builder
-	private Cart(Long userId) {
-		this.userId = userId;
+	private Cart(Long customerId) {
+		this.customerId = customerId;
 	}
 
-	public static Cart create(Long userId) {
+	public static Cart create(Long customerId) {
 		return Cart.builder()
-			.userId(userId)
+			.customerId(customerId)
 			.build();
 	}
-
-	public void addItem(CartItem item) {
-		items.add(item);
-		item.assignCart(this);
-	}
-
 }
