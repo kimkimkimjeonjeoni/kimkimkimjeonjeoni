@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLoginRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminLoginResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminTokenReissueResponse;
@@ -46,5 +47,17 @@ public class AdminAuthController {
 		AdminTokenReissueResponse response = adminAuthService.reissueToken(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 관리자 로그아웃
+	@PostMapping("/logout")
+	public ResponseEntity<ApiResponse<Void>> logout(
+		@Valid
+		@RequestBody
+		AdminLogoutRequest request) {
+
+		adminAuthService.logout(request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }
