@@ -21,6 +21,8 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketUserType;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
@@ -69,8 +71,10 @@ class StompConversationAuthorizationInterceptorTest {
 		when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.empty());
 		Message<byte[]> message = message(command, destination, CUSTOMER);
 
-		// TODO: 예외 처리 구현시 변경
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ConversationErrorCode.CONVERSATION_NOT_FOUND);
 	}
 
 	// ------------ 채팅방 참여자 ----------------
@@ -103,8 +107,10 @@ class StompConversationAuthorizationInterceptorTest {
 		givenConversation();
 		Message<byte[]> message = message(command, destination, OTHER_CUSTOMER);
 
-		// TODO: 예외 처리 구현시 변경
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 	}
 
 	@DisplayName("할당된 관리자가 아닐 경우 예외를 던진다")
@@ -114,8 +120,10 @@ class StompConversationAuthorizationInterceptorTest {
 		givenConversation();
 		Message<byte[]> message = message(command, destination, OTHER_ADMIN);
 
-		// TODO: 예외 처리 구현시 변경
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 	}
 
 	// 인터셉터에서 레포지토리 조회시 반환할 채팅방 설정 (CUSTOMER, ADMIN 할당된 채팅방)

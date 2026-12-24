@@ -13,6 +13,7 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+import org.springframework.web.socket.messaging.StompSubProtocolErrorHandler;
 
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompAuthInterceptor;
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompWhiteListInterceptor;
@@ -28,6 +29,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	private final StompWhiteListInterceptor whiteListInterceptor;
 	private final StompAuthInterceptor authInterceptor;
 	private final WebSocketSessionManager sessionManager;
+	private final StompSubProtocolErrorHandler errorHandler;
 
 	// 메시지 브로커 설정
 	@Override
@@ -40,11 +42,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
 	}
 
-	// 웹 소켓 업그레이드 엔드포인트 설정
 	@Override
 	public void registerStompEndpoints(StompEndpointRegistry registry) {
-		registry.addEndpoint("/ws");
-		// 프론트가 따로 없어 일단 동일 출처 허용
+		registry.addEndpoint("/ws"); // 프론트가 따로 없어 일단 동일 출처 허용
+		registry.setErrorHandler(errorHandler);
 	}
 
 	// 인바운드 채널에 화이트리스트/인증 인터셉터 등록

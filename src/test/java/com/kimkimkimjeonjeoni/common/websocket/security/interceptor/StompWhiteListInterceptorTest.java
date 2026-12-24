@@ -9,6 +9,9 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
+
 /**
  * STOMP 메시지 허용 목록 인터셉터 테스트
  *
@@ -31,20 +34,22 @@ class StompWhiteListInterceptorTest {
 	@DisplayName("허용된 요청은 통과한다")
 	@Test
 	void allowWhenExists() {
-		Message<byte[]> message = frame(StompCommand.SUBSCRIBE, "/topic/conversations/1");
+		Message<byte[]> message = message(StompCommand.SUBSCRIBE, "/topic/conversations/1");
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
 	}
 
-	// TODO: 예외 확정 시 타입 변경
 	@DisplayName("허용되지 않은 요청은 예외를 던진다")
 	@Test
 	void throwWhenNotExists() {
-		Message<byte[]> message = frame(StompCommand.BEGIN, null);
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		Message<byte[]> message = message(StompCommand.BEGIN, null);
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(WebSocketErrorCode.STOMP_UNSUPPORTED_REQUEST);
 	}
 
 	// StompDecoder가 요청을 해석하여 만드는 메시지와 동일하게 생성
-	private Message<byte[]> frame(StompCommand command, String destination) {
+	private Message<byte[]> message(StompCommand command, String destination) {
 		StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
 		accessor.setDestination(destination);
 		return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());

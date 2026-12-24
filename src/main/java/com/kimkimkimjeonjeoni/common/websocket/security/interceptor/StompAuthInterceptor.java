@@ -14,6 +14,9 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.websocket.WebSocketSessionManager;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
@@ -70,7 +73,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 		// 나머지 요청들에 대해 인증 정보 확인
 		if (accessor.getUser() == null) {
 			closeAfterAuthFailure(accessor); // 인증 정보 없을 경우 연결 제거
-			throw new RuntimeException(); // TODO: 에러 예외 처리 구현 후 방식 변경 (인증되지 않은 사용자)
+			throw new BusinessException(AuthErrorCode.UNAUTHORIZED);
 		}
 
 		return message;
@@ -81,24 +84,20 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 		String header = accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION);
 
 		if (header == null || !header.startsWith(JwtUtil.BEARER_PREFIX)) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (토큰 형식 올바르지 않음)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
 		}
 
 		Claims claims;
 		try {
 			claims = jwtUtil.extractClaims(header.substring(JwtUtil.BEARER_PREFIX.length()));
 		} catch (ExpiredJwtException e) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (토큰 만료)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
 		} catch (JwtException | IllegalArgumentException e) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (유효하지 않은 토큰)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
 		}
 
 		if (!jwtUtil.isAccessToken(claims)) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (액세스 토큰 아님)
-			throw new RuntimeException();
+			throw new BusinessException(WebSocketErrorCode.WEBSOCKET_NOT_ACCESS_TOKEN);
 		}
 
 		accessor.setUser(getAuthUser(claims));
