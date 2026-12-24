@@ -2,8 +2,10 @@ package com.kimkimkimjeonjeoni.common.config;
 
 import java.time.Duration;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.cache.interceptor.LoggingCacheErrorHandler;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +16,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
 
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 
@@ -29,9 +32,26 @@ public class CacheConfig implements CachingConfigurer {
 	// 상품이 바뀌어도 캐시를 지우지 않으므로, 검색 결과가 늦게 반영되는 시간을 최대 1분으로 제한한다
 	private static final Duration PRODUCT_SEARCH_TTL = Duration.ofMinutes(1);
 
+	// 검색 조건이 다양해도 서버 메모리를 계속 차지하지 않도록 로컬 캐시의 개수를 제한한다
+	private static final long PRODUCT_SEARCH_MAX_SIZE = 1_000;
+
+	// 로컬 캐시: 서버 메모리에 저장해 가장 빠르지만, 서버가 여러 대면 서버마다 결과가 다를 수 있다
+	@Bean
+	@ConditionalOnProperty(name = "spring.cache.type", havingValue = "caffeine")
+	public CaffeineCacheManager localCacheManager() {
+		CaffeineCacheManager cacheManager = new CaffeineCacheManager(PRODUCT_SEARCH);
+		cacheManager.setAllowNullValues(false);
+		cacheManager.setCaffeine(Caffeine.newBuilder()
+			.expireAfterWrite(PRODUCT_SEARCH_TTL)
+			.maximumSize(PRODUCT_SEARCH_MAX_SIZE));
+		return cacheManager;
+	}
+
+	// Redis 캐시: 여러 서버가 같은 결과를 함께 쓴다
 	// 캐시마다 저장하는 타입과 TTL 이 달라서 이름을 등록한 캐시만 쓸 수 있게 한다
 	@Bean
-	public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+	@ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
+	public RedisCacheManager redisCacheManager(RedisConnectionFactory connectionFactory) {
 		JsonMapper jsonMapper = JsonMapper.builder().build();
 		JavaType productPage = jsonMapper.getTypeFactory()
 			.constructParametricType(PageResponse.class, CustomerProductResponse.class);

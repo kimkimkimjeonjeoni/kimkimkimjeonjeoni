@@ -39,7 +39,7 @@ public class ProductSearchController {
 		return ResponseEntity.ok(ApiResponse.ok(customerProductService.findProductSearchList(request, pageable)));
 	}
 
-	// v2: 조건과 응답은 v1 과 같고, 같은 조건의 결과를 Redis 에 저장해 두고 다시 쓴다
+	// v2: 조건과 응답은 v1 과 같고, 같은 조건의 결과를 캐시에 저장해 두고 다시 쓴다
 	@GetMapping("/v2/products/search")
 	public ResponseEntity<ApiResponse<PageResponse<CustomerProductResponse>>> findCachedProductSearchList(
 		@Valid
