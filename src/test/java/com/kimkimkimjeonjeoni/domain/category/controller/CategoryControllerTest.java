@@ -23,6 +23,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CategoryErrorCode;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryTreeResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.service.CategoryService;
@@ -44,6 +45,9 @@ class CategoryControllerTest {
 
 	@MockitoBean
 	private JwtUtil jwtUtil;
+
+	@MockitoBean
+	private AdminRepository adminRepository;
 
 	@Test
 	@DisplayName("카테고리 트리를 공통 응답 형식으로 반환한다")

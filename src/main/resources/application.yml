@@ -4,6 +4,11 @@ spring:
     name: kimkimkimjeonjeoni
   profiles:
     default: local
+  jackson:
+    datatype:
+      enum:
+        # 요청 본문의 enum에 숫자를 보내면 순서(ordinal)로 해석하지 않고 400으로 거절한다.
+        fail-on-numbers-for-enums: true
   jpa:
     # 화면(View) 렌더링까지 DB 연결을 붙잡고 있지 않도록 끈다.
     open-in-view: false

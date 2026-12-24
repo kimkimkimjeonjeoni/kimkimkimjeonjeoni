@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.controller.AdminProductController;
 import com.kimkimkimjeonjeoni.domain.product.service.AdminProductService;
 
@@ -36,6 +37,9 @@ class SecurityConfigAdminRoleTest {
 
 	@MockitoBean
 	private JwtUtil jwtUtil;
+
+	@MockitoBean
+	private AdminRepository adminRepository;
 
 	@ParameterizedTest
 	@ValueSource(strings = {"/admin/products", "/admin/categories", "/admin/coupons", "/admin/coupon-events",
