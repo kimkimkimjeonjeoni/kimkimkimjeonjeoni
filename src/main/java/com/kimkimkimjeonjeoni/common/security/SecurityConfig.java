@@ -81,7 +81,7 @@ public class SecurityConfig {
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/admins/**", "/admin/logs/**").hasRole("SUPER")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")
