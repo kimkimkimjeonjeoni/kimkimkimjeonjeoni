@@ -1,17 +1,43 @@
 package com.kimkimkimjeonjeoni.domain.coupon.repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 
 import jakarta.persistence.LockModeType;
 
 public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, Long> {
+
+	// 내 쿠폰함 (응답에 쿠폰 정보가 필요해 같이 조회)
+	@EntityGraph(attributePaths = "coupon")
+	Page<CustomerCoupon> findByCustomerId(Long customerId, Pageable pageable);
+
+	@EntityGraph(attributePaths = "coupon")
+	Page<CustomerCoupon> findByCustomerIdAndStatus(Long customerId, CustomerCouponStatus status, Pageable pageable);
+
+	// 사용 가능 쿠폰: 미사용 + 유효 시작 <= now <= 만료 (CustomerCoupon.use와 같은 조건)
+	@Query("select cc from CustomerCoupon cc join fetch cc.coupon c"
+		+ " where cc.customerId = :customerId and cc.status = :status"
+		+ " and c.validStartAt <= :now and cc.expiresAt >= :now"
+		+ " order by cc.expiresAt asc")
+	List<CustomerCoupon> findAvailableList(
+		@Param("customerId")
+		Long customerId,
+		@Param("status")
+		CustomerCouponStatus status,
+		@Param("now")
+		LocalDateTime now);
 
 	// 1인 1매 확인
 	boolean existsByCustomerIdAndCouponId(Long customerId, Long couponId);

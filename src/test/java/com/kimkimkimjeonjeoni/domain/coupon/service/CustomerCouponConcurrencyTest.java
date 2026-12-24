@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
@@ -28,7 +29,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=update")
 class CustomerCouponConcurrencyTest {
 
 	private static final int TOTAL_QUANTITY = 100;
@@ -46,6 +47,9 @@ class CustomerCouponConcurrencyTest {
 	@Autowired
 	private CustomerCouponRepository customerCouponRepository;
 
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
 	private Long couponId;
 
 	@BeforeEach
@@ -54,15 +58,19 @@ class CustomerCouponConcurrencyTest {
 		Coupon coupon = couponRepository.save(Coupon.create(CouponIssueType.PLATFORM, null, 1L, "동시성 테스트 쿠폰",
 			CouponDiscountType.AMOUNT, BigDecimal.valueOf(1000), null, null, TOTAL_QUANTITY, now.minusDays(1),
 			now.plusDays(1), now.minusDays(1), now.plusDays(7), false));
-		couponEventRepository.save(CouponEvent.create(coupon, "동시성 테스트 이벤트", now.minusHours(1), 1L));
 		couponId = coupon.getId();
+		couponEventRepository.save(CouponEvent.create(coupon, "동시성 테스트 이벤트", now.minusHours(1), 1L));
 	}
 
 	@AfterEach
 	void tearDown() {
-		customerCouponRepository.deleteAllInBatch();
-		couponEventRepository.deleteAllInBatch();
-		couponRepository.deleteAllInBatch();
+		if (couponId == null) {
+			return;
+		}
+		// 이 테스트가 만든 쿠폰과 그 쿠폰의 이벤트, 발급 내역만 지운다
+		jdbcTemplate.update("delete from customer_coupons where coupon_id = ?", couponId);
+		jdbcTemplate.update("delete from coupon_events where coupon_id = ?", couponId);
+		couponRepository.deleteById(couponId);
 	}
 
 	@Test
@@ -79,9 +87,9 @@ class CustomerCouponConcurrencyTest {
 
 		Coupon coupon = couponRepository.findById(couponId).orElseThrow();
 		System.out.printf("[결과] 성공 %d / 실패 %s / issuedQuantity %d / 발급 행 수 %d%n", successCount.get(),
-			failCounts, coupon.getIssuedQuantity(), customerCouponRepository.count());
+			failCounts, coupon.getIssuedQuantity(), countIssuedRows());
 
-		assertThat(customerCouponRepository.count()).isEqualTo(TOTAL_QUANTITY);
+		assertThat(countIssuedRows()).isEqualTo(TOTAL_QUANTITY);
 		assertThat(coupon.getIssuedQuantity()).isEqualTo(TOTAL_QUANTITY);
 		// 실패는 모두 수량 소진이어야 한다 (락 타임아웃·DB 에러 같은 다른 실패가 섞이면 안 된다)
 		assertThat(failCounts).containsExactly(Map.entry(CouponErrorCode.COUPON_SOLD_OUT.getCode(), 900));
@@ -97,13 +105,19 @@ class CustomerCouponConcurrencyTest {
 
 		Coupon coupon = couponRepository.findById(couponId).orElseThrow();
 		System.out.printf("[결과] 실패 %s / issuedQuantity %d / 발급 행 수 %d%n", failCounts,
-			coupon.getIssuedQuantity(), customerCouponRepository.count());
+			coupon.getIssuedQuantity(), countIssuedRows());
 
 		assertThat(customerCouponRepository.existsByCustomerIdAndCouponId(customerId, couponId)).isTrue();
-		assertThat(customerCouponRepository.count()).isEqualTo(1);
+		assertThat(countIssuedRows()).isEqualTo(1);
 		assertThat(coupon.getIssuedQuantity()).isEqualTo(1);
 		// 나머지 9번은 UNIQUE 위반(DB 에러)이 아니라 중복 발급 에러로 막혀야 한다
 		assertThat(failCounts).containsExactly(Map.entry(CouponErrorCode.COUPON_ALREADY_ISSUED.getCode(), 9));
+	}
+
+	// 로컬 DB에 다른 쿠폰 데이터가 있어도 영향받지 않도록 이 테스트 쿠폰의 발급 행만 센다
+	private long countIssuedRows() {
+		return jdbcTemplate.queryForObject("select count(*) from customer_coupons where coupon_id = ?", Long.class,
+			couponId);
 	}
 
 	// requestCount개의 요청을 스레드 풀에서 동시에 실행하고, 모두 끝날 때까지 기다린다.

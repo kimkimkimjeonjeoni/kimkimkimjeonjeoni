@@ -132,32 +132,27 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		List<SimpleGrantedAuthority> authorities = new ArrayList<>();
 		authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()));
 
-		// 관리자는 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
-		if (authUser.getAdminRole() != null) {
+		// 관리자는 토큰의 adminRole 유무와 상관없이 DB에서 현재 상태와 권한을 확인
+		if (authUser.getUserRole() == UserRole.ADMIN) {
+			Admin admin = adminRepository.findById(authUser.getId()).orElse(null);
 
-			// 관리자는 DB에서 권한 확인 후 주입
-			if (authUser.getUserRole() == UserRole.ADMIN) {
-				Admin admin = adminRepository.findById(authUser.getId()).orElse(null);
-
-				// 관리자 x
-				if (admin == null) {
-					handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
-					return;
-				}
-
-				// 관리자 o -> 활성 상태인지 확인
-				if (admin.getStatus() != AdminStatus.ACTIVE) {
-					handleInvalidToken(request, response, filterChain, AdminErrorCode.INACTIVE_ADMIN);
-					return;
-				}
-
-				// authUser 새로 등록
-				authUser = new AuthUser(admin.getId(), UserRole.ADMIN, admin.getRole());
-
-				authorities.add(new SimpleGrantedAuthority("ROLE_" + admin.getRole()));
-			} else {
-				authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getAdminRole().name()));
+			// 관리자 x
+			if (admin == null) {
+				handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
+				return;
 			}
+
+			// 관리자 o -> 활성 상태인지 확인
+			if (admin.getStatus() != AdminStatus.ACTIVE) {
+				handleInvalidToken(request, response, filterChain, AdminErrorCode.INACTIVE_ADMIN);
+				return;
+			}
+
+			// authUser 새로 등록
+			authUser = new AuthUser(admin.getId(), UserRole.ADMIN, admin.getRole());
+
+			// 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
+			authorities.add(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
 		}
 
 		// spring Security에 등록하기
