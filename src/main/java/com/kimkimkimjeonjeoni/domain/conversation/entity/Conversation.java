@@ -86,4 +86,12 @@ public class Conversation {
 			.inquiryType(inquiryType)
 			.build();
 	}
+
+	public boolean isOwnedBy(Long customerId) {
+		return this.customerId.equals(customerId);
+	}
+
+	public boolean isAssignedTo(Long adminId) {
+		return (this.adminId != null) && (this.adminId.equals(adminId));
+	}
 }
