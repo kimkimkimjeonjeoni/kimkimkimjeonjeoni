@@ -25,7 +25,7 @@ public class OrderController {
 
 	// 주문서 미리 보기
 	@GetMapping("/preview")
-	public ResponseEntity<ApiResponse<OrderPreviewResponse>> findpOrderPreview(
+	public ResponseEntity<ApiResponse<OrderPreviewResponse>> findOrderPreview(
 		@AuthenticationPrincipal
 		AuthUser authUser,
 		@RequestParam(required = false)

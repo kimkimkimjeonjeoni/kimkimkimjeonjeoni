@@ -90,8 +90,16 @@ public class OrderFacade {
 	private void validateCouponList(Long customerId, List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
 		Long platformCouponId) {
 		validateDuplicateCoupon(cartItems, platformCouponId);
-		couponService.validateSellerCouponList(customerId, extractSellerCouponIds(cartItems, products));
-		couponService.validatePlatformCoupon(customerId, platformCouponId);
+
+		Map<Long, Long> sellerCouponIds = extractSellerCouponIds(cartItems, products);
+
+		if (!sellerCouponIds.isEmpty()) {
+			couponService.validateSellerCouponList(customerId, sellerCouponIds);
+		}
+
+		if (platformCouponId != null) {
+			couponService.validatePlatformCoupon(customerId, platformCouponId);
+		}
 	}
 
 	// 셀러 쿠폰 ID

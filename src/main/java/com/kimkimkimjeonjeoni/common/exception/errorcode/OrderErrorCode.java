@@ -13,7 +13,8 @@ public enum OrderErrorCode implements ErrorCode {
 	INVALID_ORDER_QUANTITY("ORDER-003", "주문 수량은 1개 이상이어야 합니다.", 400),
 	PRODUCT_NOT_ORDERABLE("ORDER-004", "주문할 수 없는 상품이 있습니다", 400),
 	CART_EMPTY("ORDER-005", "장바구니가 비어있습니다.", 400),
-	DUPLICATE_COUPON_USE("ORDER-006", "같은 쿠폰을 중복으로 사용할 수 없습니다.", 400);
+	DUPLICATE_COUPON_USE("ORDER-006", "같은 쿠폰을 중복으로 사용할 수 없습니다.", 400),
+	ORDER_ITEM_NOT_FOUND("ORDER-007", "주문을 찾을 수 없습니다.", 404);
 
 	private final String code;
 	private final String message;
