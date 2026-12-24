@@ -8,7 +8,6 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.ProductLikeResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.ProductLike;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductLikeRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
@@ -25,8 +24,8 @@ public class ProductLikeService {
 	// 좋아요 기록을 먼저 저장하고 성공했을 때만 좋아요 수를 늘린다
 	@Transactional
 	public ProductLikeResponse likeProduct(Long customerId, Long productId) {
-		// 승인 전·반려·삭제된 상품은 고객에게 없는 상품과 같다
-		if (productRepository.findByIdAndStatusAndDeletedAtIsNull(productId, ProductStatus.APPROVED).isEmpty()) {
+		// 승인 전·반려·삭제된 상품과 정지된 셀러의 상품은 고객에게 없는 상품과 같다
+		if (productRepository.findApprovedProduct(productId).isEmpty()) {
 			throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
 		}
 		if (productLikeRepository.existsByCustomerIdAndProductId(customerId, productId)) {
@@ -38,7 +37,7 @@ public class ProductLikeService {
 		} catch (DataIntegrityViolationException exception) {
 			throw new BusinessException(ProductErrorCode.PRODUCT_LIKE_ALREADY_EXISTS);
 		}
-		// 처음 확인한 뒤에 상품이 삭제되거나 승인이 풀렸으면 늘어난 행이 없다. 예외를 던져 위에서 저장한 기록도 롤백한다
+		// 처음 확인한 뒤에 상품이 삭제되거나 승인이 풀렸거나 셀러가 정지됐으면 늘어난 행이 없다. 예외를 던져 위에서 저장한 기록도 롤백한다
 		if (productRepository.increaseLikeCount(productId) == 0) {
 			throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
 		}

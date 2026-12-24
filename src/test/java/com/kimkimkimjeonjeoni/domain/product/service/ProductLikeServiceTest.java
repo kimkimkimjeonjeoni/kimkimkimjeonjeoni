@@ -20,7 +20,6 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.ProductLikeResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.entity.ProductLike;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductLikeRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
@@ -58,7 +57,7 @@ class ProductLikeServiceTest {
 	@Test
 	@DisplayName("승인되지 않았거나 없는 상품에 좋아요하면 404를 던지고 저장하지 않는다")
 	void likeProduct_notApproved_throws404() {
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(PRODUCT_ID, ProductStatus.APPROVED))
+		given(productRepository.findApprovedProduct(PRODUCT_ID))
 			.willReturn(Optional.empty());
 
 		assertThatThrownBy(() -> productLikeService.likeProduct(CUSTOMER_ID, PRODUCT_ID))
@@ -135,7 +134,7 @@ class ProductLikeServiceTest {
 		Product product = Product.create(1L, 10L, 3L, "반소매 티셔츠", 19000, "설명", 10, null);
 		ReflectionTestUtils.setField(product, "id", PRODUCT_ID);
 		product.approve();
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(PRODUCT_ID, ProductStatus.APPROVED))
+		given(productRepository.findApprovedProduct(PRODUCT_ID))
 			.willReturn(Optional.of(product));
 	}
 }
