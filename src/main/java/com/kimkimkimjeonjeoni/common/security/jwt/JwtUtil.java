@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.common.security.jwt;
 
 import java.util.Base64;
 import java.util.Date;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -58,6 +59,7 @@ public class JwtUtil {
 		Date date = new Date();
 
 		return Jwts.builder()
+			.id(UUID.randomUUID().toString()) // 같은 초에 발급해도 토큰이 겹치지 않도록 고유 ID 추가
 			.subject(String.valueOf(userId))
 			.claim(ROLE_CLAIM, userRole)
 			.claim(ADMIN_ROLE_CLAIM, adminRole)
@@ -98,6 +100,11 @@ public class JwtUtil {
 	public UserRole extractUserRole(Claims claims) {
 		String userRole = claims.get(ROLE_CLAIM, String.class);
 		return UserRole.valueOf(userRole);
+	}
+
+	// StompAuthInterceptor에서 사용 중이므로 유지
+	public UserRole getUserRole(Claims claims) {
+		return extractUserRole(claims);
 	}
 
 }
