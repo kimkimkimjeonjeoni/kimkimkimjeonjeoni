@@ -27,7 +27,6 @@ import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,14 +51,14 @@ class CustomerProductServiceTest {
 		given(categoryRepository.findAll()).willReturn(List.of(top, middle, category(3L, "반소매", middle),
 			category(4L, "긴소매", middle), category(5L, "하의", null)));
 		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
-		given(productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(any(), eq(ProductStatus.APPROVED),
-			eq(pageable))).willReturn(new PageImpl<>(List.of(), pageable, 0));
+		given(productRepository.findApprovedProductList(any(), eq(pageable)))
+			.willReturn(new PageImpl<>(List.of(), pageable, 0));
 
 		customerProductService.findProductList(1L, pageable);
 
 		ArgumentCaptor<Collection<Long>> captor = ArgumentCaptor.forClass(Collection.class);
 		then(productRepository).should()
-			.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(captor.capture(), any(), any());
+			.findApprovedProductList(captor.capture(), any());
 		assertThat(captor.getValue()).containsExactlyInAnyOrder(1L, 2L, 3L, 4L);
 	}
 
@@ -67,7 +66,7 @@ class CustomerProductServiceTest {
 	@DisplayName("카테고리 없이 조회하면 승인된 상품 전체를 조회한다")
 	void findProductList_withoutCategory_findsAllApproved() {
 		PageRequest pageable = PageRequest.of(0, 10, Sort.by("id"));
-		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, pageable))
+		given(productRepository.findApprovedProductList(null, pageable))
 			.willReturn(new PageImpl<>(List.of(approvedProduct()), pageable, 1));
 
 		assertThat(customerProductService.findProductList(null, pageable).getContent()).hasSize(1);
@@ -78,7 +77,7 @@ class CustomerProductServiceTest {
 	@DisplayName("가격순으로 조회하면 가격이 같은 상품의 순서가 바뀌지 않도록 마지막에 id 정렬을 붙인다")
 	void findProductList_sortWithoutId_appendsIdSort() {
 		PageRequest expected = PageRequest.of(2, 10, Sort.by("price").and(Sort.by(Sort.Direction.DESC, "id")));
-		given(productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, expected))
+		given(productRepository.findApprovedProductList(null, expected))
 			.willReturn(new PageImpl<>(List.of(approvedProduct()), expected, 21));
 
 		assertThat(customerProductService.findProductList(null, PageRequest.of(2, 10, Sort.by("price")))
@@ -107,7 +106,7 @@ class CustomerProductServiceTest {
 	@Test
 	@DisplayName("승인된 상품 상세는 품절 여부와 함께 조회된다")
 	void findProduct_approved_returnsDetail() {
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+		given(productRepository.findApprovedProduct(100L))
 			.willReturn(Optional.of(approvedProduct()));
 
 		CustomerProductResponse response = customerProductService.findProduct(100L);
@@ -121,7 +120,7 @@ class CustomerProductServiceTest {
 	void findProduct_noStock_isSoldOut() {
 		Product product = approvedProduct();
 		product.updatePriceAndStock(19000, 0);
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+		given(productRepository.findApprovedProduct(100L))
 			.willReturn(Optional.of(product));
 
 		assertThat(customerProductService.findProduct(100L).isSoldOut()).isTrue();
@@ -130,7 +129,7 @@ class CustomerProductServiceTest {
 	@Test
 	@DisplayName("승인되지 않았거나 삭제된 상품 상세는 404를 던진다")
 	void findProduct_notApproved_throwsNotFound() {
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(100L, ProductStatus.APPROVED))
+		given(productRepository.findApprovedProduct(100L))
 			.willReturn(Optional.empty());
 
 		assertThatThrownBy(() -> customerProductService.findProduct(100L))
