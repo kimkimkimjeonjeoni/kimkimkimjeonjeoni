@@ -8,10 +8,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateRequest;
@@ -34,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminService {
 
 	private final AdminRepository adminRepository;
+	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 
 	// 관리자 계정 생성 (super)
@@ -78,6 +81,9 @@ public class AdminService {
 
 		// 4. 엔티티에 바뀐 비밀번호 저장
 		admin.updatePassword(encodedPassword);
+
+		// 5. redis refresh token 삭제
+		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
 	}
 
 	// 본인 조회
@@ -134,7 +140,10 @@ public class AdminService {
 		// 4. admin role 값 변경 및 저장
 		admin.updateRole(request.getRole());
 
-		// 5. dto 변환
+		// 5. redis refresh token 삭제
+		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
+
+		// 6. dto 변환
 		AdminRoleUpdateResponse response = AdminRoleUpdateResponse.from(admin);
 
 		return response;
@@ -161,7 +170,10 @@ public class AdminService {
 		// 4. 상태 변경 후 저장
 		admin.updateStatus(request.getStatus());
 
-		// 5. dto 변환
+		// 5. redis refresh token 삭제
+		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
+
+		// 6. dto 변환
 		AdminStatusUpdateResponse response = AdminStatusUpdateResponse.from(admin);
 
 		return response;
@@ -189,6 +201,9 @@ public class AdminService {
 
 		// 5. 새로운 비밀번호 저장
 		admin.updatePassword(password);
+
+		// 6. redis refresh token 삭제
+		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
 
 	}
 
