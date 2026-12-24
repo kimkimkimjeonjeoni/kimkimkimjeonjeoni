@@ -1,7 +1,5 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
-import java.util.Optional;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,6 +12,7 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductCreateRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductPriceUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductStockUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
@@ -56,7 +55,7 @@ public class SellerProductService {
 
 	@Transactional
 	public SellerProductResponse updateProduct(Long sellerId, Long productId, ProductUpdateRequest request) {
-		Product product = findMyProduct(sellerId, productId);
+		Product product = findMyProductForUpdate(sellerId, productId);
 		validateLeafCategory(request.getCategoryId());
 
 		product.update(request.getName(), request.getDescription(), request.getCategoryId(),
@@ -64,33 +63,39 @@ public class SellerProductService {
 		return SellerProductResponse.from(product);
 	}
 
+	// 가격은 주문이 바꾸지 않으므로 재고와 달리 현재 값을 비교하지 않고 바로 반영한다
+	@Transactional
+	public SellerProductResponse updateProductPrice(Long sellerId, Long productId,
+		ProductPriceUpdateRequest request) {
+		Product product = findMyProductForUpdate(sellerId, productId);
+		product.updatePrice(request.getPrice());
+		return SellerProductResponse.from(product);
+	}
+
 	@Transactional
 	public SellerProductResponse updateProductStock(Long sellerId, Long productId,
 		ProductStockUpdateRequest request) {
-		// 주문의 재고 차감과 동시에 일어날 수 있어서 비관적 락으로 행을 잠근 뒤 수정한다
-		Product product = filterMyProduct(productRepository.findByIdForUpdate(productId), sellerId);
+		Product product = findMyProductForUpdate(sellerId, productId);
 		// 락은 순서만 세울 뿐 예전 값으로 덮어쓰는 것은 막지 못하므로, 셀러가 본 재고와 같은지 확인한다
 		if (product.getStock() != request.getCurrentStock()) {
 			throw new BusinessException(ProductErrorCode.PRODUCT_STOCK_CHANGED);
 		}
 
-		product.updatePriceAndStock(request.getPrice(), request.getStock());
+		product.updateStock(request.getStock());
 		return SellerProductResponse.from(product);
 	}
 
 	@Transactional
 	public void removeProduct(Long sellerId, Long productId) {
-		Product product = findMyProduct(sellerId, productId);
+		Product product = findMyProductForUpdate(sellerId, productId);
 		product.remove();
 	}
 
 	// 다른 셀러의 상품은 존재 여부를 숨기기 위해 없는 상품과 같은 404로 응답한다
-	private Product findMyProduct(Long sellerId, Long productId) {
-		return filterMyProduct(productRepository.findByIdAndDeletedAtIsNull(productId), sellerId);
-	}
-
-	private Product filterMyProduct(Optional<Product> product, Long sellerId) {
-		return product.filter(found -> found.isOwnedBy(sellerId))
+	// 수정하면 재고와 승인 상태까지 함께 저장되므로, 그 사이의 주문 차감이나 심사 결과를 덮어쓰지 않도록 행을 잠근다
+	private Product findMyProductForUpdate(Long sellerId, Long productId) {
+		return productRepository.findByIdForUpdate(productId)
+			.filter(found -> found.isOwnedBy(sellerId))
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 	}
 

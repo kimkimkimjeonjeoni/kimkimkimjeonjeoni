@@ -27,6 +27,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.SellerProductService;
 
 @WebMvcTest(controllers = SellerProductController.class)
@@ -48,6 +49,9 @@ class SellerProductControllerTest {
 
 	@MockitoBean
 	private JwtUtil jwtUtil;
+
+	@MockitoBean
+	private AdminRepository adminRepository;
 
 	@Test
 	@DisplayName("상품 등록은 요청 바디가 아니라 토큰의 셀러 ID로 처리한다")
@@ -90,11 +94,32 @@ class SellerProductControllerTest {
 		mockMvc.perform(patch("/seller/products/100/stock").with(loginAs(SELLER_ID, UserRole.SELLER))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("""
-				{"price": 19000, "stock": 15}
+				{"stock": 15}
 				"""))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.validationErrors.length()").value(1));
 		then(sellerProductService).should(never()).updateProductStock(any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("가격은 재고 없이 따로 수정할 수 있고, 음수면 400을 반환한다")
+	void updateProductPrice_validatesPrice() throws Exception {
+		mockMvc.perform(patch("/seller/products/100/price").with(loginAs(SELLER_ID, UserRole.SELLER))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+				{"price": 25000}
+				"""))
+			.andExpect(status().isOk());
+		then(sellerProductService).should().updateProductPrice(eq(SELLER_ID), eq(100L), any());
+
+		mockMvc.perform(patch("/seller/products/100/price").with(loginAs(SELLER_ID, UserRole.SELLER))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+				{"price": -1}
+				"""))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.validationErrors.length()").value(1));
+		then(sellerProductService).shouldHaveNoMoreInteractions();
 	}
 
 	@Test

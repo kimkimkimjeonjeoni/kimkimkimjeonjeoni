@@ -86,6 +86,7 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 		boolean isParticipant = switch (user.getType()) {
 			case CUSTOMER -> conversation.isOwnedBy(user.getId());
 			case ADMIN -> conversation.isAssignedTo(user.getId());
+			// 웹 소켓 사용자 유형이 추가되면 컴파일 에러로 인가 규칙 정의 강제
 		};
 
 		if (!isParticipant) {
