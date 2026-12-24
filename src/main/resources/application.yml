@@ -4,6 +4,10 @@ spring:
     name: kimkimkimjeonjeoni
   profiles:
     default: local
+  datasource:
+    hikari:
+      # 다른 트랜잭션이 잠근 행을 기다리는 시간을 3초로 줄인다. MySQL 기본값은 50초라, 락이 밀리면 DB 연결이 금방 바닥난다.
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
   jpa:
     # 화면(View) 렌더링까지 DB 연결을 붙잡고 있지 않도록 끈다.
     open-in-view: false
