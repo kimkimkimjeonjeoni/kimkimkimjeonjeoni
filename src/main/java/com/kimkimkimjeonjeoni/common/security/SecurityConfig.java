@@ -16,6 +16,7 @@ import org.springframework.security.web.servletapi.SecurityContextHolderAwareReq
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtAuthFilter;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,15 +36,16 @@ public class SecurityConfig {
 	};
 
 	public static final String[] PUBLIC_GET_URLS = {
-		"/v1/products/search", "/v2/products/search",
-		"/search/popular-keywords", "/customer/products", "/customer/products/*", "/products/*/reviews",
-		"/time-sales/current",
+		"/customer/v1/products/search", "/customer/v2/products/search",
+		"/customer/search/popular-keywords", "/customer/products", "/customer/products/*", "/products/*/reviews",
+		"/time-sales/current", "/coupon-events",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
-		"/customer/categories"
+		"/customer/categories", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
+	private final AdminRepository adminRepository;
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
@@ -57,7 +59,7 @@ public class SecurityConfig {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder),
+			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository),
 				SecurityContextHolderAwareRequestFilter.class)
 			.exceptionHandling(exception -> exception
 				// 토큰 없이 보호된 URL에 접근: 401
@@ -79,9 +81,9 @@ public class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
-				.requestMatchers("/admin/admins/**", "/admin/logs/**").hasRole("SUPER")
+				.requestMatchers("/admin/logs/**", "/admin/accounts/**").hasRole("SUPER")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

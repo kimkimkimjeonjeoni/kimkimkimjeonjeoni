@@ -66,4 +66,8 @@ public class Brand {
 		}
 	}
 
+	public void restore() {
+		this.deletedAt = null;
+	}
+
 }

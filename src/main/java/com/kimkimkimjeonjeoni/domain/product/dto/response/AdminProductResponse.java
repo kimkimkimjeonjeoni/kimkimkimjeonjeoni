@@ -23,6 +23,8 @@ public class AdminProductResponse {
 	private final ProductStatus status;
 	private final String rejectReason;
 	private final String thumbnailUrl;
+	// 승인·반려를 요청할 때 그대로 돌려보낸다
+	private final int contentVersion;
 
 	public static AdminProductResponse from(Product product) {
 		return AdminProductResponse.builder()
@@ -37,6 +39,7 @@ public class AdminProductResponse {
 			.status(product.getStatus())
 			.rejectReason(product.getRejectReason())
 			.thumbnailUrl(product.getThumbnailUrl())
+			.contentVersion(product.getContentVersion())
 			.build();
 	}
 }

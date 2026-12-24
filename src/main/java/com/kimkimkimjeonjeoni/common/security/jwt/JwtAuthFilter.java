@@ -14,10 +14,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
+import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
+import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -31,17 +36,19 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-	private static final String BEARER_PREFIX = "Bearer ";
 	private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
 	// 속성
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
+	private final AdminRepository adminRepository;
 
 	// 생성자
-	public JwtAuthFilter(JwtUtil jwtUtil, SecurityErrorResponder securityErrorResponder) {
+	public JwtAuthFilter(JwtUtil jwtUtil, SecurityErrorResponder securityErrorResponder,
+		AdminRepository adminRepository) {
 		this.jwtUtil = jwtUtil;
 		this.securityErrorResponder = securityErrorResponder;
+		this.adminRepository = adminRepository;
 	}
 
 	// 화이트리스트(로그인/ 회원가입: 토큰 상태와 상관없이 항상 열려 있어야 함) URL은 토큰 검사를 하지 않음
@@ -64,7 +71,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 	// 토큰 검사 시 오류가 나면 url 경로가 공개인지 아닌지 확인 / 공개 url -> 통과 아니면 에러 응답
 	private void handleInvalidToken(HttpServletRequest request, HttpServletResponse response,
-		FilterChain filterChain, AuthErrorCode errorCode) throws ServletException, IOException {
+		FilterChain filterChain, ErrorCode errorCode) throws ServletException, IOException {
 		if (isPublicRequest(request)) {
 			filterChain.doFilter(request, response);
 			return;
@@ -86,7 +93,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		}
 
 		// "Bearer "로 시작하지 않으면 잘못된 토큰
-		if (!authorizationHeader.startsWith(BEARER_PREFIX)) {
+		if (!authorizationHeader.startsWith(JwtUtil.BEARER_PREFIX)) {
 			log.warn("Invalid JWT token, Bearer 형식이 아닙니다.");
 			handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
 			return;
@@ -95,7 +102,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		// 토큰 o -> 유효한지 검사
 		AuthUser authUser;
 		try {
-			String jwt = authorizationHeader.substring(BEARER_PREFIX.length());
+			String jwt = authorizationHeader.substring(JwtUtil.BEARER_PREFIX.length());
 			Claims claims = jwtUtil.extractClaims(jwt);
 
 			if (!jwtUtil.isAccessToken(claims)) {
@@ -106,7 +113,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 			// 토큰 유효 -> 어떤 정보를 가지고 있는지 확인 및 AuthUser에 저장
 			Long userId = Long.parseLong(claims.getSubject());
-			UserRole userRole = UserRole.valueOf(claims.get("role", String.class));
+			UserRole userRole = jwtUtil.getUserRole(claims);
 			AdminRole adminRole = jwtUtil.extractAdminRole(claims);
 			authUser = new AuthUser(userId, userRole, adminRole);
 
@@ -125,9 +132,27 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		List<SimpleGrantedAuthority> authorities = new ArrayList<>();
 		authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()));
 
-		// 관리자는 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
-		if (authUser.getAdminRole() != null) {
-			authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getAdminRole().name()));
+		// 관리자는 토큰의 adminRole 유무와 상관없이 DB에서 현재 상태와 권한을 확인
+		if (authUser.getUserRole() == UserRole.ADMIN) {
+			Admin admin = adminRepository.findById(authUser.getId()).orElse(null);
+
+			// 관리자 x
+			if (admin == null) {
+				handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
+				return;
+			}
+
+			// 관리자 o -> 활성 상태인지 확인
+			if (admin.getStatus() != AdminStatus.ACTIVE) {
+				handleInvalidToken(request, response, filterChain, AdminErrorCode.INACTIVE_ADMIN);
+				return;
+			}
+
+			// authUser 새로 등록
+			authUser = new AuthUser(admin.getId(), UserRole.ADMIN, admin.getRole());
+
+			// 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
+			authorities.add(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
 		}
 
 		// spring Security에 등록하기
