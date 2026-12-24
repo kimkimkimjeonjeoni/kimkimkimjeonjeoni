@@ -42,6 +42,7 @@ portone:
   store-id: ${PORTONE_STORE_ID}
   api-secret: ${PORTONE_API_SECRET}
   webhook-secret: ${PORTONE_WEBHOOK_SECRET}
+  channel-key: ${PORTONE_CHANNEL_KEY}
 
 # S3
 aws:
