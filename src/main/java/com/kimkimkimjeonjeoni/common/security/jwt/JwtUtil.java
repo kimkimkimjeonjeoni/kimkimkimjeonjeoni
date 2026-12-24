@@ -21,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 public class JwtUtil {
 
-	private static final String BEARER_PREFIX = "Bearer ";
+	public static final String BEARER_PREFIX = "Bearer ";
 	private static final String ROLE_CLAIM = "role";
 	private static final String ADMIN_ROLE_CLAIM = "adminRole";
 	private static final String TOKEN_TYPE_CLAIM = "type";
@@ -74,6 +74,10 @@ public class JwtUtil {
 			.build()
 			.parseSignedClaims(token)
 			.getPayload();
+	}
+
+	public UserRole getUserRole(Claims claims) {
+		return UserRole.valueOf(claims.get("role", String.class));
 	}
 
 	public boolean isAccessToken(Claims claims) {

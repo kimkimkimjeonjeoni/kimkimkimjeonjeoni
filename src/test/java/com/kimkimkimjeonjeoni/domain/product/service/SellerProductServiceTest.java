@@ -65,6 +65,17 @@ class SellerProductServiceTest {
 	}
 
 	@Test
+	@DisplayName("브랜드가 없는 셀러가 상품을 등록하면 브랜드를 먼저 생성하라는 404를 던진다")
+	void createProduct_sellerWithoutBrand_throwsNotFound() {
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+		given(sellerBrandRepository.findBrandIdBySellerId(SELLER_ID)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> sellerProductService.createProduct(SELLER_ID, createRequest(LEAF_CATEGORY_ID)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.SELLER_BRAND_NOT_FOUND);
+		then(productRepository).should(never()).save(any());
+	}
+
+	@Test
 	@DisplayName("소분류가 아닌 카테고리에는 상품을 등록할 수 없다")
 	void createProduct_nonLeafCategory_throwsBadRequest() {
 		Category top = category(1L, "상의", null);

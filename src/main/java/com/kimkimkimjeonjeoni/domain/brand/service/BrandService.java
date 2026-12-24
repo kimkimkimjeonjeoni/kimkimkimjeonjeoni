@@ -40,8 +40,8 @@ public class BrandService {
 	@Transactional
 	public BrandResponse createBrand(Long sellerId, BrandCreateRequest request) {
 		String normalizedName = request.getName().trim();
-		validateDuplicateNameForCreate(normalizedName);
 		validateSellerBrandLimit(sellerId);
+		validateDuplicateNameForCreate(normalizedName);
 
 		Brand brand = Brand.create(normalizedName, sellerId);
 		Brand saved = brandRepository.save(brand);
@@ -60,6 +60,16 @@ public class BrandService {
 		brand.softDelete();
 	}
 
+	// 브랜드 복구
+	@Transactional
+	public BrandResponse restoreBrand(Long sellerId) {
+		Brand brand = brandRepository.findBySellerId(sellerId)
+			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
+
+		brand.restore();
+		return BrandResponse.from(brand);
+	}
+
 	// 삭제되지 않고 Not Null인 브랜드 조회
 	private Brand findActiveBrand(Long brandId) {
 		return brandRepository.findByIdAndDeletedAtIsNull(brandId)
@@ -68,13 +78,14 @@ public class BrandService {
 
 	// 생성시 중복 브랜드명 검증(+ 과거 삭제된 브랜드명까지 고려)
 	private void validateDuplicateNameForCreate(String name) {
-		if (brandRepository.countByNameIncludingDeleted(name) > 0) {
+		if (brandRepository.existsByName(name)) {
 			throw new BusinessException(BrandErrorCode.DUPLICATE_BRAND_NAME);
 		}
 	}
 
+	// 삭제된 브랜드가 있어도 새로 생성할 수 없음 (복구만 가능)
 	private void validateSellerBrandLimit(Long sellerId) {
-		if (brandRepository.existsBySellerIdAndDeletedAtIsNull(sellerId)) {
+		if (brandRepository.existsBySellerId(sellerId)) {
 			throw new BusinessException(BrandErrorCode.BRAND_ALREADY_EXISTS);
 		}
 	}
