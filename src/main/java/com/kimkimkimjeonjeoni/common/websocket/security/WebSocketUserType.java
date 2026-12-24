@@ -3,6 +3,8 @@ package com.kimkimkimjeonjeoni.common.websocket.security;
 import java.util.List;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
 
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ public enum WebSocketUserType {
 		return ALL.stream()
 			.filter(type -> type.userRole == userRole)
 			.findFirst()
-			.orElseThrow(); // TODO: 에러 예외 처리 구현 후 방식 변경 (웹 소켓 사용 불가 유저 타입 (현재는 Seller))
+			.orElseThrow(()->
+				new BusinessException(WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED));
 	}
 }
