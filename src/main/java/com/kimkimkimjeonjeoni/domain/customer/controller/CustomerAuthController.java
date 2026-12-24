@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
@@ -52,7 +53,7 @@ public class CustomerAuthController {
 	}
 
 	// 토큰 재발급
-	@PostMapping("reissue")
+	@PostMapping("/reissue")
 	public ResponseEntity<ApiResponse<CustomerTokenReissueResponse>> reissueToken(
 		@Valid
 		@RequestBody
@@ -61,6 +62,17 @@ public class CustomerAuthController {
 		CustomerTokenReissueResponse response = customerAuthService.reissueToken(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 로그아웃
+	@PostMapping("/logout")
+	public ResponseEntity<ApiResponse<Void>> logout(
+		@Valid
+		@RequestBody
+		CustomerLogoutRequest request) {
+		customerAuthService.logout(request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 
 }

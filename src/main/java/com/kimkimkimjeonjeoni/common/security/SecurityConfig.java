@@ -30,9 +30,9 @@ public class SecurityConfig {
 
 	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
 	public static final String[] AUTH_WHITELIST = {
-		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login",
-		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue",
-		"/admin/auth/login", "/admin/auth/reissue",
+		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/logout",
+		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue", "/customer/auth/logout",
+		"/admin/auth/login", "/admin/auth/reissue", "/admin/auth/logout",
 		"/ws/**", "/error"
 	};
 

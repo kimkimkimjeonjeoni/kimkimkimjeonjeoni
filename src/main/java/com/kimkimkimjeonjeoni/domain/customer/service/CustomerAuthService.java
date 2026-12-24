@@ -11,6 +11,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
@@ -150,5 +151,41 @@ public class CustomerAuthService {
 		CustomerTokenReissueResponse response = CustomerTokenReissueResponse.from(newAccessToken, newRefreshToken);
 
 		return response;
+	}
+
+	// 로그아웃
+	public void logout(CustomerLogoutRequest request) {
+
+		// token이 유효한지
+		Claims claims;
+
+		// 1. 토큰이 유효한지
+		try {
+			claims = jwtUtil.extractClaims(request.getRefreshToken());
+		} catch (ExpiredJwtException e) {
+			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
+		} catch (JwtException | IllegalArgumentException e) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 2. refresh token인지, 고객 token인지
+		if (!jwtUtil.isRefreshToken(claims) || jwtUtil.extractUserRole(claims) != UserRole.CUSTOMER) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 3. 존재하는 userId 인지
+		Long userId = jwtUtil.extractUserId(claims);
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 4. redis에 저장된 토큰값과 비교
+		String refreshToken = refreshTokenRepository.find(UserRole.CUSTOMER, userId)
+			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
+
+		if (!refreshToken.equals(request.getRefreshToken())) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
 	}
 }
