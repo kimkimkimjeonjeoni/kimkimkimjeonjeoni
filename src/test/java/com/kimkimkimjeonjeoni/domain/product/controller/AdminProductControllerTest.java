@@ -28,6 +28,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.service.AdminProductService;
 
@@ -45,6 +46,9 @@ class AdminProductControllerTest {
 
 	@MockitoBean
 	private JwtUtil jwtUtil;
+
+	@MockitoBean
+	private AdminRepository adminRepository;
 
 	@Test
 	@DisplayName("관리자는 상품을 승인할 수 있다")
