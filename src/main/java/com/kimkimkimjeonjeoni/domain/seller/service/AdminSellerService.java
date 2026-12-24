@@ -10,9 +10,11 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerRejectRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSuspendRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApplicationListResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApproveResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerRejectResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSuspendResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
@@ -51,5 +53,15 @@ public class AdminSellerService {
 			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
 		seller.reject(request.getReason());
 		return SellerRejectResponse.from(seller);
+	}
+
+	// 셀러 정지 (APPROVED → SUSPENDED)
+	// 정지와 해제가 동시에 들어와도 하나만 반영되도록 승인·반려와 같은 락을 쓴다
+	@Transactional
+	public SellerSuspendResponse suspendSeller(Long sellerId, SellerSuspendRequest request) {
+		Seller seller = sellerRepository.findByIdForUpdate(sellerId)
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+		seller.suspend(request.getReason());
+		return SellerSuspendResponse.from(seller);
 	}
 }
