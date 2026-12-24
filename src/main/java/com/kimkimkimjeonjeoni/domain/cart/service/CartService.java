@@ -6,6 +6,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -36,15 +37,16 @@ public class CartService {
 	private final ProductRepository productRepository;
 
 	// 장바구니 상품 추가 (이미 담긴 상품이면 수량 증가)
-	@Transactional
+	// 잠금을 기다린 뒤 최신 수량을 읽도록 READ_COMMITTED 사용
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CartItemResponse createCartItem(Long customerId, CartItemCreateRequest request) {
 		// 상품 확인 -> 승인 & 삭제X
 		Product product = productRepository
 			.findByIdAndStatusAndDeletedAtIsNull(request.getProductId(), ProductStatus.APPROVED)
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
-		// 장바구니 준비 -> 없으면 생성
-		Cart cart = cartRepository.findByCustomerId(customerId)
+		// 장바구니 준비 -> 없으면 생성 (동시에 담아도 수량이 누락되지 않도록 행을 잠근다)
+		Cart cart = cartRepository.findByCustomerIdForUpdate(customerId)
 			.orElseGet(() -> cartRepository.save(Cart.create(customerId)));
 
 		// 이미 담은 상품인지 확인
