@@ -4,6 +4,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApplicationListRe
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApproveResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerRejectResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSuspendResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerUnsuspendResponse;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.service.AdminSellerService;
 
@@ -68,5 +70,12 @@ public class AdminSellerController {
 		@RequestBody
 		SellerSuspendRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok(adminSellerService.suspendSeller(sellerId, request)));
+	}
+
+	@DeleteMapping("/{sellerId}/suspend")
+	public ResponseEntity<ApiResponse<SellerUnsuspendResponse>> unsuspendSeller(
+		@PathVariable
+		Long sellerId) {
+		return ResponseEntity.ok(ApiResponse.ok(adminSellerService.unsuspendSeller(sellerId)));
 	}
 }

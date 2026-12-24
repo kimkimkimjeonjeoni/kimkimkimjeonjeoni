@@ -15,6 +15,7 @@ import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApplicationListRe
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApproveResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerRejectResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSuspendResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerUnsuspendResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
@@ -63,5 +64,14 @@ public class AdminSellerService {
 			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
 		seller.suspend(request.getReason());
 		return SellerSuspendResponse.from(seller);
+	}
+
+	// 셀러 정지 해제 (SUSPENDED → APPROVED)
+	@Transactional
+	public SellerUnsuspendResponse unsuspendSeller(Long sellerId) {
+		Seller seller = sellerRepository.findByIdForUpdate(sellerId)
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+		seller.unsuspend();
+		return SellerUnsuspendResponse.from(seller);
 	}
 }

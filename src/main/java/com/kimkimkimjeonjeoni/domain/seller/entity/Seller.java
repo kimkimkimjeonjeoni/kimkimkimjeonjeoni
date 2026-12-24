@@ -120,4 +120,13 @@ public class Seller {
 			throw new BusinessException(SellerErrorCode.SELLER_NOT_PENDING);
 		}
 	}
+
+	// 셀러 정지 해제 (SUSPENDED → APPROVED), 정지 사유는 지운다
+	public void unsuspend() {
+		if (status != SellerStatus.SUSPENDED) {
+			throw new BusinessException(SellerErrorCode.SELLER_NOT_SUSPENDED);
+		}
+		this.status = SellerStatus.APPROVED;
+		this.suspendReason = null;
+	}
 }
