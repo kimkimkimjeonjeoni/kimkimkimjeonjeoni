@@ -18,7 +18,6 @@ public class CartItemResponse {
 		return new CartItemResponse(
 			cartItem.getId(),
 			cartItem.getProductId(),
-			cartItem.getQuantity()
-		);
+			cartItem.getQuantity());
 	}
 }
