@@ -11,11 +11,16 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLoginRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminLoginResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 
@@ -73,5 +78,53 @@ public class AdminAuthService {
 		// 7. 반환
 		return response;
 
+	}
+
+	// 관리자 토큰 재발급
+	public AdminTokenReissueResponse reissueToken(AdminTokenReissueRequest request) {
+
+		Claims claims;
+		// 1. 토큰이 유효한지
+		try {
+			claims = jwtUtil.extractClaims(request.getRefreshToken());
+		} catch (ExpiredJwtException e) {
+			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
+		} catch (JwtException | IllegalArgumentException e) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 2. refresh token인지, 관리자 token인지
+		if (!jwtUtil.isRefreshToken(claims) || jwtUtil.extractUserRole(claims) != UserRole.ADMIN) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 3. 관리자 id가 존재하는지
+		Long adminId = jwtUtil.extractUserId(claims);
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 4. 비활성인지 아닌지
+		if (admin.getStatus().equals(AdminStatus.INACTIVE)) {
+			throw new BusinessException(AdminErrorCode.INACTIVE_ADMIN);
+		}
+
+		// 5. redis에 저장된 토큰값과 비교
+		String refreshToken = refreshTokenRepository.find(UserRole.ADMIN, admin.getId())
+			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
+
+		if (!refreshToken.equals(request.getRefreshToken())) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 6. 새로 발급하고 redis 값 저장하기
+		String newAccessToken = jwtUtil.createAdminAccessToken(admin.getId(), admin.getRole());
+		String newRefreshToken = jwtUtil.createRefreshToken(admin.getId(), UserRole.ADMIN);
+
+		refreshTokenRepository.save(UserRole.ADMIN, admin.getId(), newRefreshToken);
+
+		// 7. 반환
+		AdminTokenReissueResponse response = AdminTokenReissueResponse.from(newAccessToken, newRefreshToken);
+
+		return response;
 	}
 }
