@@ -1,9 +1,11 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -60,6 +62,7 @@ class ProductSearchCacheServiceTest {
 		given(customerProductService.findProductSearchList(any(), any())).willReturn(page());
 
 		PageResponse<CustomerProductResponse> first = search(request(keyword), FIRST_PAGE);
+		awaitCached();
 		PageResponse<CustomerProductResponse> second = search(request("  " + keyword + " "), FIRST_PAGE);
 
 		then(customerProductService).should(times(1)).findProductSearchList(any(), any());
@@ -98,6 +101,7 @@ class ProductSearchCacheServiceTest {
 		given(customerProductService.findProductSearchList(any(), any())).willReturn(page());
 
 		search(request(keyword), FIRST_PAGE);
+		awaitCached();
 
 		assertThat(findCacheKeys()).hasSize(1)
 			.allSatisfy(key -> assertThat(redisTemplate.getExpire(key)).isBetween(1L, 60L));
@@ -116,6 +120,11 @@ class ProductSearchCacheServiceTest {
 
 	private PageResponse<CustomerProductResponse> search(ProductSearchRequest request, Pageable pageable) {
 		return productSearchCacheService.findCachedProductSearchList(request, pageable);
+	}
+
+	// 캐시는 비동기로 저장되므로, 저장될 때까지 기다린 뒤에 확인한다
+	private void awaitCached() {
+		await().atMost(Duration.ofSeconds(5)).until(() -> !findCacheKeys().isEmpty());
 	}
 
 	private Set<String> findCacheKeys() {
