@@ -6,8 +6,6 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
-import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.coupon.service.CustomerCouponService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
@@ -18,16 +16,19 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OrderCalculator {
 
-	private static final long FREE_DELIVERY_MIN_AMOUNT = 50_000L; // 무료 배송 기준 금액
+	private static final long FREE_DELIVERY_MIN_AMOUNT = 100_000L; // 무료 배송 기준 금액
 	private static final long DELIVERY_FEE = 3_000L; // 기본 배송비
 
 	private final CustomerCouponService couponService;
 
 	public OrderCalculation calculate(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
-		Long platformCouponId) {
+		Map<Long, Long> sellerCouponIds, Long platformCouponId) {
+
 		// 1. 상품별 금액 + 셀러 쿠폰 할인
 		List<OrderItemCalculation> items = cartItems.stream()
-			.map(cartItem -> calculateItem(cartItem, products)).toList();
+			.map(cartItem -> calculateItem(cartItem, products.get(cartItem.getProductId()),
+				sellerCouponIds.get(cartItem.getCartItemId())))
+			.toList();
 
 		// 2. 플랫폼 쿠폰 할인
 		long amountAfterSeller = items.stream()
@@ -39,27 +40,18 @@ public class OrderCalculator {
 			amountAfterSeller);
 
 		// 4. 배송비
-		long paymentAmount = amountAfterSeller - platformDiscount;
-		long deliveryFee = calculateDeliveryFee(paymentAmount);
+		long deliveryFee = calculateDeliveryFee(amountAfterSeller - platformDiscount);
 
 		return OrderCalculation.of(allocatedItems, deliveryFee);
 	}
 
 	// ==================================== Helper =========================================
 
-	// 상품 금액 + 셀러 쿠폰 할인 계산
-	private OrderItemCalculation calculateItem(CartItemInfo cartItem,
-		Map<Long, ProductOrderInfo> products) {
-
-		ProductOrderInfo product = products.get(cartItem.getProductId());
-		if (product == null) {
-			throw new BusinessException(OrderErrorCode.PRODUCT_NOT_ORDERABLE);
-		}
-		Long couponId = cartItem.getSellerCouponId();
-
+	// 상품 금액 + 셀러 쿠폰 할인 계산 (null이면 할인 없음)
+	private OrderItemCalculation calculateItem(CartItemInfo cartItem, ProductOrderInfo product, Long sellerCouponId) {
 		long productAmount = product.getPrice() * cartItem.getQuantity();
-		long sellerDiscount = calculateDiscount(couponId, productAmount);
-		return OrderItemCalculation.of(cartItem, product, sellerDiscount);
+		long sellerDiscount = calculateDiscount(sellerCouponId, productAmount);
+		return OrderItemCalculation.of(cartItem, product, sellerCouponId, sellerDiscount);
 	}
 
 	// 플랫폼 할인을 상품별

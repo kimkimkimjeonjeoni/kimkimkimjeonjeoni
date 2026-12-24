@@ -13,15 +13,18 @@ public class OrderItemCalculation {
 
 	private final CartItemInfo cartItem;
 	private final ProductOrderInfo product;
+	private final Long sellerCouponId;
 	private final long sellerDiscountAmount;
 	private final long platformDiscountAmount;
 
-	public static OrderItemCalculation of(CartItemInfo cartItem, ProductOrderInfo product, long sellerDiscountAmount) {
-		return new OrderItemCalculation(cartItem, product, sellerDiscountAmount, 0);
+	public static OrderItemCalculation of(CartItemInfo cartItem, ProductOrderInfo product, Long sellerCouponId,
+		long sellerDiscountAmount) {
+		return new OrderItemCalculation(cartItem, product, sellerCouponId, sellerDiscountAmount, 0);
 	}
 
 	public OrderItemCalculation withPlatformDiscount(long platformDiscountAmount) {
-		return new OrderItemCalculation(cartItem, product, sellerDiscountAmount, platformDiscountAmount);
+		return new OrderItemCalculation(cartItem, product, sellerCouponId, sellerDiscountAmount,
+			platformDiscountAmount);
 	}
 
 	public int getQuantity() {
