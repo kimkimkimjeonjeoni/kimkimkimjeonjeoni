@@ -10,7 +10,10 @@ import lombok.RequiredArgsConstructor;
 public enum SellerErrorCode implements ErrorCode {
 
 	SELLER_NOT_FOUND("SELLER-001", "셀러를 찾을 수 없습니다.", 404),
-	SELLER_NOT_PENDING("SELLER-002", "승인 대기 중인 셀러만 승인하거나 반려할 수 있습니다.", 409);
+	SELLER_NOT_PENDING("SELLER-002", "승인 대기 중인 셀러만 승인하거나 반려할 수 있습니다.", 409),
+	DUPLICATE_LOGIN_ID("SELLER-003", "이미 존재하는 아이디입니다.", 409),
+	DUPLICATE_EMAIL("SELLER-004", "이미 존재하는 이메일입니다.", 409),
+	DUPLICATE_BUSINESS_NUMBER("SELLER-005", "이미 등록된 사업자번호입니다.", 409);
 
 	private final String code;
 	private final String message;
