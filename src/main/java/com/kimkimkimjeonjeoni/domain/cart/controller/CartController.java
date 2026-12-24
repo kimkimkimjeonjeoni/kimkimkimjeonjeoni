@@ -47,7 +47,7 @@ public class CartController {
 		@RequestBody
 		CartItemCreateRequest request) {
 		CartItemResponse response = cartService.createCartItem(authUser.getId(), request);
-		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
 	}
 
 	// 장바구니 상품 수량 변경

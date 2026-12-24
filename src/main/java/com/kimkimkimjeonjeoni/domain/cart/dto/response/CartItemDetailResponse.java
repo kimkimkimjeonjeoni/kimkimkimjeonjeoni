@@ -17,11 +17,21 @@ public class CartItemDetailResponse {
 	private final String thumbnailUrl;
 	private final long price;
 	private final int quantity;
-	private final int stock;
+	private final boolean onSale;
+	private final boolean soldOut;
 	private final boolean available;
 
-	public static CartItemDetailResponse of(CartItem cartItem, Product product, boolean available) {
-		return new CartItemDetailResponse(cartItem.getId(), product.getId(), product.getName(),
-			product.getThumbnailUrl(), product.getPrice(), cartItem.getQuantity(), product.getStock(), available);
+	// 판매 중이 아니면 심사 전 이름과 썸네일이 보이지 않게 비운다
+	public static CartItemDetailResponse of(CartItem cartItem, Product product, boolean onSale) {
+		return new CartItemDetailResponse(
+			cartItem.getId(),
+			product.getId(),
+			onSale ? product.getName() : null,
+			onSale ? product.getThumbnailUrl() : null,
+			product.getPrice(),
+			cartItem.getQuantity(),
+			onSale,
+			product.isSoldOut(),
+			onSale && product.getStock() >= cartItem.getQuantity());
 	}
 }

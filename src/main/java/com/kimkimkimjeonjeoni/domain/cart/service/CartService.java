@@ -78,7 +78,7 @@ public class CartService {
 		List<CartItemDetailResponse> items = cartItems.stream()
 			.map(cartItem -> {
 				Product product = products.get(cartItem.getProductId());
-				return CartItemDetailResponse.of(cartItem, product, isAvailable(product, cartItem.getQuantity()));
+				return CartItemDetailResponse.of(cartItem, product, isOnSale(product));
 			})
 			.toList();
 		return CartResponse.from(items);
@@ -124,10 +124,8 @@ public class CartService {
 		}
 	}
 
-	// 구매 가능 여부 (승인됨, 삭제되지 않음, 재고 충분)
-	private boolean isAvailable(Product product, int quantity) {
-		return product.getStatus() == ProductStatus.APPROVED
-			&& !product.isDeleted()
-			&& product.getStock() >= quantity;
+	// 판매 중인 상품인지 (승인됨, 삭제되지 않음)
+	private boolean isOnSale(Product product) {
+		return product.getStatus() == ProductStatus.APPROVED && !product.isDeleted();
 	}
 }
