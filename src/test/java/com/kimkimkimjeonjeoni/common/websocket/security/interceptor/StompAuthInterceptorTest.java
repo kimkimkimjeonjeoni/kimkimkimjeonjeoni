@@ -49,8 +49,7 @@ class StompAuthInterceptorTest {
 		argumentSet("위조된 토큰", forgedToken()),
 		// bearer 안 붙이면 액세스 토큰 여부 확인 전에 접두사가 없어 예외. 리프레시로 인한 예외 확인을 위해 bearer 추가
 		argumentSet("리프레시 토큰", bearer(refreshToken(1L, UserRole.CUSTOMER))),
-		argumentSet("웹 소켓 불가 사용자 유형", accessToken(1L, UserRole.SELLER))
-	);
+		argumentSet("웹 소켓 불가 사용자 유형", accessToken(1L, UserRole.SELLER)));
 
 	// 인터셉터가 해당 객체의 scheduleClose를 호출했는지 확인
 	@Mock
@@ -144,7 +143,7 @@ class StompAuthInterceptorTest {
 		if (authorization != null) {
 			accessor.addNativeHeader(HttpHeaders.AUTHORIZATION, authorization);
 		}
-		accessor.setLeaveMutable(true);    // 이후 인증 객체가 들어가야 하므로 수정 허용
+		accessor.setLeaveMutable(true); // 이후 인증 객체가 들어가야 하므로 수정 허용
 		return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
 	}
 

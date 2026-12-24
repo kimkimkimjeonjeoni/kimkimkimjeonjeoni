@@ -26,13 +26,12 @@ class StompAllowedRequestTest {
 		Arguments.of(StompCommand.DISCONNECT, null),
 		Arguments.of(StompCommand.SUBSCRIBE, "/user/queue/ack"),
 		Arguments.of(StompCommand.SUBSCRIBE, "/topic/conversations/1"),
-		Arguments.of(StompCommand.SEND, "/app/conversations/1/messages")
-	);
+		Arguments.of(StompCommand.SEND, "/app/conversations/1/messages"));
 
 	// 각 예외 상황에 따른 거부 사례.
 	private static final List<Arguments> REJECTED_REQUESTS = List.of(
-		Arguments.of(StompCommand.BEGIN, null),    // 사용하지 않는 command
-		Arguments.of(StompCommand.SUBSCRIBE, null),    // destination 필수인데 없는 경우
+		Arguments.of(StompCommand.BEGIN, null), // 사용하지 않는 command
+		Arguments.of(StompCommand.SUBSCRIBE, null), // destination 필수인데 없는 경우
 		Arguments.of(StompCommand.SUBSCRIBE, "/topic/conversations/1/a"), // destination 형식이 다른 경우
 		Arguments.of(StompCommand.SUBSCRIBE, "/topic/conversations/a"), // id 경로변수가 숫자로 안 들어올 경우
 		Arguments.of(StompCommand.SEND, "/topic/conversation/1") // command와 destination의 매핑이 다른 경우 (구독 경로로 send 상황)

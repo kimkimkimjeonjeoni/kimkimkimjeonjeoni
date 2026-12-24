@@ -41,8 +41,7 @@ class StompConversationAuthorizationInterceptorTest {
 	// 인가 대상 문의 요청 목록
 	private static final List<Arguments> CONVERSATION_AUTHOR_REQUESTS = List.of(
 		argumentSet("채팅방 구독", StompCommand.SUBSCRIBE, "/topic/conversations/" + CONVERSATION_ID),
-		argumentSet("채팅방 전송", StompCommand.SEND, "/app/conversations/" + CONVERSATION_ID + "/messages")
-	);
+		argumentSet("채팅방 전송", StompCommand.SEND, "/app/conversations/" + CONVERSATION_ID + "/messages"));
 
 	@Mock
 	private ConversationRepository conversationRepository;
