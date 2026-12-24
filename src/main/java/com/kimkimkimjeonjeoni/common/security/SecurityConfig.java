@@ -37,9 +37,9 @@ public class SecurityConfig {
 	public static final String[] PUBLIC_GET_URLS = {
 		"/customer/v1/products/search", "/customer/v2/products/search",
 		"/customer/search/popular-keywords", "/customer/products", "/customer/products/*", "/products/*/reviews",
-		"/time-sales/current",
+		"/time-sales/current", "/coupon-events",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
-		"/customer/categories"
+		"/customer/categories", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;
@@ -81,7 +81,7 @@ public class SecurityConfig {
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/admins/**", "/admin/logs/**").hasRole("SUPER")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

@@ -99,7 +99,7 @@ public class TimeSaleService {
 			.collect(Collectors.toSet());
 	}
 
-	// 상품이 있는지, 타임세일 가격이 상품 가격보다 낮은지 확인 (상품은 IN 한 번으로 조회)
+	// 상품이 있는지, 승인된 상품인지, 타임세일 가격이 상품 가격보다 낮은지 확인 (상품은 IN 한 번으로 조회)
 	private void validateSalePrice(List<TimeSaleProductCreateRequest> products) {
 		List<Long> productIds = products.stream().map(TimeSaleProductCreateRequest::getProductId).toList();
 		Map<Long, Product> productById = productRepository.findAllById(productIds).stream()
@@ -109,6 +109,9 @@ public class TimeSaleService {
 			Product product = productById.get(request.getProductId());
 			if (product == null || product.isDeleted()) {
 				throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+			}
+			if (product.getStatus() != ProductStatus.APPROVED) {
+				throw new BusinessException(TimeSaleErrorCode.PRODUCT_NOT_APPROVED);
 			}
 			if (request.getSalePrice() >= product.getPrice()) {
 				throw new BusinessException(TimeSaleErrorCode.INVALID_SALE_PRICE);
