@@ -2,14 +2,12 @@ package com.kimkimkimjeonjeoni.domain.product.entity;
 
 import java.time.LocalDateTime;
 
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.hibernate.annotations.CreationTimestamp;
 
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -26,7 +24,6 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "product_review_histories", indexes = {
 	@Index(name = "idx_product_review_history_product_id", columnList = "product_id")})
-@EntityListeners(AuditingEntityListener.class)
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductReviewHistory {
@@ -50,7 +47,7 @@ public class ProductReviewHistory {
 	// 반려일 때만 값이 있다
 	private String rejectReason;
 
-	@CreatedDate
+	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime reviewedAt;
 
