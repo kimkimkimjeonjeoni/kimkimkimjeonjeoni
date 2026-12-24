@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerSignupResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerAuthService;
 
 import jakarta.validation.Valid;
@@ -45,6 +47,18 @@ public class CustomerAuthController {
 		CustomerLoginRequest request) {
 
 		CustomerLoginResponse response = customerAuthService.login(request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 토큰 재발급
+	@PostMapping("reissue")
+	public ResponseEntity<ApiResponse<CustomerTokenReissueResponse>> reissueToken(
+		@Valid
+		@RequestBody
+		CustomerTokenReissueRequest request) {
+
+		CustomerTokenReissueResponse response = customerAuthService.reissueToken(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

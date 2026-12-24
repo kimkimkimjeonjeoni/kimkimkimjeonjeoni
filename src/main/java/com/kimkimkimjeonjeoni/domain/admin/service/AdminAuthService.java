@@ -9,6 +9,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLoginRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminLoginResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
@@ -25,6 +26,7 @@ public class AdminAuthService {
 
 	// 속성
 	private final AdminRepository adminRepository;
+	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -60,13 +62,15 @@ public class AdminAuthService {
 
 		// 4. 활성 상태 -> 토큰 발급
 		String accessToken = jwtUtil.createAdminAccessToken(admin.getId(), admin.getRole());
-		// TODO: refresh token redis 저장
 		String refreshToken = jwtUtil.createRefreshToken(admin.getId(), UserRole.ADMIN);
 
-		// 5. 로그인 응답
+		// 5. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.ADMIN, admin.getId(), refreshToken);
+
+		// 6. 로그인 응답
 		AdminLoginResponse response = AdminLoginResponse.of(admin, accessToken, refreshToken);
 
-		// 6. 반환
+		// 7. 반환
 		return response;
 
 	}

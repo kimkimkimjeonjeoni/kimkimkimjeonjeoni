@@ -9,13 +9,19 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerSignupResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +32,7 @@ public class CustomerAuthService {
 
 	// 속성
 	private final CustomerRepository customerRepository;
+	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -87,14 +94,55 @@ public class CustomerAuthService {
 
 		// 3. password 일치 -> 토큰 발급
 		String accessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
-		// TODO: refresh token redis 저장
 		String refreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
 
-		// 4. 로그인 응답
+		// 4. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.CUSTOMER, customer.getId(), refreshToken);
+
+		// 5. 로그인 응답
 		CustomerLoginResponse response = CustomerLoginResponse.from(customer, accessToken, refreshToken);
 
-		// 5. 반환
+		// 6. 반환
 		return response;
 
+	}
+
+	// 토큰 재발급
+	public CustomerTokenReissueResponse reissueToken(CustomerTokenReissueRequest request) {
+
+		Claims claims;
+
+		// 1. 존재하는 userId 인지
+		try {
+			claims = jwtUtil.extractClaims(request.getRefreshToken());
+		} catch (ExpiredJwtException e) {
+			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
+		} catch (JwtException | IllegalArgumentException e) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		Long userId = jwtUtil.extractUserId(claims);
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 2. refresh token이 유효한지
+		String refreshToken = refreshTokenRepository.find(UserRole.CUSTOMER, userId)
+			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
+
+		if (!refreshToken.equals(request.getRefreshToken())) {
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
+		}
+
+		// 3. access token, refresh token 새로 발급
+		String newAccessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
+		String newRefreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
+
+		// 4. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.CUSTOMER, customer.getId(), newRefreshToken);
+
+		// 5. dto 반환
+		CustomerTokenReissueResponse response = CustomerTokenReissueResponse.from(newAccessToken, newRefreshToken);
+
+		return response;
 	}
 }

@@ -27,7 +27,7 @@ public class JwtUtil {
 	private static final String TOKEN_TYPE_CLAIM = "type";
 	// TODO : 최종 배포 전 시간 변경
 	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간
-	private static final long REFRESH_TOKEN_TIME = 14 * 24 * 60 * 60 * 1000L; // 14일
+	public static final long REFRESH_TOKEN_TIME = 14 * 24 * 60 * 60 * 1000L; // 14일
 
 	public static final String ACCESS_TOKEN = "ACCESS";
 	public static final String REFRESH_TOKEN = "REFRESH";
@@ -76,10 +76,6 @@ public class JwtUtil {
 			.getPayload();
 	}
 
-	public UserRole getUserRole(Claims claims) {
-		return UserRole.valueOf(claims.get("role", String.class));
-	}
-
 	public boolean isAccessToken(Claims claims) {
 		return ACCESS_TOKEN.equals(claims.get(TOKEN_TYPE_CLAIM, String.class));
 	}
@@ -92,6 +88,16 @@ public class JwtUtil {
 	public AdminRole extractAdminRole(Claims claims) {
 		String adminRole = claims.get(ADMIN_ROLE_CLAIM, String.class);
 		return adminRole == null ? null : AdminRole.valueOf(adminRole);
+	}
+
+	public Long extractUserId(Claims claims) {
+		String userId = claims.getSubject();
+		return Long.valueOf(userId);
+	}
+
+	public UserRole extractUserRole(Claims claims) {
+		String userRole = claims.get(ROLE_CLAIM, String.class);
+		return UserRole.valueOf(userRole);
 	}
 
 }
