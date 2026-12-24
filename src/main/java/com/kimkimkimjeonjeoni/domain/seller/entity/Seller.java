@@ -37,10 +37,6 @@ public class Seller {
 	@Column(nullable = false, unique = true, length = 100)
 	private String email;
 
-	// 마켓 = 브랜드 (1:1), 다른 도메인(brand) → ID 참조
-	@Column(nullable = false, unique = true)
-	private Long brandId;
-
 	// 사업자번호 (응답에 노출하지 않음)
 	@Column(nullable = false, unique = true, length = 20)
 	private String businessNumber;
@@ -64,12 +60,11 @@ public class Seller {
 	private LocalDateTime approvedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private Seller(String loginId, String password, String email, Long brandId, String businessNumber,
-		String ownerName, String ownerPhone, String businessAddress, SellerStatus status) {
+	private Seller(String loginId, String password, String email, String businessNumber, String ownerName,
+		String ownerPhone, String businessAddress, SellerStatus status) {
 		this.loginId = loginId;
 		this.password = password;
 		this.email = email;
-		this.brandId = brandId;
 		this.businessNumber = businessNumber;
 		this.ownerName = ownerName;
 		this.ownerPhone = ownerPhone;
@@ -78,13 +73,12 @@ public class Seller {
 	}
 
 	// 가입 직후에는 승인 대기(PENDING)
-	public static Seller create(String loginId, String encodedPassword, String email, Long brandId,
-		String businessNumber, String ownerName, String ownerPhone, String businessAddress) {
+	public static Seller create(String loginId, String encodedPassword, String email, String businessNumber,
+		String ownerName, String ownerPhone, String businessAddress) {
 		return Seller.builder()
 			.loginId(loginId)
 			.password(encodedPassword)
 			.email(email)
-			.brandId(brandId)
 			.businessNumber(businessNumber)
 			.ownerName(ownerName)
 			.ownerPhone(ownerPhone)
