@@ -6,6 +6,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 import com.kimkimkimjeonjeoni.domain.review.dto.request.CreateReviewRequest;
 import com.kimkimkimjeonjeoni.domain.review.dto.request.UpdateReviewRequest;
 import com.kimkimkimjeonjeoni.domain.review.dto.response.ReviewResponse;
@@ -17,20 +22,35 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
+@Transactional(readOnly = true)
 public class ReviewService {
 
+	private final OrderRepository orderRepository;
 	private final ReviewRepository reviewRepository;
+	private final OrderItemRepository orderItemRepository;
 
+	// 리뷰 작성 (본인이 구매 확정한 상품만 가능)
 	@Transactional
 	public ReviewResponse createReview(Long memberId, CreateReviewRequest request) {
+		OrderItem orderItem = orderItemRepository.findById(request.getOrderItemId())
+			.orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+
+		// 남의 주문이면 존재 여부를 숨기기 위해 같은 404
+		orderRepository.findById(orderItem.getOrderId())
+			.filter(order -> order.getCustomerId().equals(memberId))
+			.orElseThrow(() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+
+		if (orderItem.getStatus() != OrderItemStatus.CONFIRMED) {
+			throw new BusinessException(ReviewErrorCode.REVIEW_NOT_ALLOWED);
+		}
+
 		if (reviewRepository.existsByOrderItemId(request.getOrderItemId())) {
 			throw new BusinessException(ReviewErrorCode.DUPLICATE_REVIEW);
 		}
 
 		Review review = Review.create(
 			request.getOrderItemId(),
-			request.getProductId(),
+			orderItem.getProduct().getProductId(),
 			memberId,
 			request.getRating(),
 			request.getContent());
