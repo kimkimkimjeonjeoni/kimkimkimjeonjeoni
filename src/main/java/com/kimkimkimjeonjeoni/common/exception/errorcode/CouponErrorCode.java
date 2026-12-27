@@ -25,8 +25,8 @@ public enum CouponErrorCode implements ErrorCode {
 	COUPON_EVENT_NOT_OPENED("COUPON-014", "아직 선착순 이벤트 오픈 전입니다.", 400),
 	COUPON_ALREADY_ISSUED("COUPON-015", "이미 발급받은 쿠폰입니다.", 409),
 	COUPON_ISSUE_ENDED("COUPON-016", "쿠폰 발급 기간이 끝났습니다.", 400),
-	COUPON_NOT_APPLICABLE("COUPON-013", "해당 상품에 사용할 수 없는 쿠폰입니다.", 400),
-	COUPON_MIN_ORDER_AMOUNT_NOT_MET("COUPON-014", "최소 주문 금액을 충족하지 않는 쿠폰입니다.", 400);
+	COUPON_NOT_APPLICABLE("COUPON-017", "해당 상품에 사용할 수 없는 쿠폰입니다.", 400),
+	COUPON_MIN_ORDER_AMOUNT_NOT_MET("COUPON-018", "최소 주문 금액을 충족하지 않는 쿠폰입니다.", 400);
 
 	private final String code;
 	private final String message;

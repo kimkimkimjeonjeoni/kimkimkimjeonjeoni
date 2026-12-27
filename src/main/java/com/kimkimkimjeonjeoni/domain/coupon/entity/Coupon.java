@@ -163,12 +163,12 @@ public class Coupon {
 	// 할인 계산
 	public long calculateDiscount(long amount) {
 		// 1. 최소 주문 금액 검증
-		BigDecimal orderAmount = BigDecimal.valueOf(amount);
-		if (orderAmount.compareTo(minOrderAmount) < 0) {
+		if (!meetsMinOrderAmount(amount)) {
 			throw new BusinessException(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
 		}
 
 		// 2. 할인 유형별 할인 금액 계산
+		BigDecimal orderAmount = BigDecimal.valueOf(amount);
 		BigDecimal discount = switch (discountType) {
 			case AMOUNT -> discountValue;
 			case RATE -> orderAmount.multiply(discountValue)
@@ -180,8 +180,19 @@ public class Coupon {
 			discount = discount.min(maxDiscountAmount);
 		}
 
-		// 4. 할인 금액은 주문 금액을 넘을 수 없음
 		return discount.min(orderAmount).longValue();
 	}
 
+	public boolean isPlatformCoupon() {
+		return issueType == CouponIssueType.PLATFORM;
+	}
+
+	public boolean isSellerCouponOf(Long brandId) {
+		return issueType == CouponIssueType.SELLER && brandId.equals(this.brandId);
+	}
+
+	// 최소 주문 금액 이상인지 (같은 금액이면 충족)
+	public boolean meetsMinOrderAmount(long amount) {
+		return BigDecimal.valueOf(amount).compareTo(minOrderAmount) >= 0;
+	}
 }

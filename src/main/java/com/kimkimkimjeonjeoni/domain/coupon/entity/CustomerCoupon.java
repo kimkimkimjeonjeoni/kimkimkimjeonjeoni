@@ -106,6 +106,13 @@ public class CustomerCoupon {
 		}
 	}
 
+	// 사용 가능 여부
+	public boolean isUsable(LocalDateTime now) {
+		return status == CustomerCouponStatus.UNUSED
+			&& !now.isAfter(expiresAt)
+			&& !now.isBefore(coupon.getValidStartAt());
+	}
+
 	// 사용 가능 여부 검증
 	public void validateUsable(LocalDateTime now) {
 		if (status == CustomerCouponStatus.USED) {
