@@ -24,6 +24,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
