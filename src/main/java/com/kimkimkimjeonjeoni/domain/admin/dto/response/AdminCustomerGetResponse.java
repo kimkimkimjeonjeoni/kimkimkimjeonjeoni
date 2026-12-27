@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.admin.dto.response;
 import java.time.LocalDateTime;
 
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 
 import lombok.Getter;
@@ -19,6 +20,7 @@ public class AdminCustomerGetResponse {
 	private final String phone;
 	private final String profileImageUrl;
 	private final GradeName grade;
+	private final CustomerStatus status;
 	private final String address;
 	private final Long totalPurchaseAmount;
 	private final LocalDateTime createdAt;
@@ -34,6 +36,7 @@ public class AdminCustomerGetResponse {
 			customer.getPhone(),
 			customer.getProfileImageUrl(),
 			customer.getGrade(),
+			customer.getStatus(),
 			customer.getAddress(),
 			customer.getTotalPurchaseAmount(),
 			customer.getCreatedAt(),
