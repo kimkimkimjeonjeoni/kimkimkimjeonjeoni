@@ -42,8 +42,6 @@ import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
-import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
-import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 
@@ -53,7 +51,7 @@ import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
  * <p> 쿠폰 검증과 금액 계산은 실제 객체를 사용하고, 조회 결과만 가짜로 만든다
  */
 @ExtendWith(MockitoExtension.class)
-class OrderFacadeCouponTest {
+class OrderFacadeTest {
 
 	private static final Long CUSTOMER_ID = 1L;
 	private static final Long BRAND_ID = 1L;
@@ -61,10 +59,6 @@ class OrderFacadeCouponTest {
 	private static final long PRICE = 20_000L;
 	private static final long DISCOUNT = 2_000L;
 
-	@Mock
-	private OrderService orderService;
-	@Mock
-	private PaymentService paymentService;
 	@Mock
 	private CustomerService customerService;
 	@Mock
