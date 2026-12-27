@@ -22,6 +22,7 @@ import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerListGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
@@ -30,6 +31,7 @@ import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -220,6 +222,26 @@ public class AdminService {
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 
 		AdminCustomerGetResponse response = AdminCustomerGetResponse.from(customer);
+
+		return response;
+	}
+
+	// 관리자 회원 목록 조회 및 검색
+	public PageResponse<AdminCustomerListGetResponse> findCustomerList(String keyword, GradeName grade,
+		Sort.Direction direction, int page) {
+
+		// 1. page 설정 (정렬은 repository에서 처리)
+		Pageable pageable = PageRequest.of(page, 20);
+
+		// 2. 조건에 맞는 회원 조회
+		Page<Customer> customerPage = customerRepository.findCustomerList(keyword, grade, direction, pageable);
+
+		// 3. dto 변환
+		Page<AdminCustomerListGetResponse> responsePage = customerPage
+			.map(customer -> AdminCustomerListGetResponse.from(customer));
+
+		// 4. 공통 페이지 응답으로 감쌈
+		PageResponse<AdminCustomerListGetResponse> response = PageResponse.from(responsePage);
 
 		return response;
 	}
