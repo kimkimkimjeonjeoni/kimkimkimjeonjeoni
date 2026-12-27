@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -34,8 +33,7 @@ public class OrderCouponService {
 	// 주문에 사용할 본인 쿠폰 조회 : Map<회원 쿠폰 ID, 쿠폰>
 	public Map<Long, CouponOrderInfo> findCouponOrderInfoMap(Long customerId, Collection<Long> customerCouponIds) {
 		return customerCouponRepository.findAllByCustomerIdAndCustomerCouponIds(customerId, customerCouponIds).stream()
-			.map(CouponOrderInfo::from)
-			.collect(Collectors.toMap(CouponOrderInfo::getCustomerCouponId, Function.identity()));
+			.collect(Collectors.toMap(CustomerCoupon::getId, CouponOrderInfo::from));
 	}
 
 	// 주문에 적용한 쿠폰 사용 처리

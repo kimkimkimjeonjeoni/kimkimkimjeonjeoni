@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.order.component.calculator;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,6 +56,9 @@ public class OrderCalculator {
 			return items;
 		}
 
+		BigInteger discount = BigInteger.valueOf(platformDiscount);
+		BigInteger total = BigInteger.valueOf(amountAfterSeller);
+
 		List<OrderItemCalculation> result = new ArrayList<>();
 		long accumulatedAmount = 0;
 		long allocatedDiscount = 0;
@@ -62,11 +66,12 @@ public class OrderCalculator {
 		// 누적 금액 기준으로 안분
 		for (OrderItemCalculation item : items) {
 			accumulatedAmount += item.getAmountAfterSellerDiscount();
-			long accumulatedDiscount = platformDiscount * accumulatedAmount / amountAfterSeller;
+			long accumulatedDiscount = discount.multiply(BigInteger.valueOf(accumulatedAmount))
+				.divide(total)
+				.longValueExact();
 			result.add(item.withPlatformDiscount(accumulatedDiscount - allocatedDiscount));
 			allocatedDiscount = accumulatedDiscount;
 		}
-
 		return result;
 	}
 
