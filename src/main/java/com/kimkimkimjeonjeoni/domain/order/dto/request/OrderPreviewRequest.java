@@ -1,6 +1,5 @@
 package com.kimkimkimjeonjeoni.domain.order.dto.request;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.validation.Valid;
@@ -14,7 +13,7 @@ public class OrderPreviewRequest {
 	private List<Long> cartItemIds;
 	private Long platformCouponId;
 	@Valid
-	private List<OrderSellerCouponRequest> sellerCoupons = new ArrayList<>();
+	private List<OrderSellerCouponRequest> sellerCoupons;
 
 	@AssertTrue(message = "같은 장바구니 상품을 중복으로 선택할 수 없습니다.")
 	public boolean isCartItemIdsUnique() {
@@ -25,6 +24,14 @@ public class OrderPreviewRequest {
 	public boolean isSellerCouponsUnique() {
 		return sellerCoupons == null
 			|| sellerCoupons.stream().map(OrderSellerCouponRequest::getCartItemId).distinct().count() == sellerCoupons
-				.size();
+			.size();
+	}
+
+	public List<Long> getCartItemIds() {
+		return cartItemIds == null ? List.of() : cartItemIds;
+	}
+
+	public List<OrderSellerCouponRequest> getSellerCoupons() {
+		return sellerCoupons == null ? List.of() : sellerCoupons;
 	}
 }

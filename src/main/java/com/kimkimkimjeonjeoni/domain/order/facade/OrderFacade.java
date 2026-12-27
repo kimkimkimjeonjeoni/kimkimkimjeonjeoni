@@ -46,30 +46,37 @@ public class OrderFacade {
 		// 1. 회원 조회
 		CustomerOrderInfo customer = customerService.findCustomerOrderInfo(customerId);
 
-		// 2. 장바구니
-		List<CartItemInfo> cartItems = cartService.findCartItemList(customerId, request.getCartItemIds());
-		if (cartItems.isEmpty()) {
-			throw new BusinessException(OrderErrorCode.CART_EMPTY);
-		}
-
-		// 3. 상품 조회 + 주문 가능 여부
-		Map<Long, ProductOrderInfo> products = productService.findProductOrderInfoMap(extractProductIds(cartItems));
-		validateOrderableProducts(cartItems, products);
-
-		// 4. 상품별 셀러 쿠폰 결정
-		Map<Long, Long> sellerCouponIds = resolveSellerCouponIds(cartItems, request.getSellerCoupons());
-
-		// 5. 쿠폰 검증
-		validateCouponList(customerId, cartItems, products, sellerCouponIds, request.getPlatformCouponId());
-
-		// 6. 금액 계산
-		OrderCalculation calculation = orderCalculator.calculate(cartItems, products, sellerCouponIds,
-			request.getPlatformCouponId());
+		// 2. 장바구니/쿠폰 검증 + 계산
+		OrderCalculation calculation = calculateOrder(customerId, request.getCartItemIds(),
+			request.getPlatformCouponId(),
+			request.getSellerCoupons());
 
 		return OrderPreviewResponse.of(calculation, customer);
 	}
 
 	// ================================= Helper =======================================
+
+	// 장바구니 검증 -> 상품 검증 -> 쿠폰 검증 -> 금액 계산
+	private OrderCalculation calculateOrder(Long customerId, List<Long> cartItemIds, Long platformCouponId,
+		List<OrderSellerCouponRequest> sellerCoupons) {
+
+		// 2-1. 장바구니 검증
+		List<CartItemInfo> cartItems = cartService.findCartItemList(customerId, cartItemIds);
+		if (cartItems.isEmpty()) {
+			throw new BusinessException(OrderErrorCode.CART_EMPTY);
+		}
+
+		// 2-2. 상품 검증
+		Map<Long, ProductOrderInfo> products = productService.findProductOrderInfoMap(extractProductIds(cartItems));
+		validateOrderableProducts(cartItems, products);
+
+		// 2-3 쿠폰 검증
+		Map<Long, Long> sellerCouponIds = resolveSellerCouponIds(cartItems, sellerCoupons);
+		validateCouponList(customerId, cartItems, products, sellerCouponIds, platformCouponId);
+
+		// 2-4 금액 계산
+		return orderCalculator.calculate(cartItems, products, sellerCouponIds, platformCouponId);
+	}
 
 	// 장바구니 항목의 상품 id 수집
 	private List<Long> extractProductIds(List<CartItemInfo> cartItems) {
@@ -92,12 +99,13 @@ public class OrderFacade {
 	private Map<Long, Long> resolveSellerCouponIds(List<CartItemInfo> cartItems,
 		List<OrderSellerCouponRequest> sellerCoupons) {
 
-		// Map<CartItemId, CouponId>
+		// Map<CartItemId, CouponId> : 주문서에서 적용한 쿠폰
 		Map<Long, Long> overrides = new HashMap<>();
 		for (OrderSellerCouponRequest sellerCoupon : sellerCoupons) {
 			overrides.put(sellerCoupon.getCartItemId(), sellerCoupon.getCustomerCouponId());
 		}
 
+		// 장바구니에서 적용된 쿠폰
 		Set<Long> orderedCartItemIds = cartItems.stream().map(CartItemInfo::getCartItemId).collect(Collectors.toSet());
 		if (!orderedCartItemIds.containsAll(overrides.keySet())) {
 			throw new BusinessException(CartErrorCode.CART_ITEM_NOT_FOUND);
