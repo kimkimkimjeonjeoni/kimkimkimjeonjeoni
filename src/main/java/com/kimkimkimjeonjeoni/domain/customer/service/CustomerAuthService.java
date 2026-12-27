@@ -2,7 +2,6 @@ package com.kimkimkimjeonjeoni.domain.customer.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -28,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class CustomerAuthService {
 
 	// 속성
@@ -48,7 +46,6 @@ public class CustomerAuthService {
 	// 기능
 
 	// 회원가입
-	@Transactional
 	public CustomerSignupResponse signup(CustomerSignupRequest request) {
 
 		// 1. 존재하는 id 인지 확인
