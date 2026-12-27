@@ -27,8 +27,10 @@ public class JwtUtil {
 	private static final String ADMIN_ROLE_CLAIM = "adminRole";
 	private static final String TOKEN_TYPE_CLAIM = "type";
 	// TODO : 최종 배포 전 시간 변경
-	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간
+	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간 -> 운영에선 30분
+	private static final long ADMIN_ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간 -> 운영에선 15분
 	public static final long REFRESH_TOKEN_TIME = 14 * 24 * 60 * 60 * 1000L; // 14일
+	public static final long ADMIN_REFRESH_TOKEN_TIME = 1 * 24 * 60 * 60 * 1000L; // 하루
 
 	public static final String ACCESS_TOKEN = "ACCESS";
 	public static final String REFRESH_TOKEN = "REFRESH";
@@ -48,11 +50,15 @@ public class JwtUtil {
 	}
 
 	public String createAdminAccessToken(Long adminId, AdminRole adminRole) {
-		return BEARER_PREFIX + createToken(adminId, UserRole.ADMIN, adminRole, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
+		return BEARER_PREFIX + createToken(adminId, UserRole.ADMIN, adminRole, ACCESS_TOKEN, ADMIN_ACCESS_TOKEN_TIME);
 	}
 
 	public String createRefreshToken(Long userId, UserRole userRole) {
 		return createToken(userId, userRole, null, REFRESH_TOKEN, REFRESH_TOKEN_TIME);
+	}
+
+	public String createAdminRefreshToken(Long userId) {
+		return createToken(userId, UserRole.ADMIN, null, REFRESH_TOKEN, ADMIN_REFRESH_TOKEN_TIME);
 	}
 
 	private String createToken(Long userId, UserRole userRole, AdminRole adminRole, String tokenType, long tokenTime) {

@@ -20,9 +20,13 @@ public class RefreshTokenRepository {
 
 	// 저장
 	public void save(UserRole userRole, Long userId, String refreshToken) {
+
+		long refreshTokenTime = userRole == UserRole.ADMIN
+			? JwtUtil.ADMIN_REFRESH_TOKEN_TIME
+			: JwtUtil.REFRESH_TOKEN_TIME;
 		redisTemplate.opsForValue()
 			.set(createKey(userRole, userId), refreshToken,
-				Duration.ofMillis(JwtUtil.REFRESH_TOKEN_TIME));
+				Duration.ofMillis(refreshTokenTime));
 	}
 
 	// 조회
