@@ -41,7 +41,7 @@ class ReviewServiceTest {
 	void createReview_success() {
 		// given
 		Long memberId = 1L;
-		CreateReviewRequest request = new CreateReviewRequest(1001L, 2001L, 5, "만족합니다.");
+		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "만족합니다.");
 		given(reviewRepository.existsByOrderItemId(1001L)).willReturn(false);
 		given(reviewRepository.save(any(Review.class))).willAnswer(invocation -> {
 			Review review = invocation.getArgument(0);
@@ -63,7 +63,7 @@ class ReviewServiceTest {
 	@DisplayName("중복 주문상품 리뷰 작성 시 DUPLICATE_REVIEW 예외")
 	void createReview_duplicateOrderItem_throwsException() {
 		// given
-		CreateReviewRequest request = new CreateReviewRequest(1001L, 2001L, 5, "중복 리뷰");
+		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "중복 리뷰");
 		given(reviewRepository.existsByOrderItemId(1001L)).willReturn(true);
 
 		// when & then

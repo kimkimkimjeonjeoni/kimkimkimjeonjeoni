@@ -8,6 +8,9 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
+
 /**
  * STOMP 허용 목록 인터셉터 (1)
  *
@@ -30,8 +33,7 @@ public class StompWhiteListInterceptor implements ChannelInterceptor {
 		}
 
 		if (!StompAllowedRequest.isAllowed(accessor.getCommand(), accessor.getDestination())) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (지원하지 않는 요청)
-			throw new RuntimeException();
+			throw new BusinessException(WebSocketErrorCode.STOMP_UNSUPPORTED_REQUEST);
 		}
 
 		return message;

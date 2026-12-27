@@ -38,7 +38,7 @@ public class WebSocketSessionManager {
 	}
 
 	// 연결 강제 해제 (인증 실패, 토큰 만료 스케줄링에 사용)
-	public void close(String sessionId) {
+	private void close(String sessionId) {
 		WebSocketSession session = sessions.get(sessionId);
 
 		if (session == null || !session.isOpen()) {
@@ -48,6 +48,7 @@ public class WebSocketSessionManager {
 		try {
 			session.close();
 		} catch (IOException e) {
+			// 별도 스레드에서 처리되므로 로깅
 			log.warn("웹 소켓 세션 연결 끊기 실패. sessionId={}, cause={}", sessionId, e.getMessage());
 		}
 	}

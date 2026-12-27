@@ -64,10 +64,10 @@ class StompAllowedRequestTest {
 			.isEqualTo(1L);
 	}
 
-	// TODO: 예외 정해지면 예외 타입 반영
 	@DisplayName("ID 경로변수 추출시 패턴과 맞지않는 destination이면 예외를 던진다")
 	@Test
 	void throwWhenDestinationNotMatched() {
-		assertThatThrownBy(() -> StompAllowedRequest.SUBSCRIBE_CONVERSATION.extractPathId("/topic/other"));
+		assertThatThrownBy(() -> StompAllowedRequest.SUBSCRIBE_CONVERSATION
+			.extractPathId("/topic/other")).isInstanceOf(IllegalArgumentException.class);
 	}
 }

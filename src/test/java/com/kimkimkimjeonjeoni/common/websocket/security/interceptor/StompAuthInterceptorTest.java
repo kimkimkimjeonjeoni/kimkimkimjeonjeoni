@@ -25,6 +25,10 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.websocket.WebSocketSessionManager;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
@@ -41,15 +45,17 @@ class StompAuthInterceptorTest {
 	// 메시지에 등록 후 인터셉터가 같은 세션ID로 sessionManager의 scheduleClose를 호출했는지 확인에 필요
 	private static final String SESSION_ID = "session-1";
 
-	// 인증 실패가 되는 Authorization 헤더. CONNECT, STOMP 인증 실패 케이스에 사용
+	// 인증 실패가 되는 Authorization 헤더 및 각 에러 코드. CONNECT, STOMP 인증 실패 케이스에 사용
 	private static final List<Arguments> FAILED_AUTHORIZATIONS = List.of(
-		argumentSet("헤더 없음", (Object)null),
-		argumentSet("Bearer 접두사 없음", withoutBearer(accessToken(1L, UserRole.CUSTOMER))),
-		argumentSet("만료된 토큰", expiredToken()),
-		argumentSet("위조된 토큰", forgedToken()),
+		argumentSet("헤더 없음", null, AuthErrorCode.INVALID_TOKEN),
+		argumentSet("Bearer 접두사 없음", withoutBearer(accessToken(1L, UserRole.CUSTOMER)), AuthErrorCode.INVALID_TOKEN),
+		argumentSet("만료된 토큰", expiredToken(), AuthErrorCode.EXPIRED_TOKEN),
+		argumentSet("위조된 토큰", forgedToken(), AuthErrorCode.INVALID_TOKEN),
 		// bearer 안 붙이면 액세스 토큰 여부 확인 전에 접두사가 없어 예외. 리프레시로 인한 예외 확인을 위해 bearer 추가
-		argumentSet("리프레시 토큰", bearer(refreshToken(1L, UserRole.CUSTOMER))),
-		argumentSet("웹 소켓 불가 사용자 유형", accessToken(1L, UserRole.SELLER)));
+		argumentSet("리프레시 토큰", bearer(refreshToken(1L, UserRole.CUSTOMER)),
+			WebSocketErrorCode.WEBSOCKET_NOT_ACCESS_TOKEN),
+		argumentSet("웹 소켓 불가 사용자 유형", accessToken(1L, UserRole.SELLER),
+			WebSocketErrorCode.WEBSOCKET_USER_TYPE_NOT_ALLOWED));
 
 	// 인터셉터가 해당 객체의 scheduleClose를 호출했는지 확인
 	@Mock
@@ -101,11 +107,13 @@ class StompAuthInterceptorTest {
 	@DisplayName("인증이 실패하면 연결 종료를 예약하고 예외를 던진다")
 	@ParameterizedTest
 	@FieldSource("FAILED_AUTHORIZATIONS")
-	void throwWhenAuthenticationFailed(String authorization) {
+	void throwWhenAuthenticationFailed(String authorization, ErrorCode code) {
 		Message<byte[]> message = message(StompCommand.CONNECT, authorization);
 
-		// TODO: 예외처리 구현시 추가
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(code);
 		verify(sessionManager).scheduleClose(eq(SESSION_ID),
 			// 실제 지연(3초)을 조정해도 깨지지 않게 넓게 10초로 설정
 			argThat(closeAt -> closeAt.isBefore(Instant.now().plusSeconds(10))));
@@ -129,8 +137,10 @@ class StompAuthInterceptorTest {
 	void throwWhenUnauthenticated(StompCommand command) {
 		Message<byte[]> message = message(command, null);
 
-		// TODO: 예외처리 구현시
-		assertThatThrownBy(() -> interceptor.preSend(message, null));
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(AuthErrorCode.UNAUTHORIZED);
 		verify(sessionManager).scheduleClose(eq(SESSION_ID),
 			// 실제 지연(3초)을 조정해도 깨지지 않게 넓게 10초로 설정
 			argThat(closeAt -> closeAt.isBefore(Instant.now().plusSeconds(10))));
