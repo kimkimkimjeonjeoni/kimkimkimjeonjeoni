@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
@@ -20,6 +21,7 @@ import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateReques
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
@@ -27,6 +29,8 @@ import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminStatusUpdateRespons
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminService {
 
 	private final AdminRepository adminRepository;
+	private final CustomerRepository customerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
 
@@ -205,6 +210,18 @@ public class AdminService {
 		// 6. redis refresh token 삭제
 		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
 
+	}
+
+	// 관리자 회원 상세 조회 (탈퇴한 회원도 조회 가능)
+	public AdminCustomerGetResponse findCustomer(Long customerId) {
+
+		// 1. 존재하는 회원 id 인지
+		Customer customer = customerRepository.findById(customerId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		AdminCustomerGetResponse response = AdminCustomerGetResponse.from(customer);
+
+		return response;
 	}
 
 	// 관리자 단건 조회, 없으면 에러
