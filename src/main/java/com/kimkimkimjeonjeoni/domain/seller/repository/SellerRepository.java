@@ -18,6 +18,12 @@ public interface SellerRepository extends JpaRepository<Seller, Long> {
 
 	Page<Seller> findAllByStatus(SellerStatus status, Pageable pageable);
 
+	boolean existsByLoginId(String loginId);
+
+	boolean existsByEmail(String email);
+
+	boolean existsByBusinessNumber(String businessNumber);
+
 	// 승인, 반려용: SELECT ... FOR UPDATE 로 셀러 행을 잠근다. (트랜잭션이 끝날 때 해제)
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select s from Seller s where s.id = :id")
