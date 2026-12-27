@@ -22,7 +22,6 @@ import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -42,16 +41,14 @@ public class CustomerProductService {
 	public PageResponse<CustomerProductResponse> findProductList(Long categoryId, Pageable pageable) {
 		validateSort(pageable.getSort());
 		Pageable stablePageable = withIdTieBreaker(pageable);
-		Page<Product> products = categoryId == null
-			? productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, stablePageable)
-			: productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(
-				findSelfAndDescendantIds(categoryId), ProductStatus.APPROVED, stablePageable);
+		List<Long> categoryIds = categoryId == null ? null : findSelfAndDescendantIds(categoryId);
+		Page<Product> products = productRepository.findApprovedProductList(categoryIds, stablePageable);
 		return PageResponse.from(products, CustomerProductResponse::from);
 	}
 
-	// 승인 전·반려·삭제된 상품은 고객에게 없는 상품과 같다
+	// 승인 전·반려·삭제된 상품과 정지된 셀러의 상품은 고객에게 없는 상품과 같다
 	public CustomerProductResponse findProduct(Long productId) {
-		return productRepository.findByIdAndStatusAndDeletedAtIsNull(productId, ProductStatus.APPROVED)
+		return productRepository.findApprovedProduct(productId)
 			.map(CustomerProductResponse::from)
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 	}
