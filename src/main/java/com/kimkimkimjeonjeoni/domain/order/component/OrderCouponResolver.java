@@ -32,27 +32,16 @@ public class OrderCouponResolver {
 
 	private final OrderCouponService couponService;
 
-	// 미리보기 : 지금 쓸 수 없는 저장 쿠폰은 예외 없이 제외
-	public OrderCoupons resolveForPreview(Long customerId, OrderTarget target,
+	// 직접 고른 쿠폰을 쓸 수 없으면 예외, 저장된 쿠폰을 쓸 수 없으면 제외
+	public OrderCoupons resolve(Long customerId, OrderTarget target,
 		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId) {
-		return resolve(customerId, target, sellerCoupons, platformCouponId, true);
-	}
-
-	// 주문 생성: 쓸 수 없는 쿠폰이면 예외
-	public OrderCoupons resolveForOrder(Long customerId, OrderTarget target,
-		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId) {
-		return resolve(customerId, target, sellerCoupons, platformCouponId, false);
-	}
-
-	private OrderCoupons resolve(Long customerId, OrderTarget target,
-		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId, boolean skipInvalidSaved) {
 		LocalDateTime now = LocalDateTime.now();
 		Map<Long, Long> overrides = extractOverrides(target, sellerCoupons);
 
 		// 필요한 쿠폰을 한 번에 조회
 		Map<Long, CouponOrderInfo> coupons = findCouponMap(customerId, target, overrides, platformCouponId);
 
-		Map<Long, Long> sellerCouponIds = resolveSellerCouponIds(target, overrides, coupons, skipInvalidSaved, now);
+		Map<Long, Long> sellerCouponIds = resolveSellerCouponIds(target, overrides, coupons, now);
 		validateNoDuplicate(sellerCouponIds.values(), platformCouponId);
 
 		Map<Long, CouponOrderInfo> sellerCouponsByCartItemId = new HashMap<>();
@@ -104,10 +93,8 @@ public class OrderCouponResolver {
 	}
 
 	// 상품별 셀러 쿠폰 결정
-	// skipInvalidSaved = true (미리보기)
-	// skipInvalidSaved = false (주문 생성)
 	private Map<Long, Long> resolveSellerCouponIds(OrderTarget target, Map<Long, Long> overrides,
-		Map<Long, CouponOrderInfo> coupons, boolean skipInvalidSaved, LocalDateTime now) {
+		Map<Long, CouponOrderInfo> coupons, LocalDateTime now) {
 
 		// 이미 쓰기로 한 쿠폰 (직접 고른 쿠폰이 저장된 쿠폰보다 우선)
 		Set<Long> takenCouponIds = overrides.values().stream()
@@ -132,8 +119,8 @@ public class OrderCouponResolver {
 			if (savedId == null) {
 				continue;
 			}
-			if (skipInvalidSaved && (takenCouponIds.contains(savedId)
-				|| !isSavedCouponUsable(target, cartItem, coupons.get(savedId), now))) {
+			if (takenCouponIds.contains(savedId)
+				|| !isSavedCouponUsable(target, cartItem, coupons.get(savedId), now)) {
 				continue;
 			}
 			sellerCouponIds.put(cartItemId, savedId);
@@ -142,7 +129,7 @@ public class OrderCouponResolver {
 		return sellerCouponIds;
 	}
 
-	// 저장 쿠폰을 미리보기에 쓸 수 있는지
+	// 저장 쿠폰을 쓸 수 있는지
 	private boolean isSavedCouponUsable(OrderTarget target, CartItemInfo cartItem, CouponOrderInfo coupon,
 		LocalDateTime now) {
 		if (coupon == null) {

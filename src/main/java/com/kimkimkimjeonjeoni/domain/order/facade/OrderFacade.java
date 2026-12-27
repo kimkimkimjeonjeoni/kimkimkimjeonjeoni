@@ -35,7 +35,7 @@ public class OrderFacade {
 		OrderTarget target = orderTargetLoader.loadForPreview(customerId, request.getCartItemIds());
 
 		// 3. 쿠폰 검증
-		OrderCoupons coupons = orderCouponResolver.resolveForPreview(customerId, target,
+		OrderCoupons coupons = orderCouponResolver.resolve(customerId, target,
 			request.getSellerCoupons(), request.getPlatformCouponId());
 
 		// 4. 금액 계산
