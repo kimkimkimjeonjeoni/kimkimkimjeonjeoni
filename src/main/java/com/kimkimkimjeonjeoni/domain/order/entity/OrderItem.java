@@ -7,7 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
-import com.kimkimkimjeonjeoni.domain.order.calculator.OrderItemCalculation;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 
 import jakarta.persistence.Column;

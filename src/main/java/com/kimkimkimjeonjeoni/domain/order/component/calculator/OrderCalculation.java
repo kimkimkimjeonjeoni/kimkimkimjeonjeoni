@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.order.calculator;
+package com.kimkimkimjeonjeoni.domain.order.component.calculator;
 
 import java.util.ArrayList;
 import java.util.List;

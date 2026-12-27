@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.order.calculator;
+package com.kimkimkimjeonjeoni.domain.order.component.calculator;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;

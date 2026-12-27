@@ -16,7 +16,8 @@ public enum OrderErrorCode implements ErrorCode {
 	DUPLICATE_COUPON_USE("ORDER-006", "같은 쿠폰을 중복으로 사용할 수 없습니다.", 400),
 	ORDER_ITEM_NOT_FOUND("ORDER-007", "주문을 찾을 수 없습니다.", 404),
 	INSUFFICIENT_STOCK("ORDER-008", "재고가 부족한 상품이 있습니다.", 409),
-	COUPON_NOT_STACKABLE("ORDER-009", "다른 쿠폰과 함께 사용할 수 없는 쿠폰이 있습니다", 400);
+	COUPON_NOT_STACKABLE("ORDER-009", "다른 쿠폰과 함께 사용할 수 없는 쿠폰이 있습니다", 400),
+	NO_ORDERABLE_ITEM("ORDER-010", "주문할 수 있는 상품이 없습니다.", 400);
 
 	private final String code;
 	private final String message;

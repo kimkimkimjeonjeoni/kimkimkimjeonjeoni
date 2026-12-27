@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
-import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -29,7 +29,10 @@ public class OrderPreviewResponse {
 	private final long deliveryFee;
 	private final long paymentAmount;
 
-	public static OrderPreviewResponse of(OrderCalculation calculation, CustomerOrderInfo customer) {
+	private final List<Long> excludedCartItemIds;
+
+	public static OrderPreviewResponse of(OrderCalculation calculation, CustomerOrderInfo customer,
+		List<Long> excludedCartItemIds) {
 		return new OrderPreviewResponse(
 			customer.getNickname(),
 			customer.getEmail(),
@@ -40,6 +43,7 @@ public class OrderPreviewResponse {
 			calculation.getTotalSellerDiscountAmount(),
 			calculation.getTotalPlatformDiscountAmount(),
 			calculation.getDeliveryFee(),
-			calculation.getPaymentAmount());
+			calculation.getPaymentAmount(),
+			excludedCartItemIds);
 	}
 }

@@ -1,7 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.kimkimkimjeonjeoni.domain.order.calculator.OrderItemCalculation;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
 
 import lombok.AccessLevel;
 import lombok.Getter;

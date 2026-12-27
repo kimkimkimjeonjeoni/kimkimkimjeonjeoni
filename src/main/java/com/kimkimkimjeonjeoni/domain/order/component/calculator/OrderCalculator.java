@@ -1,13 +1,14 @@
-package com.kimkimkimjeonjeoni.domain.order.calculator;
+package com.kimkimkimjeonjeoni.domain.order.component.calculator;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCoupons;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderTarget;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import lombok.RequiredArgsConstructor;
@@ -21,13 +22,13 @@ public class OrderCalculator {
 
 	private final OrderCouponService couponService;
 
-	public OrderCalculation calculate(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
-		Map<Long, Long> sellerCouponIds, Long platformCouponId) {
+	public OrderCalculation calculate(OrderTarget target, OrderCoupons coupons) {
+		Long platformCouponId = coupons.getPlatformCouponId();
 
 		// 1. 상품별 금액 + 셀러 쿠폰 할인
-		List<OrderItemCalculation> items = cartItems.stream()
-			.map(cartItem -> calculateItem(cartItem, products.get(cartItem.getProductId()),
-				sellerCouponIds.get(cartItem.getCartItemId())))
+		List<OrderItemCalculation> items = target.getCartItems().stream()
+			.map(cartItem -> calculateItem(cartItem, target.getProducts().get(cartItem.getProductId()),
+				coupons.getSellerCouponId(cartItem.getCartItemId())))
 			.toList();
 
 		// 2. 플랫폼 쿠폰 할인

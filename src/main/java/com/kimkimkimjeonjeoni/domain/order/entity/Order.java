@@ -9,7 +9,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.util.NumberGenUtil;
 import com.kimkimkimjeonjeoni.common.util.OrderNameFormatUtil;
-import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.Column;

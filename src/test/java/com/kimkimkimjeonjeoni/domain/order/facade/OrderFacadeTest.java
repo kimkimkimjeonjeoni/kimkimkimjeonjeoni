@@ -24,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
@@ -37,7 +38,9 @@ import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
-import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculator;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
@@ -77,18 +80,18 @@ class OrderFacadeTest {
 	@BeforeEach
 	void setUp() {
 		OrderCouponService couponService = new OrderCouponService(customerCouponRepository);
-		// orderFacade = new OrderFacade(new OrderCalculator(couponService), orderService, paymentService,
-		// 	customerService, cartService, productService, couponService);
-		orderFacade = new OrderFacade(new OrderCalculator(couponService), customerService, cartService, productService,
-			couponService);
+		orderFacade = new OrderFacade(customerService, new OrderTargetLoader(cartService, productService),
+			new OrderCouponResolver(couponService), new OrderCalculator(couponService));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
 			"서울시");
 		given(customerService.findCustomerOrderInfo(CUSTOMER_ID)).willReturn(CustomerOrderInfo.from(customer));
 		given(cartService.findCartItemList(eq(CUSTOMER_ID), any())).willReturn(cartItems);
 		given(productService.findProductOrderInfoMap(any())).willReturn(products);
-		given(customerCouponRepository.findAllByCustomerIdAndCustomerCouponIds(eq(CUSTOMER_ID), anyCollection()))
-			.willAnswer(invocation -> {
+		// 쿠폰을 조회하지 않고 끝나는 테스트에서는 호출되지 않는다
+		lenient()
+			.when(customerCouponRepository.findAllByCustomerIdAndCustomerCouponIds(eq(CUSTOMER_ID), anyCollection()))
+			.thenAnswer(invocation -> {
 				Collection<Long> ids = invocation.getArgument(1);
 				return ids.stream().filter(coupons::containsKey).map(coupons::get).toList();
 			});
@@ -173,6 +176,140 @@ class OrderFacadeTest {
 			OrderErrorCode.COUPON_NOT_STACKABLE);
 	}
 
+	@Test
+	@DisplayName("미리보기: 전체 주문이면 품절·판매 중지 상품을 제외하고 계산한다")
+	void preview_wholeCartWithUnorderableItems_excludesThem() {
+		// given
+		addItem(1L, null);
+		addItem(2L, null, 0);
+		addItem(3L, null);
+		products.remove(3L);
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getCartItemId).containsExactly(1L);
+		assertThat(response.getExcludedCartItemIds()).containsExactly(2L, 3L);
+		assertThat(response.getTotalProductAmount()).isEqualTo(PRICE);
+	}
+
+	@Test
+	@DisplayName("미리보기: 전체 주문에서 주문할 수 있는 상품이 하나도 없으면 예외가 발생한다")
+	void preview_wholeCartWithNoOrderableItem_throws() {
+		// given
+		addItem(1L, null, 0);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest()),
+			OrderErrorCode.NO_ORDERABLE_ITEM);
+	}
+
+	@Test
+	@DisplayName("미리보기: 직접 선택한 상품의 재고가 부족하면 예외가 발생한다")
+	void preview_selectedItemOutOfStock_throws() {
+		// given
+		addItem(1L, null, 0);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "cartItemIds", List.of(1L));
+
+		// when & then
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, request),
+			OrderErrorCode.INSUFFICIENT_STOCK);
+	}
+
+	@Test
+	@DisplayName("미리보기: 제외된 상품에 고른 쿠폰은 무시한다")
+	void preview_couponChosenForExcludedItem_isIgnored() {
+		// given
+		addCoupon(COUPON_ID, false, 0);
+		addItem(1L, null);
+		addItem(2L, null, 0);
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(2L, COUPON_ID)));
+
+		// then
+		assertNoCouponApplied(response);
+		assertThat(response.getExcludedCartItemIds()).containsExactly(2L);
+	}
+
+	@Test
+	@DisplayName("미리보기: 장바구니에 없는 상품에 쿠폰을 고르면 예외가 발생한다")
+	void preview_couponChosenForUnknownItem_throws() {
+		// given
+		addItem(1L, null);
+
+		// when & then
+		assertErrorCode(
+			() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest(chooseCoupon(99L, COUPON_ID))),
+			CartErrorCode.CART_ITEM_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("미리보기: 셀러 쿠폰과 플랫폼 쿠폰을 함께 적용하고 쿠폰은 한 번만 조회한다")
+	void preview_sellerAndPlatformCoupons_areLoadedOnce() {
+		// given
+		Long platformCouponId = 12L;
+		addCoupon(COUPON_ID, false, 0);
+		addCoupon(11L, false, 0);
+		addCoupon(platformCouponId, false, 0);
+		ReflectionTestUtils.setField(coupons.get(platformCouponId).getCoupon(), "issueType", CouponIssueType.PLATFORM);
+		addItem(1L, COUPON_ID);
+		addItem(2L, null);
+		OrderPreviewRequest request = previewRequest(chooseCoupon(2L, 11L));
+		ReflectionTestUtils.setField(request, "platformCouponId", platformCouponId);
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, request);
+
+		// then
+		assertThat(response.getTotalSellerDiscountAmount()).isEqualTo(DISCOUNT * 2);
+		assertThat(response.getTotalPlatformDiscountAmount()).isEqualTo(DISCOUNT);
+		then(customerCouponRepository).should(times(1))
+			.findAllByCustomerIdAndCustomerCouponIds(eq(CUSTOMER_ID), anyCollection());
+	}
+
+	@Test
+	@DisplayName("미리보기: 셀러 쿠폰을 플랫폼 쿠폰으로 쓰면 예외가 발생한다")
+	void preview_sellerCouponAsPlatformCoupon_throws() {
+		// given
+		addCoupon(COUPON_ID, false, 0);
+		addItem(1L, null);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "platformCouponId", COUPON_ID);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, request),
+			CouponErrorCode.COUPON_NOT_APPLICABLE);
+	}
+
+	@Test
+	@DisplayName("미리보기: 본인 쿠폰이 아닌 쿠폰을 직접 고르면 예외가 발생한다")
+	void preview_chosenCouponNotOwned_throws() {
+		// given
+		addItem(1L, null);
+
+		// when & then
+		assertErrorCode(
+			() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest(chooseCoupon(1L, COUPON_ID))),
+			CouponErrorCode.COUPON_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("미리보기: 저장된 쿠폰을 찾을 수 없으면 제외하고 계산한다")
+	void preview_savedCouponNotFound_isSkipped() {
+		// given
+		addItem(1L, COUPON_ID);
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertNoCouponApplied(response);
+	}
+
 	// ================================= Helper =======================================
 
 	private void assertNoCouponApplied(OrderPreviewResponse response) {
@@ -190,8 +327,12 @@ class OrderFacadeTest {
 	}
 
 	private void addItem(Long id, Long savedCouponId) {
+		addItem(id, savedCouponId, 100);
+	}
+
+	private void addItem(Long id, Long savedCouponId, int stock) {
 		cartItems.add(new CartItemInfo(1L, id, id, 1, savedCouponId));
-		products.put(id, new ProductOrderInfo(id, BRAND_ID, "브랜드", "상품", PRICE, 100, "thumbnail.jpg"));
+		products.put(id, new ProductOrderInfo(id, BRAND_ID, "브랜드", "상품", PRICE, stock, "thumbnail.jpg"));
 	}
 
 	private void addCoupon(Long id, boolean expired, long minOrderAmount) {

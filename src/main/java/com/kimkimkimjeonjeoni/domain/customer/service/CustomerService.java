@@ -107,5 +107,4 @@ public class CustomerService {
 		return customerRepository.findByIdAndDeletedAtIsNull(customerId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 	}
-
 }
