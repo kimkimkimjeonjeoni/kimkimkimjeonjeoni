@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.common.security.jwt;
 
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Date;
 import java.util.UUID;
@@ -26,9 +27,6 @@ public class JwtUtil {
 	private static final String ROLE_CLAIM = "role";
 	private static final String ADMIN_ROLE_CLAIM = "adminRole";
 	private static final String TOKEN_TYPE_CLAIM = "type";
-	// TODO : 최종 배포 전 시간 변경
-	private static final long ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간 -> 운영에선 30분
-	private static final long ADMIN_ACCESS_TOKEN_TIME = 60 * 60 * 100000L; // 100시간 -> 운영에선 15분
 	public static final long REFRESH_TOKEN_TIME = 14 * 24 * 60 * 60 * 1000L; // 14일
 	public static final long ADMIN_REFRESH_TOKEN_TIME = 1 * 24 * 60 * 60 * 1000L; // 하루
 
@@ -39,6 +37,14 @@ public class JwtUtil {
 	private String secretKey;
 	private SecretKey key;
 
+	// 설정이 없으면 고객 30분, 관리자 15분 (로컬은 application-local.yml에서 길게 설정)
+	// 필드 초기값은 Spring 없이 생성하는 단위 테스트에서 사용
+	@Value("${jwt.access-token-time:30m}")
+	private Duration accessTokenTime = Duration.ofMinutes(30);
+
+	@Value("${jwt.admin-access-token-time:15m}")
+	private Duration adminAccessTokenTime = Duration.ofMinutes(15);
+
 	@PostConstruct
 	public void init() {
 		byte[] bytes = Base64.getDecoder().decode(secretKey);
@@ -46,11 +52,12 @@ public class JwtUtil {
 	}
 
 	public String createAccessToken(Long userId, UserRole userRole) {
-		return BEARER_PREFIX + createToken(userId, userRole, null, ACCESS_TOKEN, ACCESS_TOKEN_TIME);
+		return BEARER_PREFIX + createToken(userId, userRole, null, ACCESS_TOKEN, accessTokenTime.toMillis());
 	}
 
 	public String createAdminAccessToken(Long adminId, AdminRole adminRole) {
-		return BEARER_PREFIX + createToken(adminId, UserRole.ADMIN, adminRole, ACCESS_TOKEN, ADMIN_ACCESS_TOKEN_TIME);
+		return BEARER_PREFIX + createToken(adminId, UserRole.ADMIN, adminRole, ACCESS_TOKEN,
+			adminAccessTokenTime.toMillis());
 	}
 
 	public String createRefreshToken(Long userId, UserRole userRole) {
