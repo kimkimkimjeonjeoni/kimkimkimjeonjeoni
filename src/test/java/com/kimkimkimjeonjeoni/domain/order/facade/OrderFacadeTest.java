@@ -41,7 +41,7 @@ import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
-import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
@@ -153,6 +153,40 @@ class OrderFacadeTest {
 		// when & then
 		assertErrorCode(
 			() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest(chooseCoupon(1L, COUPON_ID))),
+			CouponErrorCode.COUPON_EXPIRED);
+	}
+
+	@Test
+	@DisplayName("미리보기: 쿠폰이 저장된 상품에 다른 쿠폰을 직접 고르면 고른 쿠폰만 적용한다")
+	void preview_chosenCouponReplacesSavedCoupon() {
+		// given
+		Long chosenCouponId = 11L;
+		addCoupon(COUPON_ID, false, 0);
+		addCoupon(chosenCouponId, false, 0);
+		addItem(1L, COUPON_ID);
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(1L, chosenCouponId)));
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getSellerCouponId)
+			.containsExactly(chosenCouponId);
+		assertThat(response.getTotalSellerDiscountAmount()).isEqualTo(DISCOUNT);
+	}
+
+	@Test
+	@DisplayName("미리보기: 직접 고른 쿠폰이 만료됐으면 저장된 쿠폰으로 대체하지 않고 예외가 발생한다")
+	void preview_expiredChosenCouponWithValidSavedCoupon_throws() {
+		// given
+		Long chosenCouponId = 11L;
+		addCoupon(COUPON_ID, false, 0);
+		addCoupon(chosenCouponId, true, 0);
+		addItem(1L, COUPON_ID);
+
+		// when & then
+		assertErrorCode(
+			() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest(chooseCoupon(1L, chosenCouponId))),
 			CouponErrorCode.COUPON_EXPIRED);
 	}
 
@@ -343,14 +377,14 @@ class OrderFacadeTest {
 		coupons.put(id, customerCoupon);
 	}
 
-	private OrderPreviewRequest previewRequest(OrderSellerCouponRequest... sellerCoupons) {
+	private OrderPreviewRequest previewRequest(OrderSellerCouponUpdateRequest... sellerCoupons) {
 		OrderPreviewRequest request = new OrderPreviewRequest();
 		ReflectionTestUtils.setField(request, "sellerCoupons", List.of(sellerCoupons));
 		return request;
 	}
 
-	private OrderSellerCouponRequest chooseCoupon(Long cartItemId, Long customerCouponId) {
-		OrderSellerCouponRequest request = new OrderSellerCouponRequest();
+	private OrderSellerCouponUpdateRequest chooseCoupon(Long cartItemId, Long customerCouponId) {
+		OrderSellerCouponUpdateRequest request = new OrderSellerCouponUpdateRequest();
 		ReflectionTestUtils.setField(request, "cartItemId", cartItemId);
 		ReflectionTestUtils.setField(request, "customerCouponId", customerCouponId);
 		return request;

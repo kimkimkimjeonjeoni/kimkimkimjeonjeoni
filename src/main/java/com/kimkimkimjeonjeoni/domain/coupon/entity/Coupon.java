@@ -163,7 +163,7 @@ public class Coupon {
 	// 할인 계산
 	public long calculateDiscount(long amount) {
 		// 1. 최소 주문 금액 검증
-		if (!meetsMinOrderAmount(amount)) {
+		if (!isMinOrderAmountMet(amount)) {
 			throw new BusinessException(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
 		}
 
@@ -192,7 +192,7 @@ public class Coupon {
 	}
 
 	// 최소 주문 금액 이상인지 (같은 금액이면 충족)
-	public boolean meetsMinOrderAmount(long amount) {
+	public boolean isMinOrderAmountMet(long amount) {
 		return BigDecimal.valueOf(amount).compareTo(minOrderAmount) >= 0;
 	}
 }

@@ -35,7 +35,7 @@ public class CouponOrderInfo {
 	public boolean isSellerCouponApplicable(Long brandId, long amount, LocalDateTime now) {
 		return customerCoupon.isUsable(now)
 			&& customerCoupon.getCoupon().isSellerCouponOf(brandId)
-			&& customerCoupon.getCoupon().meetsMinOrderAmount(amount);
+			&& customerCoupon.getCoupon().isMinOrderAmountMet(amount);
 	}
 
 	// 셀러 쿠폰 검증 (사용 가능 여부 + 브랜드)

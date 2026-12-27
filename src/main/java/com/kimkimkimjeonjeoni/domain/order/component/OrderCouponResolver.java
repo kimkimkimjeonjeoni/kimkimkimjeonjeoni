@@ -21,7 +21,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.info.CouponOrderInfo;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
-import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import lombok.RequiredArgsConstructor;
@@ -34,18 +34,18 @@ public class OrderCouponResolver {
 
 	// 미리보기 : 지금 쓸 수 없는 저장 쿠폰은 예외 없이 제외
 	public OrderCoupons resolveForPreview(Long customerId, OrderTarget target,
-		List<OrderSellerCouponRequest> sellerCoupons, Long platformCouponId) {
+		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId) {
 		return resolve(customerId, target, sellerCoupons, platformCouponId, true);
 	}
 
 	// 주문 생성: 쓸 수 없는 쿠폰이면 예외
 	public OrderCoupons resolveForOrder(Long customerId, OrderTarget target,
-		List<OrderSellerCouponRequest> sellerCoupons, Long platformCouponId) {
+		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId) {
 		return resolve(customerId, target, sellerCoupons, platformCouponId, false);
 	}
 
-	private OrderCoupons resolve(Long customerId, OrderTarget target, List<OrderSellerCouponRequest> sellerCoupons,
-		Long platformCouponId, boolean skipInvalidSaved) {
+	private OrderCoupons resolve(Long customerId, OrderTarget target,
+		List<OrderSellerCouponUpdateRequest> sellerCoupons, Long platformCouponId, boolean skipInvalidSaved) {
 		LocalDateTime now = LocalDateTime.now();
 		Map<Long, Long> overrides = extractOverrides(target, sellerCoupons);
 
@@ -71,9 +71,9 @@ public class OrderCouponResolver {
 	}
 
 	// 주문서에서 직접 고른 쿠폰 : Map<장바구니 상품 ID, 쿠폰 ID (null이면 해제)>
-	private Map<Long, Long> extractOverrides(OrderTarget target, List<OrderSellerCouponRequest> sellerCoupons) {
+	private Map<Long, Long> extractOverrides(OrderTarget target, List<OrderSellerCouponUpdateRequest> sellerCoupons) {
 		Map<Long, Long> overrides = new HashMap<>();
-		for (OrderSellerCouponRequest sellerCoupon : sellerCoupons) {
+		for (OrderSellerCouponUpdateRequest sellerCoupon : sellerCoupons) {
 			overrides.put(sellerCoupon.getCartItemId(), sellerCoupon.getCustomerCouponId());
 		}
 

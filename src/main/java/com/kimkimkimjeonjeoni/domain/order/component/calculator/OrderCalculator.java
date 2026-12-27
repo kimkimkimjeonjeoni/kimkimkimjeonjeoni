@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCoupons;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTarget;
@@ -23,6 +25,7 @@ public class OrderCalculator {
 		List<OrderItemCalculation> items = target.getCartItems().stream()
 			.map(cartItem -> calculateItem(cartItem, target.getProducts().get(cartItem.getProductId()), coupons))
 			.toList();
+		validateTotalAmount(items);
 
 		// 2. 플랫폼 쿠폰 할인
 		long amountAfterSeller = items.stream()
@@ -47,6 +50,15 @@ public class OrderCalculator {
 		long sellerDiscount = coupons.calculateSellerDiscount(cartItem.getCartItemId(), productAmount);
 		return OrderItemCalculation.of(cartItem, product, coupons.getSellerCouponId(cartItem.getCartItemId()),
 			sellerDiscount);
+	}
+
+	// 상품 금액 합계가 표현할 수 있는 범위인지 검증
+	private void validateTotalAmount(List<OrderItemCalculation> items) {
+		try {
+			items.stream().mapToLong(OrderItemCalculation::getProductAmount).reduce(0, Math::addExact);
+		} catch (ArithmeticException e) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
 	}
 
 	// 플랫폼 할인을 상품별

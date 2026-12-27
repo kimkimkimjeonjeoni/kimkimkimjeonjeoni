@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.dto.info;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 
 import lombok.Getter;
@@ -27,8 +29,12 @@ public class ProductOrderInfo {
 			product.getThumbnailUrl());
 	}
 
-	// 수량만큼의 상품 금액 (할인 전)
+	// 수량만큼의 상품 금액
 	public long calculateAmount(int quantity) {
-		return price * quantity;
+		try {
+			return Math.multiplyExact(price, quantity);
+		} catch (ArithmeticException e) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
 	}
 }

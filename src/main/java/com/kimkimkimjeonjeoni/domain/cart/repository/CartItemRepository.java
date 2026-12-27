@@ -28,10 +28,10 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 	List<CartItem> findAllByCartIdAndIdInOrderByIdDesc(Long cartId, Collection<Long> ids);
 
 	@Modifying
-	@Query("delete from CartItem ci where ci.cartId = :cartId AND ci.productId IN :productIds")
-	void deleteAllByCartIdAndProductIdIn(
+	@Query("delete from CartItem ci where ci.cartId = :cartId and ci.id in :cartItemIds")
+	void deleteAllByCartIdAndIdIn(
 		@Param("cartId")
 		Long cartId,
-		@Param("productIds")
-		List<Long> productIds);
+		@Param("cartItemIds")
+		Collection<Long> cartItemIds);
 }
