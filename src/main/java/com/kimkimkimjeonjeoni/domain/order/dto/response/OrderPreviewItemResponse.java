@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderItemCalculation;
 
 import lombok.AccessLevel;
@@ -8,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonPropertyOrder({"cartItemId", "product", "quantity", "productAmount", "sellerCouponId",
+	"sellerDiscountAmount", "platformDiscountAmount"})
 public class OrderPreviewItemResponse {
 	private final Long cartItemId;
 	private final OrderProductResponse product;

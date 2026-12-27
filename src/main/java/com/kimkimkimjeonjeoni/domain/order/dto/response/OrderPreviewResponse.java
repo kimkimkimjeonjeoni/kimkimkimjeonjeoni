@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 
@@ -11,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonPropertyOrder({"nickname", "email", "phone", "deliveryAddress", "items", "totalProductAmount",
+	"totalSellerDiscountAmount", "totalPlatformDiscountAmount", "deliveryFee", "paymentAmount"})
 public class OrderPreviewResponse {
 
 	private final String nickname;
