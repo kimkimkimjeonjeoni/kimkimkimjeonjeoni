@@ -32,7 +32,7 @@ public class OrderItemCalculation {
 	}
 
 	public long getProductAmount() {
-		return product.getPrice() * getQuantity();
+		return product.calculateAmount(getQuantity());
 	}
 
 	public long getAmountAfterSellerDiscount() {

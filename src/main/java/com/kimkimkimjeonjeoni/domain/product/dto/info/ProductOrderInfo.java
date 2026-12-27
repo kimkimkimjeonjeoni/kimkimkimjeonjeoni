@@ -26,4 +26,9 @@ public class ProductOrderInfo {
 			product.getStock(),
 			product.getThumbnailUrl());
 	}
+
+	// 수량만큼의 상품 금액 (할인 전)
+	public long calculateAmount(int quantity) {
+		return price * quantity;
+	}
 }

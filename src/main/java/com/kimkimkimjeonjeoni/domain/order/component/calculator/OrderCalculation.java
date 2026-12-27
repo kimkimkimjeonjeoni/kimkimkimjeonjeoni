@@ -1,8 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.order.component.calculator;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -13,8 +11,8 @@ import lombok.RequiredArgsConstructor;
 public class OrderCalculation {
 	private final List<OrderItemCalculation> items;
 	private final long totalProductAmount;
-	private final long totalSellerDiscountAmount; // 셀러 쿠폰
-	private final long totalPlatformDiscountAmount; // 플랫폼 · 등급 쿠폰
+	private final long totalSellerDiscountAmount;
+	private final long totalPlatformDiscountAmount;
 	private final long deliveryFee;
 	private final Long platformCouponId;
 
@@ -43,18 +41,6 @@ public class OrderCalculation {
 
 	public long getPaymentAmount() {
 		return totalProductAmount - getTotalDiscountAmount() + deliveryFee;
-	}
-
-	// 셀러 쿠폰 + 플랫폼 쿠폰 : 사용 처리 대상
-	public List<Long> getAppliedCouponIds() {
-		List<Long> couponIds = new ArrayList<>(items.stream()
-			.map(OrderItemCalculation::getSellerCouponId)
-			.filter(Objects::nonNull)
-			.toList());
-		if (platformCouponId != null) {
-			couponIds.add(platformCouponId);
-		}
-		return couponIds;
 	}
 
 }

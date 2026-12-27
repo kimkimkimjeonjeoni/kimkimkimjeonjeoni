@@ -149,7 +149,7 @@ public class OrderCouponResolver {
 			return false;
 		}
 		ProductOrderInfo product = target.getProducts().get(cartItem.getProductId());
-		long amount = product.getPrice() * cartItem.getQuantity();
+		long amount = product.calculateAmount(cartItem.getQuantity());
 		return coupon.isSellerCouponApplicable(product.getBrandId(), amount, now);
 	}
 

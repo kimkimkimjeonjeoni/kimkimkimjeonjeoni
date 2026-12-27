@@ -38,13 +38,6 @@ public class OrderCouponService {
 			.collect(Collectors.toMap(CouponOrderInfo::getCustomerCouponId, Function.identity()));
 	}
 
-	// 할인 계산
-	public long calculateDiscount(Long customerCouponId, long amount) {
-		CustomerCoupon customerCoupon = customerCouponRepository.findById(customerCouponId)
-			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
-		return customerCoupon.getCoupon().calculateDiscount(amount);
-	}
-
 	// 주문에 적용한 쿠폰 사용 처리
 	@Transactional
 	public void useCouponList(Long customerId, List<Long> customerCouponIds, Long orderId) {

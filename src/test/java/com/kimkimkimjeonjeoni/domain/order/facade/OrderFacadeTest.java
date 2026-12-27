@@ -11,7 +11,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +80,7 @@ class OrderFacadeTest {
 	void setUp() {
 		OrderCouponService couponService = new OrderCouponService(customerCouponRepository);
 		orderFacade = new OrderFacade(customerService, new OrderTargetLoader(cartService, productService),
-			new OrderCouponResolver(couponService), new OrderCalculator(couponService));
+			new OrderCouponResolver(couponService), new OrderCalculator());
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
 			"서울시");
@@ -95,9 +94,6 @@ class OrderFacadeTest {
 				Collection<Long> ids = invocation.getArgument(1);
 				return ids.stream().filter(coupons::containsKey).map(coupons::get).toList();
 			});
-		// 할인을 계산하지 않고 끝나는 테스트에서는 호출되지 않는다
-		lenient().when(customerCouponRepository.findById(any()))
-			.thenAnswer(invocation -> Optional.ofNullable(coupons.get(invocation.<Long>getArgument(0))));
 	}
 
 	@Test
