@@ -79,6 +79,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 					b.name,
 					p.name,
 					p.price,
+					p.stock,
 					p.thumbnailUrl
 					)
 			FROM Product p

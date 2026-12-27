@@ -13,7 +13,9 @@ public class OrderPreviewItemResponse {
 	private final OrderProductResponse product;
 	private final int quantity;
 	private final long productAmount;
+	private final Long sellerCouponId;
 	private final long sellerDiscountAmount;
+	private final long platformDiscountAmount;
 
 	public static OrderPreviewItemResponse from(OrderItemCalculation item) {
 		return new OrderPreviewItemResponse(
@@ -21,6 +23,8 @@ public class OrderPreviewItemResponse {
 			OrderProductResponse.from(item.getProduct()),
 			item.getQuantity(),
 			item.getProductAmount(),
-			item.getSellerDiscountAmount());
+			item.getSellerCouponId(),
+			item.getSellerDiscountAmount(),
+			item.getPlatformDiscountAmount());
 	}
 }

@@ -7,8 +7,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.order.calculator.OrderItemCalculation;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
-import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -85,15 +85,14 @@ public class OrderItem {
 		validate();
 	}
 
-	public static OrderItem create(Long orderId, ProductOrderInfo info, int quantity, Long sellerCustomerCouponId,
-		long sellerDiscountAmount, long platformDiscountAmount) {
+	public static OrderItem create(Long orderId, OrderItemCalculation item) {
 		return OrderItem.builder()
 			.orderId(orderId)
-			.product(ProductSnapshot.from(info))
-			.quantity(quantity)
-			.sellerDiscountAmount(sellerDiscountAmount)
-			.platformDiscountAmount(platformDiscountAmount)
-			.sellerCustomerCouponId(sellerCustomerCouponId)
+			.product(ProductSnapshot.from(item.getProduct()))
+			.quantity(item.getQuantity())
+			.sellerDiscountAmount(item.getSellerDiscountAmount())
+			.platformDiscountAmount(item.getPlatformDiscountAmount())
+			.sellerCustomerCouponId(item.getSellerCouponId())
 			.build();
 	}
 

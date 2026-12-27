@@ -13,6 +13,7 @@ public class ProductOrderInfo {
 	private final String brandName;
 	private final String name;
 	private final long price;
+	private final int stock;
 	private final String thumbnailUrl;
 
 	public static ProductOrderInfo from(Product product, String brandName) {
@@ -22,6 +23,7 @@ public class ProductOrderInfo {
 			brandName,
 			product.getName(),
 			product.getPrice(),
+			product.getStock(),
 			product.getThumbnailUrl());
 	}
 }
