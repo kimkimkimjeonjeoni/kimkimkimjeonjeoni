@@ -7,6 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.util.NumberGenUtil;
 import com.kimkimkimjeonjeoni.common.util.OrderNameFormatUtil;
 import com.kimkimkimjeonjeoni.domain.order.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
@@ -77,7 +78,7 @@ public class Order {
 	@Column(name = "updated_at", nullable = false)
 	private LocalDateTime updatedAt;
 
-	@Builder
+	@Builder(access = AccessLevel.PRIVATE)
 	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId,
 		long totalProductAmount, long totalSellerDiscountAmount, long totalPlatformDiscountAmount,
 		long deliveryFee, String deliveryAddress, Long platformCustomerCouponId) {
@@ -95,19 +96,18 @@ public class Order {
 		validate();
 	}
 
-	public static Order create(String orderNumber, String thumbnailUrl, Long customerId, String deliveryAddress,
-		Long platformCustomerCouponId, OrderCalculation calculation) {
+	public static Order create(Long customerId, String deliveryAddress, OrderCalculation calculation) {
 		return Order.builder()
-			.orderNumber(orderNumber)
+			.orderNumber(NumberGenUtil.generateOrderNumber())
 			.orderName(OrderNameFormatUtil.format(calculation.getProductNames()))
-			.thumbnailUrl(thumbnailUrl)
+			.thumbnailUrl(calculation.getThumbnailUrl())
 			.customerId(customerId)
 			.totalProductAmount(calculation.getTotalProductAmount())
 			.totalSellerDiscountAmount(calculation.getTotalSellerDiscountAmount())
 			.totalPlatformDiscountAmount(calculation.getTotalPlatformDiscountAmount())
 			.deliveryFee(calculation.getDeliveryFee())
 			.deliveryAddress(deliveryAddress)
-			.platformCustomerCouponId(platformCustomerCouponId)
+			.platformCustomerCouponId(calculation.getPlatformCouponId())
 			.build();
 	}
 
