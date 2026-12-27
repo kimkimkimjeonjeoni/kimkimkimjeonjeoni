@@ -9,6 +9,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
@@ -19,9 +20,6 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerTokenReissueR
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.JwtException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +30,7 @@ public class CustomerAuthService {
 	// 속성
 	private final CustomerRepository customerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -108,43 +107,24 @@ public class CustomerAuthService {
 	// 토큰 재발급
 	public CustomerTokenReissueResponse reissueToken(CustomerTokenReissueRequest request) {
 
-		Claims claims;
+		// 1. 토큰 검증 및 userId 반환
+		Long userId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.CUSTOMER);
 
-		// 1. 토큰이 유효한지
-		try {
-			claims = jwtUtil.extractClaims(request.getRefreshToken());
-		} catch (ExpiredJwtException e) {
-			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
-		} catch (JwtException | IllegalArgumentException e) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
-
-		// 2. refresh token인지, 고객 token인지
-		if (!jwtUtil.isRefreshToken(claims) || jwtUtil.extractUserRole(claims) != UserRole.CUSTOMER) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
-
-		// 3. 존재하는 userId 인지
-		Long userId = jwtUtil.extractUserId(claims);
+		// 2. 존재하는 userId 인지
 		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 
-		// 4. redis에 저장된 토큰값과 비교
-		String refreshToken = refreshTokenRepository.find(UserRole.CUSTOMER, userId)
-			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
+		// 3. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
 
-		if (!refreshToken.equals(request.getRefreshToken())) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
-
-		// 5. access token, refresh token 새로 발급
+		// 4. access token, refresh token 새로 발급
 		String newAccessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
 		String newRefreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
 
-		// 6. refresh token redis 저장
+		// 5. refresh token redis 저장
 		refreshTokenRepository.save(UserRole.CUSTOMER, customer.getId(), newRefreshToken);
 
-		// 7. dto 반환
+		// 6. dto 반환
 		CustomerTokenReissueResponse response = CustomerTokenReissueResponse.from(newAccessToken, newRefreshToken);
 
 		return response;
@@ -153,35 +133,15 @@ public class CustomerAuthService {
 	// 로그아웃
 	public void logout(CustomerLogoutRequest request) {
 
-		// token이 유효한지
-		Claims claims;
+		// 1. 토큰 검증 및 userId 반환
+		Long userId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.CUSTOMER);
 
-		// 1. 토큰이 유효한지
-		try {
-			claims = jwtUtil.extractClaims(request.getRefreshToken());
-		} catch (ExpiredJwtException e) {
-			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
-		} catch (JwtException | IllegalArgumentException e) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
-
-		// 2. refresh token인지, 고객 token인지
-		if (!jwtUtil.isRefreshToken(claims) || jwtUtil.extractUserRole(claims) != UserRole.CUSTOMER) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
-
-		// 3. 존재하는 userId 인지
-		Long userId = jwtUtil.extractUserId(claims);
+		// 2. 존재하는 userId 인지
 		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 
-		// 4. redis에 저장된 토큰값과 비교
-		String refreshToken = refreshTokenRepository.find(UserRole.CUSTOMER, userId)
-			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
-
-		if (!refreshToken.equals(request.getRefreshToken())) {
-			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
-		}
+		// 3. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
 
 		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
 	}
