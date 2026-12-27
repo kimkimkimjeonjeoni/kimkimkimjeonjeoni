@@ -1,10 +1,8 @@
 package com.kimkimkimjeonjeoni.domain.order.calculator;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.mock;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.BDDMockito.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
-import com.kimkimkimjeonjeoni.domain.coupon.service.CustomerCouponService;
+import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,13 +28,14 @@ class OrderCalculatorTest {
 	private static final Long SELLER_COUPON_ID = 2L;
 
 	@Mock
-	private CustomerCouponService customerCouponService;
+	private OrderCouponService orderCouponService;
 
 	@InjectMocks
 	private OrderCalculator orderCalculator;
 
 	private final List<CartItemInfo> cartItems = new ArrayList<>();
 	private final Map<Long, ProductOrderInfo> products = new HashMap<>();
+	private final Map<Long, Long> sellerCouponIds = new HashMap<>();
 
 	@Test
 	@DisplayName("셀러 할인 후 0원인 상품에는 플랫폼 할인이 배분되지 않는다")
@@ -44,10 +43,10 @@ class OrderCalculatorTest {
 		addItem(10_000L, 1, null);
 		addItem(10_000L, 1, null);
 		addItem(5_000L, 1, SELLER_COUPON_ID);
-		given(customerCouponService.calculateDiscount(SELLER_COUPON_ID, 5_000L)).willReturn(5_000L);
-		given(customerCouponService.calculateDiscount(PLATFORM_COUPON_ID, 20_000L)).willReturn(3_333L);
+		given(orderCouponService.calculateDiscount(SELLER_COUPON_ID, 5_000L)).willReturn(5_000L);
+		given(orderCouponService.calculateDiscount(PLATFORM_COUPON_ID, 20_000L)).willReturn(3_333L);
 
-		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
+		OrderCalculation result = orderCalculator.calculate(cartItems, products, sellerCouponIds, PLATFORM_COUPON_ID);
 
 		assertThat(result.getItems()).extracting(OrderItemCalculation::getPlatformDiscountAmount)
 			.containsExactly(1_666L, 1_667L, 0L);
@@ -61,6 +60,7 @@ class OrderCalculatorTest {
 		for (int round = 0; round < 1_000; round++) {
 			cartItems.clear();
 			products.clear();
+			sellerCouponIds.clear();
 			// 1원 단위의 작은 금액과 일반 금액을 번갈아 검증
 			int maxPrice = round % 2 == 0 ? 5 : 100_000;
 			int itemCount = random.nextInt(1, 7);
@@ -72,10 +72,11 @@ class OrderCalculatorTest {
 				totalAmount += price * quantity;
 			}
 			long platformDiscount = random.nextLong(0, totalAmount + 1);
-			given(customerCouponService.calculateDiscount(PLATFORM_COUPON_ID, totalAmount))
+			given(orderCouponService.calculateDiscount(PLATFORM_COUPON_ID, totalAmount))
 				.willReturn(platformDiscount);
 
-			OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
+			OrderCalculation result = orderCalculator.calculate(cartItems, products, sellerCouponIds,
+				PLATFORM_COUPON_ID);
 
 			assertThat(result.getTotalPlatformDiscountAmount()).as("round %d", round).isEqualTo(platformDiscount);
 			assertThat(result.getItems()).as("round %d", round)
@@ -88,9 +89,9 @@ class OrderCalculatorTest {
 	@DisplayName("쿠폰 할인이 상품 금액보다 크면 상품 금액까지만 할인한다")
 	void calculate_discountExceedsAmount_isCapped() {
 		addItem(5_000L, 1, null);
-		given(customerCouponService.calculateDiscount(eq(PLATFORM_COUPON_ID), anyLong())).willReturn(10_000L);
+		given(orderCouponService.calculateDiscount(eq(PLATFORM_COUPON_ID), anyLong())).willReturn(10_000L);
 
-		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
+		OrderCalculation result = orderCalculator.calculate(cartItems, products, sellerCouponIds, PLATFORM_COUPON_ID);
 
 		assertThat(result.getTotalPlatformDiscountAmount()).isEqualTo(5_000L);
 		assertThat(result.getPaymentAmount()).isEqualTo(result.getDeliveryFee());
@@ -100,21 +101,19 @@ class OrderCalculatorTest {
 	@DisplayName("쿠폰 할인이 음수면 할인하지 않는다")
 	void calculate_negativeDiscount_isTreatedAsZero() {
 		addItem(5_000L, 1, SELLER_COUPON_ID);
-		given(customerCouponService.calculateDiscount(anyLong(), anyLong())).willReturn(-1_000L);
+		given(orderCouponService.calculateDiscount(anyLong(), anyLong())).willReturn(-1_000L);
 
-		OrderCalculation result = orderCalculator.calculate(cartItems, products, PLATFORM_COUPON_ID);
+		OrderCalculation result = orderCalculator.calculate(cartItems, products, sellerCouponIds, PLATFORM_COUPON_ID);
 
 		assertThat(result.getTotalDiscountAmount()).isZero();
 	}
 
 	private void addItem(long price, int quantity, Long sellerCouponId) {
-		Long productId = cartItems.size() + 1L;
-		CartItemInfo cartItem = mock(CartItemInfo.class);
-		given(cartItem.getProductId()).willReturn(productId);
-		given(cartItem.getQuantity()).willReturn(quantity);
-		given(cartItem.getSellerCouponId()).willReturn(sellerCouponId);
-
-		cartItems.add(cartItem);
-		products.put(productId, new ProductOrderInfo(productId, 1L, "브랜드", "상품", price, "thumbnail.jpg"));
+		Long id = cartItems.size() + 1L;
+		cartItems.add(new CartItemInfo(1L, id, id, quantity, sellerCouponId));
+		products.put(id, new ProductOrderInfo(id, 1L, "브랜드", "상품", price, 100, "thumbnail.jpg"));
+		if (sellerCouponId != null) {
+			sellerCouponIds.put(id, sellerCouponId);
+		}
 	}
 }

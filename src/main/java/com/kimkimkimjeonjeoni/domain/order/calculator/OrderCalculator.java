@@ -7,7 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
-import com.kimkimkimjeonjeoni.domain.coupon.service.CustomerCouponService;
+import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ public class OrderCalculator {
 	private static final long FREE_DELIVERY_MIN_AMOUNT = 100_000L; // 무료 배송 기준 금액
 	private static final long DELIVERY_FEE = 3_000L; // 기본 배송비
 
-	private final CustomerCouponService couponService;
+	private final OrderCouponService couponService;
 
 	public OrderCalculation calculate(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
 		Map<Long, Long> sellerCouponIds, Long platformCouponId) {
@@ -42,7 +42,7 @@ public class OrderCalculator {
 		// 4. 배송비
 		long deliveryFee = calculateDeliveryFee(amountAfterSeller - platformDiscount);
 
-		return OrderCalculation.of(allocatedItems, deliveryFee);
+		return OrderCalculation.of(allocatedItems, platformCouponId, deliveryFee);
 	}
 
 	// ==================================== Helper =========================================
