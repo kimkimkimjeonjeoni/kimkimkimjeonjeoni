@@ -59,6 +59,8 @@ public class Seller {
 
 	private String rejectReason;
 
+	private String suspendReason;
+
 	private LocalDateTime approvedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
@@ -103,10 +105,28 @@ public class Seller {
 		this.rejectReason = reason;
 	}
 
+	// 셀러 정지 (APPROVED → SUSPENDED)
+	public void suspend(String reason) {
+		if (status != SellerStatus.APPROVED) {
+			throw new BusinessException(SellerErrorCode.SELLER_NOT_APPROVED);
+		}
+		this.status = SellerStatus.SUSPENDED;
+		this.suspendReason = reason;
+	}
+
 	// 승인 대기 상태에서만 심사할 수 있다
 	private void validatePending() {
 		if (status != SellerStatus.PENDING) {
 			throw new BusinessException(SellerErrorCode.SELLER_NOT_PENDING);
 		}
+	}
+
+	// 셀러 정지 해제 (SUSPENDED → APPROVED), 정지 사유는 지운다
+	public void unsuspend() {
+		if (status != SellerStatus.SUSPENDED) {
+			throw new BusinessException(SellerErrorCode.SELLER_NOT_SUSPENDED);
+		}
+		this.status = SellerStatus.APPROVED;
+		this.suspendReason = null;
 	}
 }
