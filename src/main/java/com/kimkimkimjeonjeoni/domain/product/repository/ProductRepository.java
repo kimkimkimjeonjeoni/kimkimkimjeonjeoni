@@ -20,7 +20,15 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	// 카테고리에 상품이 있으면 카테고리를 삭제할 수 없다
 	boolean existsByCategoryIdAndDeletedAtIsNull(Long categoryId);
 
-	boolean existsByIdAndStatusAndDeletedAtIsNull(Long productId, ProductStatus status);
+	// 재고 차감이 실패한 이유를 찾을 때 쓴다
+	// 일반 조회는 트랜잭션이 처음 조회한 시점의 상태를 보므로, FOR SHARE 로 최신 상태를 읽는다
+	@Query(value = """
+		select p.id from products p
+		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
+		for share""", nativeQuery = true)
+	Optional<Long> findApprovedIdForShare(
+		@Param("productId")
+		Long productId);
 
 	Optional<Product> findByIdAndDeletedAtIsNull(Long productId);
 

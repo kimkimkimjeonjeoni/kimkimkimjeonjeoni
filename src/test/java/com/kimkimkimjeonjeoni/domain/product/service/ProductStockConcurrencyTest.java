@@ -121,6 +121,17 @@ class ProductStockConcurrencyTest {
 	}
 
 	@Test
+	@DisplayName("상품을 미리 조회한 뒤 상품이 삭제되면, 재고 부족이 아니라 상품 없음으로 응답한다")
+	void decreaseStockList_deletedAfterRead_throwsNotFound() {
+		assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+			productRepository.findById(firstId).orElseThrow();
+			CompletableFuture.runAsync(() -> jdbcTemplate
+				.update("update products set deleted_at = now() where id = ?", firstId), executor).join();
+			productStockService.decreaseStockList(Map.of(firstId, 1));
+		})).extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
 	@DisplayName("취소 트랜잭션에서 상품을 미리 조회했어도, 그 사이 바뀐 최신 재고에 복구한다")
 	void restoreStockList_afterStaleRead_usesLatestStock() {
 		transaction.executeWithoutResult(status -> {

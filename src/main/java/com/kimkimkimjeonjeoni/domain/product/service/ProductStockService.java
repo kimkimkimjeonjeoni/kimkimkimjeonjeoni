@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -55,7 +54,7 @@ public class ProductStockService {
 	}
 
 	private ProductErrorCode findDecreaseFailure(Long productId) {
-		return productRepository.existsByIdAndStatusAndDeletedAtIsNull(productId, ProductStatus.APPROVED)
+		return productRepository.findApprovedIdForShare(productId).isPresent()
 			? ProductErrorCode.PRODUCT_OUT_OF_STOCK
 			: ProductErrorCode.PRODUCT_NOT_FOUND;
 	}
