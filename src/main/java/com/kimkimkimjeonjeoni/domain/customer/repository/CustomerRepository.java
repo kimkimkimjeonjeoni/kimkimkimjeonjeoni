@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 
 @Repository
-public interface CustomerRepository extends JpaRepository<Customer, Long> {
+public interface CustomerRepository extends JpaRepository<Customer, Long>, CustomerSearchRepository {
 
 	Optional<Customer> findByLoginIdAndDeletedAtIsNull(String loginId);
 

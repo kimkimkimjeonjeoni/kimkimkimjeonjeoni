@@ -40,6 +40,9 @@ spring:
 # JWT
 jwt:
   secret: ${JWT_SECRET}
+  # 로컬 개발 편의를 위해 길게 설정 (운영은 기본값: 고객 30분, 관리자 15분)
+  access-token-time: 100h
+  admin-access-token-time: 100h
 
 # PortOne
 portone:

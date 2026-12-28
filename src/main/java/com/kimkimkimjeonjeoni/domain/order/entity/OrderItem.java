@@ -122,6 +122,14 @@ public class OrderItem {
 			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
 	}
 
+	// 주문 상품 취소
+	public void markCancelled() {
+		if (!isCancellable()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
+		}
+		this.status = OrderItemStatus.CANCELLED;
+	}
+
 	// ==================================== Helper ================================================
 
 	private void validate() {

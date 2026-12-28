@@ -13,11 +13,13 @@ public class CartItemResponse {
 	private final Long cartItemId;
 	private final Long productId;
 	private final int quantity;
+	private final Long memberCouponId;
 
 	public static CartItemResponse from(CartItem cartItem) {
 		return new CartItemResponse(
 			cartItem.getId(),
 			cartItem.getProductId(),
-			cartItem.getQuantity());
+			cartItem.getQuantity(),
+			cartItem.getMemberCouponId());
 	}
 }

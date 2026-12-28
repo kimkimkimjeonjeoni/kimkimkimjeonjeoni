@@ -20,6 +20,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.entity.ProductSnapshot;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 import com.kimkimkimjeonjeoni.domain.review.dto.request.CreateReviewRequest;
 import com.kimkimkimjeonjeoni.domain.review.dto.request.UpdateReviewRequest;
 import com.kimkimkimjeonjeoni.domain.review.dto.response.ReviewResponse;
@@ -33,6 +40,12 @@ class ReviewServiceTest {
 	@Mock
 	private ReviewRepository reviewRepository;
 
+	@Mock
+	private OrderItemRepository orderItemRepository;
+
+	@Mock
+	private OrderRepository orderRepository;
+
 	@InjectMocks
 	private ReviewService reviewService;
 
@@ -42,6 +55,11 @@ class ReviewServiceTest {
 		// given
 		Long memberId = 1L;
 		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "만족합니다.");
+		OrderItem orderItem = givenOrderItem(memberId);
+		ProductSnapshot product = mock(ProductSnapshot.class);
+		given(product.getProductId()).willReturn(2001L);
+		given(orderItem.getProduct()).willReturn(product);
+		given(orderItem.getStatus()).willReturn(OrderItemStatus.CONFIRMED);
 		given(reviewRepository.existsByOrderItemId(1001L)).willReturn(false);
 		given(reviewRepository.save(any(Review.class))).willAnswer(invocation -> {
 			Review review = invocation.getArgument(0);
@@ -54,6 +72,7 @@ class ReviewServiceTest {
 
 		// then
 		assertThat(response.getId()).isEqualTo(10L);
+		assertThat(response.getProductId()).isEqualTo(2001L);
 		assertThat(response.getRating()).isEqualTo(5);
 		assertThat(response.getContent()).isEqualTo("만족합니다.");
 		verify(reviewRepository).save(any(Review.class));
@@ -64,6 +83,8 @@ class ReviewServiceTest {
 	void createReview_duplicateOrderItem_throwsException() {
 		// given
 		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "중복 리뷰");
+		OrderItem orderItem = givenOrderItem(1L);
+		given(orderItem.getStatus()).willReturn(OrderItemStatus.CONFIRMED);
 		given(reviewRepository.existsByOrderItemId(1001L)).willReturn(true);
 
 		// when & then
@@ -71,6 +92,39 @@ class ReviewServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.DUPLICATE_REVIEW);
+
+		verify(reviewRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("구매 확정 전 주문상품 리뷰 작성 시 REVIEW_NOT_ALLOWED 예외")
+	void createReview_notConfirmed_throwsException() {
+		// given
+		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "확정 전");
+		OrderItem orderItem = givenOrderItem(1L);
+		given(orderItem.getStatus()).willReturn(OrderItemStatus.DELIVERED);
+
+		// when & then
+		assertThatThrownBy(() -> reviewService.createReview(1L, request))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
+			.isEqualTo(ReviewErrorCode.REVIEW_NOT_ALLOWED);
+
+		verify(reviewRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("타인의 주문상품 리뷰 작성 시 ORDER_ITEM_NOT_FOUND 예외")
+	void createReview_notOwner_throwsNotFound() {
+		// given
+		CreateReviewRequest request = new CreateReviewRequest(1001L, 5, "남의 주문");
+		givenOrderItem(1L);
+
+		// when & then
+		assertThatThrownBy(() -> reviewService.createReview(2L, request))
+			.isInstanceOf(BusinessException.class)
+			.extracting(ex -> ((BusinessException)ex).getErrorCode())
+			.isEqualTo(OrderErrorCode.ORDER_ITEM_NOT_FOUND);
 
 		verify(reviewRepository, never()).save(any());
 	}
@@ -179,5 +233,16 @@ class ReviewServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting(ex -> ((BusinessException)ex).getErrorCode())
 			.isEqualTo(ReviewErrorCode.REVIEW_FORBIDDEN);
+	}
+
+	// 해당 고객이 주문한 주문상품(1001)이 조회되도록 설정
+	private OrderItem givenOrderItem(Long customerId) {
+		OrderItem orderItem = mock(OrderItem.class);
+		Order order = mock(Order.class);
+		given(orderItem.getOrderId()).willReturn(100L);
+		given(order.getCustomerId()).willReturn(customerId);
+		given(orderItemRepository.findById(1001L)).willReturn(Optional.of(orderItem));
+		given(orderRepository.findById(100L)).willReturn(Optional.of(order));
+		return orderItem;
 	}
 }

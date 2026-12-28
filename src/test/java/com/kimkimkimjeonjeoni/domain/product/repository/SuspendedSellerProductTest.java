@@ -16,7 +16,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
+import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 
@@ -81,6 +84,19 @@ class SuspendedSellerProductTest {
 	}
 
 	@Test
+	@DisplayName("정지된 셀러의 상품은 주문할 상품 조회에서 빠지고 정지가 풀리면 다시 조회된다")
+	void findAllOrderInfoByIdWithBrand_excludesSuspendedSeller() {
+		assignBrand(hidden);
+		assignBrand(visible);
+		entityManager.flush();
+		assertThat(findOrderableProductIds()).containsExactly(visible.getId());
+
+		changeStatus(suspendedSeller, SellerStatus.APPROVED);
+		entityManager.flush();
+		assertThat(findOrderableProductIds()).containsExactlyInAnyOrder(hidden.getId(), visible.getId());
+	}
+
+	@Test
 	@DisplayName("정지가 풀리면 상품을 따로 고치지 않아도 다시 보인다")
 	void findApprovedProduct_sellerRestored_isVisibleAgain() {
 		changeStatus(suspendedSeller, SellerStatus.APPROVED);
@@ -88,6 +104,18 @@ class SuspendedSellerProductTest {
 
 		assertThat(productRepository.findApprovedProduct(hidden.getId())).contains(hidden);
 		assertThat(search().getContent()).containsExactly(visible, hidden);
+	}
+
+	private List<Long> findOrderableProductIds() {
+		return productRepository.findAllOrderInfoByIdWithBrand(List.of(hidden.getId(), visible.getId()),
+			ProductStatus.APPROVED).stream().map(ProductOrderInfo::getProductId).toList();
+	}
+
+	// 주문할 상품 조회는 브랜드를 함께 조회하므로 실제 브랜드가 필요하다
+	private void assignBrand(Product product) {
+		Brand brand = Brand.create("브랜드" + UUID.randomUUID().toString().substring(0, 12), product.getSellerId());
+		entityManager.persist(brand);
+		ReflectionTestUtils.setField(product, "brandId", brand.getId());
 	}
 
 	private Page<Product> search() {

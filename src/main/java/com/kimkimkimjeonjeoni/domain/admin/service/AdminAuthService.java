@@ -2,15 +2,19 @@ package com.kimkimkimjeonjeoni.domain.admin.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLoginRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminLoginResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
@@ -19,12 +23,13 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 
 @Service
-@Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class AdminAuthService {
 
 	// 속성
 	private final AdminRepository adminRepository;
+	private final RefreshTokenRepository refreshTokenRepository;
+	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -60,14 +65,69 @@ public class AdminAuthService {
 
 		// 4. 활성 상태 -> 토큰 발급
 		String accessToken = jwtUtil.createAdminAccessToken(admin.getId(), admin.getRole());
-		// TODO: refresh token redis 저장
-		String refreshToken = jwtUtil.createRefreshToken(admin.getId(), UserRole.ADMIN);
+		String refreshToken = jwtUtil.createAdminRefreshToken(admin.getId());
 
-		// 5. 로그인 응답
+		// 5. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.ADMIN, admin.getId(), refreshToken);
+
+		// 6. 로그인 응답
 		AdminLoginResponse response = AdminLoginResponse.of(admin, accessToken, refreshToken);
 
-		// 6. 반환
+		// 7. 반환
 		return response;
+
+	}
+
+	// 관리자 토큰 재발급
+	public AdminTokenReissueResponse reissueToken(AdminTokenReissueRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long adminId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.ADMIN);
+
+		// 2. 관리자 id가 존재하는지
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 3. 비활성인지 아닌지
+		if (admin.getStatus().equals(AdminStatus.INACTIVE)) {
+			throw new BusinessException(AdminErrorCode.INACTIVE_ADMIN);
+		}
+
+		// 4. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.ADMIN, adminId);
+
+		// 5. 새로 발급하고 redis 값 저장하기
+		String newAccessToken = jwtUtil.createAdminAccessToken(admin.getId(), admin.getRole());
+		String newRefreshToken = jwtUtil.createAdminRefreshToken(admin.getId());
+
+		refreshTokenRepository.save(UserRole.ADMIN, admin.getId(), newRefreshToken);
+
+		// 6. 반환
+		AdminTokenReissueResponse response = AdminTokenReissueResponse.from(newAccessToken, newRefreshToken);
+
+		return response;
+	}
+
+	// 관리자 로그아웃
+	public void logout(AdminLogoutRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long adminId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.ADMIN);
+
+		// 2. 관리자 id가 존재하는지
+		Admin admin = adminRepository.findById(adminId)
+			.orElseThrow(() -> new BusinessException(AdminErrorCode.ADMIN_NOT_FOUND));
+
+		// 3. 비활성인지 아닌지
+		if (admin.getStatus().equals(AdminStatus.INACTIVE)) {
+			throw new BusinessException(AdminErrorCode.INACTIVE_ADMIN);
+		}
+
+		// 4. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.ADMIN, adminId);
+
+		// 5. redis refresh token 제거
+		refreshTokenRepository.remove(UserRole.ADMIN, admin.getId());
 
 	}
 }

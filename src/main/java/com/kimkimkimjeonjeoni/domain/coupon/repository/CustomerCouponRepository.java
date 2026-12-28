@@ -70,6 +70,7 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 	// 유효기간이 지난 미사용 쿠폰을 한 번에 만료 처리 (영속성 컨텍스트와 어긋나지 않게 실행 후 비운다)
 	@Modifying(clearAutomatically = true)
 	@Query("update CustomerCoupon cc set cc.status = :expired where cc.status = :unused and cc.expiresAt < :now")
+
 	int expireAll(
 		@Param("unused")
 		CustomerCouponStatus unused,
@@ -77,4 +78,18 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 		CustomerCouponStatus expired,
 		@Param("now")
 		LocalDateTime now);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+			SELECT cc
+			FROM CustomerCoupon cc
+			WHERE cc.customerId = :customerId
+				AND cc.orderId = :orderId
+			ORDER BY cc.id
+		""")
+	List<CustomerCoupon> findAllByCustomerIdAndOrderIdForUpdate(
+		@Param("customerId")
+		Long customerId,
+		@Param("orderId")
+		Long orderId);
 }
