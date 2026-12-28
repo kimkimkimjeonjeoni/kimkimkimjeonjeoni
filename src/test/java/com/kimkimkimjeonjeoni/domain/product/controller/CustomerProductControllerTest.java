@@ -32,6 +32,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = CustomerProductController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -50,6 +51,9 @@ class CustomerProductControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@Test
 	@DisplayName("정렬을 지정하지 않으면 최신순(id 내림차순)으로 조회한다")

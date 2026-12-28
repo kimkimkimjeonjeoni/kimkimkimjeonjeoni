@@ -27,6 +27,7 @@ import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryTreeResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.service.CategoryService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 // 실제 SecurityConfig 와 GlobalExceptionHandler 를 함께 띄워 상태 코드와 공통 응답 형식을 확인한다
 @WebMvcTest(controllers = {CategoryController.class, AdminCategoryController.class})
@@ -48,6 +49,9 @@ class CategoryControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@Test
 	@DisplayName("카테고리 트리를 공통 응답 형식으로 반환한다")

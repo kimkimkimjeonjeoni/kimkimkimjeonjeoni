@@ -31,6 +31,7 @@ import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.service.AdminProductService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = AdminProductController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -53,6 +54,9 @@ class AdminProductControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@Test
 	@DisplayName("관리자는 상품을 승인할 수 있다")

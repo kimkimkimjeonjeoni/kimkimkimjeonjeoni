@@ -38,6 +38,7 @@ import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 import com.kimkimkimjeonjeoni.domain.product.service.PopularKeywordService;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductSearchCacheService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = ProductSearchController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -62,6 +63,9 @@ class ProductSearchControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@BeforeEach
 	void setUp() {

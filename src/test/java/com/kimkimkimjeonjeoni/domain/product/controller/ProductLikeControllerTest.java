@@ -28,6 +28,7 @@ import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.ProductLikeResponse;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductLikeService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = ProductLikeController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -46,6 +47,9 @@ class ProductLikeControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@Test
 	@DisplayName("고객이 좋아요하면 201과 현재 좋아요 수를 반환한다")
