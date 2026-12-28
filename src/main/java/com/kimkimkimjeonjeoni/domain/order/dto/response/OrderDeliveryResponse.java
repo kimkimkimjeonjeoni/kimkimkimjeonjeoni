@@ -23,8 +23,7 @@ public class OrderDeliveryResponse {
 			delivery.getReceiverName(),
 			delivery.getReceiverPhone(),
 			delivery.getAddress(),
-			delivery.getRequest()
-		);
+			delivery.getRequest());
 	}
 
 	// 주문서 미리보기
@@ -33,7 +32,6 @@ public class OrderDeliveryResponse {
 			customer.getNickname(),
 			customer.getPhone(),
 			customer.getAddress(),
-			null
-		);
+			null);
 	}
 }

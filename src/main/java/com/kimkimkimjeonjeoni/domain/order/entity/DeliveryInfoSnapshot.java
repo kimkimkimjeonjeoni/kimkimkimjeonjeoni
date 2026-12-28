@@ -21,7 +21,7 @@ public class DeliveryInfoSnapshot {
 	private String address;
 
 	@Column(name = "delivery_request")
-	private String request;   // 배송 요청사항 (선택)
+	private String request; // 배송 요청사항 (선택)
 
 	private DeliveryInfoSnapshot(String receiverName, String receiverPhone, String address, String request) {
 		this.receiverName = receiverName;

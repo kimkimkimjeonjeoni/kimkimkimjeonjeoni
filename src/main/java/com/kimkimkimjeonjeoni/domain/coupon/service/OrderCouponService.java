@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -57,4 +58,11 @@ public class OrderCouponService {
 		return customerCoupons;
 	}
 
+	// 쿠폰 복구
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void restoreCouponList(Long customerId, Long orderId) {
+		LocalDateTime now = LocalDateTime.now();
+		customerCouponRepository.findAllByCustomerIdAndOrderIdForUpdate(customerId, orderId)
+			.forEach(customerCoupon -> customerCoupon.restore(now));
+	}
 }

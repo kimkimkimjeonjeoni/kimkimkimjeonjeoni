@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.payment.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -26,6 +27,13 @@ public class PaymentService {
 	// 기능 : 주문의 결제 조회
 	public Payment findPaymentByOrderId(Long orderId) {
 		return paymentRepository.findByOrderId(orderId).orElseThrow(
+			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+	}
+
+	// 기능 : 주문의 결제 조회 (비관적 락)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Payment findPaymentByOrderIdForUpdate(Long orderId) {
+		return paymentRepository.findByOrderIdForUpdate(orderId).orElseThrow(
 			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
 	}
 }
