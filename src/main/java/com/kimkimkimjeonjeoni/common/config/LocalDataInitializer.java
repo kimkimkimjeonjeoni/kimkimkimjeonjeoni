@@ -11,7 +11,10 @@ import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.entity.Grade;
+import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
+import com.kimkimkimjeonjeoni.domain.customer.repository.GradeRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +31,7 @@ public class LocalDataInitializer implements ApplicationRunner {
 	// 속성
 	private final AdminRepository adminRepository;
 	private final CustomerRepository customerRepository;
+	private final GradeRepository gradeRepository;
 	private final PasswordEncoder passwordEncoder;
 
 	// 기능
@@ -40,6 +44,17 @@ public class LocalDataInitializer implements ApplicationRunner {
 		createAdmin("cs", "상담관리자", AdminRole.CS);
 		// TODO: 회원가입 API 구현 후 제거
 		createCustomer("customer", "테스트회원");
+		createGrades();
+	}
+
+	// 등급 정책 (WELCOME, SILVER, GOLD)
+	private void createGrades() {
+		if (gradeRepository.count() > 0) {
+			return;
+		}
+		gradeRepository.save(Grade.create(GradeName.WELCOME, 0L, "5% 쿠폰"));
+		gradeRepository.save(Grade.create(GradeName.SILVER, 1_000_000L, "10% 쿠폰"));
+		gradeRepository.save(Grade.create(GradeName.GOLD, 2_000_000L, "20% 쿠폰"));
 	}
 
 	private void createAdmin(String loginId, String name, AdminRole role) {
