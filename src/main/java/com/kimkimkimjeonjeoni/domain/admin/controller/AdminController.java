@@ -39,7 +39,6 @@ public class AdminController {
 
 	// 관리자 본인 비밀번호 변경
 	@PatchMapping("/me/password")
-	@PatchMapping("/password")
 	@AdminLog(action = "ADMIN_MY_PASSWORD_UPDATE", targetType = "ADMIN")
 	public ResponseEntity<ApiResponse<Void>> updatePassword(
 		@AuthenticationPrincipal
