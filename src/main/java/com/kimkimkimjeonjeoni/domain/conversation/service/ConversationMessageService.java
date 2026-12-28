@@ -68,9 +68,10 @@ public class ConversationMessageService {
 		// 비관적 락 조회
 		Conversation conversation = findConversationForUpdateOrThrow(conversationId, userId, sender);
 
+		// TODO: 읽음 처리 API 구현 후 해당 로직 제거 (클라에서 조회, 읽음 처리 API를 별개로 호출)
 		if (before == null) { // 채팅방 메시지 첫 조회시에만 읽음 처리
 			conversation.updateUserLastReadMessageId(sender);
-			// TODO: 토픽 발행. 이후 읽음 처리 API 구현시 같이 변경
+			// TODO: 토픽 발행.
 		}
 
 		Slice<ConversationMessage> slice = messageRepository.findMessageList(
