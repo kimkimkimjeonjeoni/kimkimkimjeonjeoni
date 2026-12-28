@@ -4,9 +4,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
@@ -25,6 +27,7 @@ public class CustomerService {
 
 	private final CustomerRepository customerRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final RefreshTokenRepository refreshTokenRepository;
 
 	// 내 정보 조회
 	public CustomerGetResponse findCustomer(AuthUser authUser) {
@@ -79,6 +82,10 @@ public class CustomerService {
 		customer.updatePassword(newPassword);
 
 		customerRepository.flush();
+
+		// 5. redis에서 refresh token 삭제
+		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
+
 	}
 
 	// 회원 탈퇴
@@ -95,6 +102,9 @@ public class CustomerService {
 
 		// 3. 회원 소프트 삭제
 		customer.remove();
+
+		// 4. redis에서 refresh token 삭제
+		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
 
 	}
 

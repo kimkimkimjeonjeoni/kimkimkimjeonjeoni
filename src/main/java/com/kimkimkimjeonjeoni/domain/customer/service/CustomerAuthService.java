@@ -2,18 +2,23 @@ package com.kimkimkimjeonjeoni.domain.customer.service;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerSignupRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerTokenReissueRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerSignupResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 import jakarta.annotation.PostConstruct;
@@ -21,11 +26,12 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class CustomerAuthService {
 
 	// 속성
 	private final CustomerRepository customerRepository;
+	private final RefreshTokenRepository refreshTokenRepository;
+	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -40,7 +46,6 @@ public class CustomerAuthService {
 	// 기능
 
 	// 회원가입
-	@Transactional
 	public CustomerSignupResponse signup(CustomerSignupRequest request) {
 
 		// 1. 존재하는 id 인지 확인
@@ -85,16 +90,72 @@ public class CustomerAuthService {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
 
+		// + customer 상태 조회 (상태 suspend -> 로그인 불가)
+		validateNotSuspended(customer);
+
 		// 3. password 일치 -> 토큰 발급
 		String accessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
-		// TODO: refresh token redis 저장
 		String refreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
 
-		// 4. 로그인 응답
+		// 4. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.CUSTOMER, customer.getId(), refreshToken);
+
+		// 5. 로그인 응답
 		CustomerLoginResponse response = CustomerLoginResponse.from(customer, accessToken, refreshToken);
 
-		// 5. 반환
+		// 6. 반환
 		return response;
 
+	}
+
+	// 토큰 재발급
+	public CustomerTokenReissueResponse reissueToken(CustomerTokenReissueRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long userId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.CUSTOMER);
+
+		// 2. 존재하는 userId 인지
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// + customer 상태 조회 (상태 suspend -> 재발급 불가)
+		validateNotSuspended(customer);
+
+		// 3. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
+
+		// 4. access token, refresh token 새로 발급
+		String newAccessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
+		String newRefreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
+
+		// 5. refresh token redis 저장
+		refreshTokenRepository.save(UserRole.CUSTOMER, customer.getId(), newRefreshToken);
+
+		// 6. dto 반환
+		CustomerTokenReissueResponse response = CustomerTokenReissueResponse.from(newAccessToken, newRefreshToken);
+
+		return response;
+	}
+
+	// 로그아웃
+	public void logout(CustomerLogoutRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long userId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.CUSTOMER);
+
+		// 2. 존재하는 userId 인지
+		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 3. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
+
+		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
+	}
+
+	private void validateNotSuspended(Customer customer) {
+		if (customer.getStatus() == CustomerStatus.SUSPENDED) {
+			throw new BusinessException(CustomerErrorCode.SUSPENDED_CUSTOMER);
+		}
 	}
 }

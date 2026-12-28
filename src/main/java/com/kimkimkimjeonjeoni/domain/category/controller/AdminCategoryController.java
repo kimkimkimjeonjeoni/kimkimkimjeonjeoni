@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.category.dto.request.CategoryCreateRequest;
 import com.kimkimkimjeonjeoni.domain.category.dto.request.CategoryUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryResponse;
@@ -28,6 +29,7 @@ public class AdminCategoryController {
 	private final CategoryService categoryService;
 
 	@PostMapping
+	@AdminLog(action = "CATEGORY_CREATE", targetType = "CATEGORY", targetIdField = "id")
 	public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(
 		@Valid
 		@RequestBody
@@ -37,6 +39,7 @@ public class AdminCategoryController {
 	}
 
 	@PatchMapping("/{categoryId}")
+	@AdminLog(action = "CATEGORY_UPDATE", targetType = "CATEGORY", targetIdParam = "categoryId")
 	public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(
 		@PathVariable
 		Long categoryId,
@@ -47,6 +50,7 @@ public class AdminCategoryController {
 	}
 
 	@DeleteMapping("/{categoryId}")
+	@AdminLog(action = "CATEGORY_DELETE", targetType = "CATEGORY", targetIdParam = "categoryId")
 	public ResponseEntity<ApiResponse<Void>> removeCategory(
 		@PathVariable
 		Long categoryId) {
