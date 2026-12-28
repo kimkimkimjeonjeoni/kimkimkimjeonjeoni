@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -10,6 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 
@@ -20,9 +23,25 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	// 카테고리에 상품이 있으면 카테고리를 삭제할 수 없다
 	boolean existsByCategoryIdAndDeletedAtIsNull(Long categoryId);
 
+	// 재고 차감이 실패한 이유를 찾을 때 쓴다
+	// 일반 조회는 트랜잭션이 처음 조회한 시점의 상태를 보므로, FOR SHARE 로 최신 상태를 읽는다
+	@Query(value = """
+		select p.id from products p
+		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
+			and not exists (
+				select s.id from sellers s
+				where s.id = p.seller_id and s.status = 'SUSPENDED'
+				for share
+			)
+		for share""", nativeQuery = true)
+	Optional<Long> findApprovedIdForShare(
+		@Param("productId")
+		Long productId);
+
 	Optional<Product> findByIdAndDeletedAtIsNull(Long productId);
 
-	// 상품을 수정하는 곳(셀러 수정, 관리자 심사, 주문의 재고 차감·복구)은 모두 이 조회로 행을 잠근 뒤 수정한다
+	// 상품을 수정하는 곳(셀러 수정, 관리자 심사)은 모두 이 조회로 행을 잠근 뒤 수정한다
+	// 주문의 재고 차감·복구는 decreaseStock, restoreStock 을 쓴다. UPDATE 도 같은 행을 잠그므로 서로 순서대로 처리된다
 	// 잠그지 않으면 셀러가 재고를 덮어쓰는 사이에 주문이 차감한 수량이 사라질 수 있다
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Product p where p.id = :productId and p.deletedAt is null")
@@ -69,4 +88,55 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	int findLikeCountById(
 		@Param("productId")
 		Long productId);
+
+	// 조회한 뒤 계산하지 않고 DB의 최신 재고에서 바로 뺀다. 재고가 부족하거나 판매 중이 아니면 0을 반환한다
+	@Modifying
+	@Query("""
+		update Product p set p.stock = p.stock - :quantity
+		where p.id = :productId and p.stock >= :quantity
+			and p.status = com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus.APPROVED
+			and p.deletedAt is null
+			and not exists (
+				select s.id from Seller s
+				where s.id = p.sellerId
+					and s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED
+			)""")
+	int decreaseStock(
+		@Param("productId")
+		Long productId,
+		@Param("quantity")
+		int quantity);
+
+	// 주문한 뒤에 상품이 삭제되거나 다시 심사 중이어도 취소가 막히지 않도록 상태를 확인하지 않는다
+	@Modifying
+	@Query("update Product p set p.stock = p.stock + :quantity where p.id = :productId")
+	int restoreStock(
+		@Param("productId")
+		Long productId,
+		@Param("quantity")
+		int quantity);
+
+	// 주문 가능한 상품을 브랜드 이름과 함께 조회
+	@Query("""
+			SELECT new com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo(
+					p.id,
+					p.brandId,
+					b.name,
+					p.name,
+					p.price,
+					p.stock,
+					p.thumbnailUrl
+					)
+			FROM Product p
+			JOIN Brand b ON b.id = p.brandId
+			WHERE p.id IN :productIds
+				AND p.status = :status
+				AND p.deletedAt is NULL
+				AND b.deletedAt IS NULL
+		""")
+	List<ProductOrderInfo> findAllOrderInfoByIdWithBrand(
+		@Param("productIds")
+		Collection<Long> productIds,
+		@Param("status")
+		ProductStatus status);
 }

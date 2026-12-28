@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.cart.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +24,14 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 	void deleteAllByCartId(
 		@Param("cartId")
 		Long cartId);
+
+	List<CartItem> findAllByCartIdAndIdInOrderByIdDesc(Long cartId, Collection<Long> ids);
+
+	@Modifying
+	@Query("delete from CartItem ci where ci.cartId = :cartId and ci.id in :cartItemIds")
+	void deleteAllByCartIdAndIdIn(
+		@Param("cartId")
+		Long cartId,
+		@Param("cartItemIds")
+		Collection<Long> cartItemIds);
 }

@@ -13,6 +13,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,8 @@ public class AdminController {
 
 	// 관리자 본인 비밀번호 변경
 	@PatchMapping("/me/password")
+	@PatchMapping("/password")
+	@AdminLog(action = "ADMIN_MY_PASSWORD_UPDATE", targetType = "ADMIN")
 	public ResponseEntity<ApiResponse<Void>> updatePassword(
 		@AuthenticationPrincipal
 		AuthUser authUser,
