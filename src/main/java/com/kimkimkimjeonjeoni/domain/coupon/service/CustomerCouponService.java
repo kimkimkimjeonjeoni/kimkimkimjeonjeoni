@@ -88,4 +88,11 @@ public class CustomerCouponService {
 			.save(CustomerCoupon.create(customerId, coupon, issuedAt));
 		return CouponIssueResponse.from(customerCoupon);
 	}
+
+	// 유효기간이 지난 미사용 쿠폰 만료 처리 (스케줄러가 호출)
+	@Transactional
+	public int expireCoupons() {
+		return customerCouponRepository.expireAll(CustomerCouponStatus.UNUSED, CustomerCouponStatus.EXPIRED,
+			LocalDateTime.now());
+	}
 }
