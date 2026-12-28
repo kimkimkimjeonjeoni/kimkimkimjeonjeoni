@@ -12,16 +12,19 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
@@ -81,6 +84,18 @@ public class CouponService {
 			valueOrDefault(request.getTotalQuantity(), coupon.getTotalQuantity()), issueStartAt, issueEndAt,
 			validStartAt, validEndAt, valueOrDefault(request.getStackable(), coupon.isStackable()));
 		return CouponUpdateResponse.from(coupon);
+	}
+
+	// 플랫폼 쿠폰 발급 중지 (이미 받은 쿠폰은 유효기간까지 쓸 수 있다)
+	// 발급과 동시에 들어올 수 있어서 같은 락으로 잠근다. 중지 뒤 발급 요청은 COUPON-001
+	@Transactional
+	public CouponStatusUpdateResponse updatePlatformCouponStatus(Long couponId, CouponStatusUpdateRequest request) {
+		if (request.getStatus() != CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_STATUS);
+		}
+		Coupon coupon = findPlatformCouponForUpdate(couponId);
+		coupon.stop();
+		return CouponStatusUpdateResponse.from(coupon);
 	}
 
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)

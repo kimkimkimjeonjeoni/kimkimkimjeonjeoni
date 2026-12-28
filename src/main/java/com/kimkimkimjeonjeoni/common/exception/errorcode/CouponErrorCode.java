@@ -28,7 +28,9 @@ public enum CouponErrorCode implements ErrorCode {
 	COUPON_NOT_APPLICABLE("COUPON-017", "해당 상품에 사용할 수 없는 쿠폰입니다.", 400),
 	COUPON_MIN_ORDER_AMOUNT_NOT_MET("COUPON-018", "최소 주문 금액을 충족하지 않는 쿠폰입니다.", 400),
 	COUPON_ALREADY_ISSUING("COUPON-019", "발급이 시작된 쿠폰은 이름, 총수량, 발급 종료 시각만 바꿀 수 있습니다.", 409),
-	INVALID_TOTAL_QUANTITY("COUPON-020", "총수량은 발급된 수량보다 적을 수 없습니다.", 400);
+	INVALID_TOTAL_QUANTITY("COUPON-020", "총수량은 발급된 수량보다 적을 수 없습니다.", 400),
+	COUPON_ALREADY_STOPPED("COUPON-021", "이미 발급이 중지된 쿠폰입니다.", 409),
+	INVALID_COUPON_STATUS("COUPON-022", "쿠폰 상태는 발급 중지(STOPPED)로만 바꿀 수 있습니다.", 400);
 
 	private final String code;
 	private final String message;

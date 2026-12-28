@@ -19,9 +19,11 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.service.CouponService;
 
@@ -63,5 +65,16 @@ public class AdminCouponController {
 		@RequestBody
 		CouponUpdateRequest request) {
 		return ResponseEntity.ok(ApiResponse.ok(couponService.updatePlatformCoupon(couponId, request)));
+	}
+
+	@AdminLog(action = "COUPON_STOP", targetType = "COUPON", targetIdParam = "couponId")
+	@PatchMapping("/{couponId}/status")
+	public ResponseEntity<ApiResponse<CouponStatusUpdateResponse>> updateCouponStatus(
+		@PathVariable
+		Long couponId,
+		@Valid
+		@RequestBody
+		CouponStatusUpdateRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok(couponService.updatePlatformCouponStatus(couponId, request)));
 	}
 }

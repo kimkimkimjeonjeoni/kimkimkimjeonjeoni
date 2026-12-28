@@ -157,6 +157,9 @@ public class Coupon {
 
 	// 발급 중지 (ACTIVE → STOPPED)
 	public void stop() {
+		if (status == CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_STOPPED);
+		}
 		status = CouponStatus.STOPPED;
 	}
 
