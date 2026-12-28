@@ -1,8 +1,10 @@
 package com.kimkimkimjeonjeoni.domain.claim.service;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +22,9 @@ public class ClaimService {
 	private final ClaimItemRepository claimItemRepository;
 
 	// 진행 중인 클레임
-	private static final Set<ClaimStatus> ACTIVE_STATUSES = Set.of(ClaimStatus.REQUESTED, ClaimStatus.APPROVED,
-		ClaimStatus.PICKING_UP, ClaimStatus.INSPECTING);
+	private static final Set<ClaimStatus> ACTIVE_STATUSES = Arrays.stream(ClaimStatus.values())
+		.filter(ClaimStatus::isActive)
+		.collect(Collectors.toUnmodifiableSet());
 
 	// 기능 : 주문 상품에 진행 중인 클레임 있는지
 	public boolean hasActiveClaim(Long orderItemId) {

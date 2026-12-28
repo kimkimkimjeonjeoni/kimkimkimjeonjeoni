@@ -29,12 +29,13 @@ import lombok.NoArgsConstructor;
 @Getter
 @Table(name = "order_items", indexes = {
 	@Index(name = "idx_oi_order_id", columnList = "order_id"),
-	@Index(name = "idx_oi_brand_id", columnList = "brand_id")
+	@Index(name = "idx_oi_brand_id", columnList = "brand_id"),
+	@Index(name = "idx_oi_status_delivered", columnList = "status, delivered_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem {
 
-	private static final int RETURN_PERIOD_DAYS = 7;
+	public static final int RETURN_PERIOD_DAYS = 7;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -116,6 +117,10 @@ public class OrderItem {
 		return status.canTransitionTo(OrderItemStatus.CONFIRMED);
 	}
 
+	public boolean isAutoConfirmable(LocalDateTime deadline) {
+		return isConfirmable() && deliveredAt != null && deliveredAt.isBefore(deadline);
+	}
+
 	public boolean isReturnable() {
 		return status.canTransitionTo(OrderItemStatus.RETURNED)
 			&& deliveredAt != null
@@ -131,9 +136,7 @@ public class OrderItem {
 
 	// 주문 상품 취소
 	public void markCancelled() {
-		if (!isCancellable()) {
-			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
-		}
+		validateTransition(OrderItemStatus.CANCELLED);
 		this.status = OrderItemStatus.CANCELLED;
 	}
 

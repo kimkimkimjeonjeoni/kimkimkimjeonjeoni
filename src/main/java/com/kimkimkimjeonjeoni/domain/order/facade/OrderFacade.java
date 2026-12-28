@@ -150,7 +150,7 @@ public class OrderFacade {
 	public OrderItemConfirmResponse confirmOrderItem(Long customerId, Long orderId, Long orderItemId) {
 
 		// 1. 본인 주문 잠금
-		Order order = orderService.findOrderForUpdate(customerId, orderId);
+		Order order = orderService.findMyOrderForUpdate(customerId, orderId);
 
 		// 2. 주문 상품 조회
 		OrderItem orderItem = orderService.findOrderItem(order.getId(), orderItemId);

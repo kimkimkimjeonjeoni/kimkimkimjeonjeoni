@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.LockModeType;
@@ -45,4 +46,27 @@ public interface OrderRepository extends JpaRepository<Order, Long>, OrderCustom
 		Long orderId,
 		@Param("customerId")
 		Long customerId);
+
+	// 주문 잠금 조회
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT o FROM Order o WHERE o.id = :orderId")
+	Optional<Order> findByIdForUpdate(
+		@Param("orderId")
+		Long orderId);
+
+	// 자동 구매 확정 대상 주문 ID
+	@Query("""
+			SELECT DISTINCT oi.orderId
+			FROM OrderItem oi
+			WHERE oi.status = :status AND oi.deliveredAt < :deadline AND oi.orderId > :lastOrderId
+			ORDER BY oi.orderId
+		""")
+	List<Long> findAutoConfirmOrderIdList(
+		@Param("status")
+		OrderItemStatus status,
+		@Param("deadline")
+		LocalDateTime deadline,
+		@Param("lastOrderId")
+		Long lastOrderId,
+		Limit limit);
 }
