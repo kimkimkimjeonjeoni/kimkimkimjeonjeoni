@@ -87,6 +87,29 @@ class OrderControllerTest {
 		then(orderFacade).shouldHaveNoInteractions();
 	}
 
+	@Test
+	@DisplayName("주문 목록의 페이지는 0부터 시작하고, 생략하면 첫 페이지를 조회한다")
+	void findOrderList_pageStartsFromZero() throws Exception {
+		mockMvc.perform(get("/customer/orders").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isOk());
+		mockMvc.perform(get("/customer/orders").param("page", "1").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isOk());
+
+		then(orderFacade).should()
+			.findOrderList(eq(CUSTOMER_ID), argThat(request -> request.toPageable().getOffset() == 0));
+		then(orderFacade).should()
+			.findOrderList(eq(CUSTOMER_ID), argThat(request -> request.toPageable().getOffset() == 10));
+	}
+
+	@Test
+	@DisplayName("주문 목록의 페이지가 음수이면 400을 반환한다")
+	void findOrderList_negativePage_returns400() throws Exception {
+		mockMvc.perform(get("/customer/orders").param("page", "-1").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isBadRequest());
+
+		then(orderFacade).shouldHaveNoInteractions();
+	}
+
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다
 	private RequestPostProcessor loginAs(Long userId, UserRole role) {
 		AuthUser authUser = new AuthUser(userId, role, null);
