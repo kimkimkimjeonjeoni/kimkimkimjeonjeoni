@@ -37,7 +37,7 @@ import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketUserType;
 /**
  * STOMP 인증 인터셉터 테스트
  *
- * <p> 요청 종류별 인증 통과·차단과 연결 종료 예약을 검증 (토큰은 JwtFixture, 세션 관리자는 mock)
+ * <p> 요청 종류별 인증 통과·차단과 연결 종료 예약(JWT 만료시)을 검증 (토큰 : JwtFixture, 세션 관리자 : mock)
  */
 @ExtendWith(MockitoExtension.class)
 class StompAuthInterceptorTest {
@@ -74,7 +74,6 @@ class StompAuthInterceptorTest {
 	void allowHeartbeat() {
 		Message<byte[]> message = heartbeat();
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-		verifyNoInteractions(sessionManager);
 	}
 
 	@DisplayName("DISCONNECT일 경우 통과한다")
@@ -82,7 +81,6 @@ class StompAuthInterceptorTest {
 	void allowDisconnect() {
 		Message<byte[]> message = message(StompCommand.DISCONNECT, null);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-		verifyNoInteractions(sessionManager);
 	}
 
 	// --------------- CONNECT, STOMP ----------------
@@ -104,7 +102,7 @@ class StompAuthInterceptorTest {
 		verify(sessionManager).scheduleClose(SESSION_ID, expirationOf(authorization));
 	}
 
-	@DisplayName("인증이 실패하면 연결 종료를 예약하고 예외를 던진다")
+	@DisplayName("인증이 실패하면 예외를 던진다")
 	@ParameterizedTest
 	@FieldSource("FAILED_AUTHORIZATIONS")
 	void throwWhenAuthenticationFailed(String authorization, ErrorCode code) {
@@ -114,9 +112,6 @@ class StompAuthInterceptorTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(code);
-		verify(sessionManager).scheduleClose(eq(SESSION_ID),
-			// 실제 지연(3초)을 조정해도 깨지지 않게 넓게 10초로 설정
-			argThat(closeAt -> closeAt.isBefore(Instant.now().plusSeconds(10))));
 	}
 
 	// --------------- 그 외 command ----------------
@@ -126,12 +121,10 @@ class StompAuthInterceptorTest {
 	@EnumSource(value = StompCommand.class, names = {"SEND", "SUBSCRIBE", "UNSUBSCRIBE"})
 	void allowAuthenticatedRequest(StompCommand command) {
 		Message<byte[]> message = authenticatedMessage(command);
-
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-		verifyNoInteractions(sessionManager); // sessionManager 사용 안 했는지 확인
 	}
 
-	@DisplayName("인증 객체가 없으면 연결 종료를 예약하고 예외를 던진다")
+	@DisplayName("인증 객체가 없으면 예외를 던진다")
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = StompCommand.class, names = {"SEND", "SUBSCRIBE", "UNSUBSCRIBE"})
 	void throwWhenUnauthenticated(StompCommand command) {
@@ -141,9 +134,6 @@ class StompAuthInterceptorTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(AuthErrorCode.UNAUTHORIZED);
-		verify(sessionManager).scheduleClose(eq(SESSION_ID),
-			// 실제 지연(3초)을 조정해도 깨지지 않게 넓게 10초로 설정
-			argThat(closeAt -> closeAt.isBefore(Instant.now().plusSeconds(10))));
 	}
 
 	// 인증 안 된 메시지 생성
