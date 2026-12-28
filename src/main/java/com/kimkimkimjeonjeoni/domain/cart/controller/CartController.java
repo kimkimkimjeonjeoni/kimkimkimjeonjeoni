@@ -92,6 +92,7 @@ public class CartController {
 		AuthUser authUser,
 		@PathVariable
 		Long cartItemId,
+		@Valid
 		@RequestBody
 		CartItemCouponUpdateRequest request) {
 		CartItemResponse response = cartService.updateCartItemCoupon(authUser.getId(), cartItemId, request);

@@ -16,8 +16,8 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
-import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
+import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCreateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.response.CartItemDetailResponse;
@@ -99,7 +99,7 @@ public class CartService {
 	}
 
 	// 수량 변경
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CartItemResponse updateCartItemQuantity(Long customerId, Long cartItemId, CartItemUpdateRequest request) {
 		CartItem cartItem = findCartItem(customerId, cartItemId);
 		Product product = productRepository
@@ -112,7 +112,7 @@ public class CartService {
 	}
 
 	// 장바구니 상품 삭제
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public void removeCartItem(Long customerId, Long cartItemId) {
 		cartItemRepository.delete(findCartItem(customerId, cartItemId));
 	}
@@ -151,12 +151,11 @@ public class CartService {
 
 		cartItem.updateCoupon(request.getMemberCouponId());
 		return CartItemResponse.from(cartItem);
-
 	}
 
-	// 본인 장바구니의 상품만 조회, 남의 상품이면 404
+	// 본인 장바구니의 상품만 조회, 남의 상품이면 404 (동시 변경을 막기 위해 장바구니를 잠근다)
 	private CartItem findCartItem(Long customerId, Long cartItemId) {
-		return cartRepository.findByCustomerId(customerId)
+		return cartRepository.findByCustomerIdForUpdate(customerId)
 			.flatMap(cart -> cartItemRepository.findByIdAndCartId(cartItemId, cart.getId()))
 			.orElseThrow(() -> new BusinessException(CartErrorCode.CART_ITEM_NOT_FOUND));
 	}
