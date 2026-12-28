@@ -21,9 +21,10 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * STOMP 에러 핸들러
  *
- * <p> 인터셉터 등에서 인증/인가, 메시지 처리 중 발생한 예외를 Error 프레임으로 변환
- * <br> ErrorCode 기반으로 StompErrorBody를 생성 후 JSON 직렬화하여 반환
- * <br> 비즈니스 예외 / 서버 예외 처리로 분기. 예외 모두 로그로 기록
+ * <p> 인터셉터 등에서 인증/인가, 메시지 처리 중 발생한 예외를 ERROR 프레임으로 변환
+ * <br> ErrorCode 기반으로 StompError를 생성 후 JSON 직렬화하여 반환
+ *
+ * <p> ERROR 프레임 전송 시 StompSubProtocolHandler가 해당 세션 연결 끊음
  */
 @Slf4j
 @Component
@@ -40,7 +41,7 @@ public class StompErrorHandler extends StompSubProtocolErrorHandler {
 		StompHeaderAccessor clientHeaderAccessor) {
 
 		String sessionId = (clientHeaderAccessor != null) ? clientHeaderAccessor.getSessionId() : null;
-		StompErrorBody body = toErrorBody(cause, sessionId);
+		StompError body = toErrorBody(cause, sessionId);
 
 		errorHeaderAccessor.setMessage(body.getCode()); // 클라에서 헤더로 바로 확인 가능
 		errorHeaderAccessor.setContentType(MimeTypeUtils.APPLICATION_JSON);
@@ -49,17 +50,18 @@ public class StompErrorHandler extends StompSubProtocolErrorHandler {
 			errorHeaderAccessor.getMessageHeaders());
 	}
 
-	private StompErrorBody toErrorBody(Throwable cause, String sessionId) {
+	// TODO : 요청 프레임 형식 오류의 경우 따로 빼서 클라 오류 처리 (현재: 서버 내부 오류로 처리되고 DISCONNECT)
+	private StompError toErrorBody(Throwable cause, String sessionId) {
 		Optional<BusinessException> businessException = getBusinessException(cause);
 
 		if (businessException.isEmpty()) {
 			log.error("STOMP 서버 내부 오류. sessionId={}", sessionId, cause);
-			return StompErrorBody.from(CommonErrorCode.INTERNAL_SERVER_ERROR);
+			return StompError.from(CommonErrorCode.INTERNAL_SERVER_ERROR);
 		}
 
 		ErrorCode code = businessException.get().getErrorCode();
 		log.warn("STOMP 클라이언트 오류. sessionId={}, code={}", sessionId, code.getCode());
-		return StompErrorBody.from(code);
+		return StompError.from(code);
 	}
 
 	// 채널이 예외를 MessageDeliveryException으로 래핑하므로 cause를 따라가며 비즈니스 예외 찾음
