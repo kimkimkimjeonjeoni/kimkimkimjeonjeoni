@@ -8,7 +8,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.seller.service.SellerAuthService;
 
@@ -29,5 +31,17 @@ public class SellerAuthController {
 		SellerSignupRequest request) {
 		SellerSignupResponse response = sellerAuthService.signup(request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.created(response));
+	}
+
+	// 셀러 로그인
+	@PostMapping("/login")
+	public ResponseEntity<ApiResponse<SellerLoginResponse>> login(
+		@Valid
+		@RequestBody
+		SellerLoginRequest request) {
+
+		SellerLoginResponse response = sellerAuthService.login(request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }

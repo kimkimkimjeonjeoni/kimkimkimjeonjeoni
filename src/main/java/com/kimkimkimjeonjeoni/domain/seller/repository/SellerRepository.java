@@ -18,6 +18,8 @@ public interface SellerRepository extends JpaRepository<Seller, Long> {
 
 	Page<Seller> findAllByStatus(SellerStatus status, Pageable pageable);
 
+	Optional<Seller> findByLoginId(String loginId);
+
 	boolean existsByLoginId(String loginId);
 
 	boolean existsByEmail(String email);
