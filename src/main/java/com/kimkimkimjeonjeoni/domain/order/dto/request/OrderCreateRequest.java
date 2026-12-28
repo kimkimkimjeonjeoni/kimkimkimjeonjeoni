@@ -37,7 +37,6 @@ public class OrderCreateRequest {
 	@Size(max = 50, message = "수령인 이름은 50자 이하로 입력해주세요.")
 	private String receiverName;
 
-	// 비어 있으면 회원 전화번호를 사용하므로 빈 값도 허용
 	@Pattern(regexp = "^\\s*$|^010-\\d{4}-\\d{4}$", message = "전화번호는 010-1234-5678 형식으로 입력해야 합니다.")
 	private String receiverPhone;
 

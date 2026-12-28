@@ -122,6 +122,13 @@ public class OrderItem {
 			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
 	}
 
+	// 주문 상품 구매 확정 (배송 완료, 이후 반품 불가)
+	public void confirm(LocalDateTime now) {
+		validateTransition(OrderItemStatus.CONFIRMED);
+		this.status = OrderItemStatus.CONFIRMED;
+		this.confirmedAt = now;
+	}
+
 	// 주문 상품 취소
 	public void markCancelled() {
 		if (!isCancellable()) {
@@ -141,6 +148,12 @@ public class OrderItem {
 		}
 		if (sellerDiscountAmount < 0 || platformDiscountAmount < 0 || getDiscountAmount() > getProductAmount()) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+
+	private void validateTransition(OrderItemStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
 		}
 	}
 }
