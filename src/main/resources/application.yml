@@ -8,9 +8,22 @@ spring:
     hikari:
       # 다른 트랜잭션이 잠근 행을 기다리는 시간을 3초로 줄인다. MySQL 기본값은 50초라, 락이 밀리면 DB 연결이 금방 바닥난다.
       connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
+  jackson:
+    datatype:
+      enum:
+        # 요청 본문의 enum에 숫자를 보내면 순서(ordinal)로 해석하지 않고 400으로 거절한다.
+        fail-on-numbers-for-enums: true
   jpa:
     # 화면(View) 렌더링까지 DB 연결을 붙잡고 있지 않도록 끈다.
     open-in-view: false
+  cache:
+    # 검색 v2 캐시 저장소: caffeine(서버 메모리) 또는 redis(여러 서버가 함께 사용)
+    type: redis
+  data:
+    redis:
+      # Redis가 응답하지 않을 때 요청이 기본값(60초)만큼 멈춰 있지 않도록 한다.
+      timeout: 2s
+      connect-timeout: 2s
   servlet:
     multipart:
       max-file-size: 10MB
