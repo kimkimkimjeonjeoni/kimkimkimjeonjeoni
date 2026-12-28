@@ -37,7 +37,9 @@ public class SecurityConfig {
 	public static final String[] PUBLIC_GET_URLS = {
 		"/v1/products/search", "/v2/products/search",
 		"/search/popular-keywords", "/products", "/products/*", "/products/*/reviews",
-		"/brands", "/brands/*"
+		"/brands", "/brands/*",
+		// ALB가 서버 상태를 확인하는 주소 (다른 actuator 주소는 열지 않는다)
+		"/actuator/health"
 	};
 
 	private final JwtUtil jwtUtil;
