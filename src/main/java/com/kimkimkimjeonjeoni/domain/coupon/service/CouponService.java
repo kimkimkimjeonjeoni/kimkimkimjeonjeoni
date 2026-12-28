@@ -77,6 +77,9 @@ public class CouponService {
 		LocalDateTime validEndAt = valueOrDefault(request.getValidEndAt(), coupon.getValidEndAt());
 		validateDiscountValue(discountType, discountValue);
 		validateCouponPeriod(issueStartAt, issueEndAt, validStartAt, validEndAt);
+		// 등록된 선착순 이벤트가 있으면, 오픈 시각이 바뀐 발급 기간 안에 있어야 한다
+		couponEventRepository.findByCouponId(couponId)
+			.ifPresent(event -> validateOpenAt(event.getOpenAt(), issueStartAt, issueEndAt));
 
 		coupon.update(valueOrDefault(request.getName(), coupon.getName()), discountType, discountValue,
 			valueOrDefault(request.getMaxDiscountAmount(), coupon.getMaxDiscountAmount()),
@@ -101,7 +104,8 @@ public class CouponService {
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)
 	@Transactional
 	public CouponEventCreateResponse createCouponEvent(Long adminId, CouponEventCreateRequest request) {
-		Coupon coupon = couponRepository.findById(request.getCouponId())
+		// 쿠폰 수정과 같은 락으로 잠가서, 발급 기간을 확인하는 사이에 기간이 바뀌지 않게 한다
+		Coupon coupon = couponRepository.findByIdForUpdate(request.getCouponId())
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
 
 		if (coupon.getIssueType() != CouponIssueType.PLATFORM) {
@@ -110,10 +114,7 @@ public class CouponService {
 		if (couponEventRepository.existsByCouponId(coupon.getId())) {
 			throw new BusinessException(CouponErrorCode.COUPON_EVENT_ALREADY_EXISTS);
 		}
-		if (request.getOpenAt().isBefore(coupon.getIssueStartAt())
-			|| request.getOpenAt().isAfter(coupon.getIssueEndAt())) {
-			throw new BusinessException(CouponErrorCode.INVALID_COUPON_EVENT_OPEN_AT);
-		}
+		validateOpenAt(request.getOpenAt(), coupon.getIssueStartAt(), coupon.getIssueEndAt());
 
 		CouponEvent couponEvent = CouponEvent.create(coupon, request.getName(), request.getOpenAt(), adminId);
 		return CouponEventCreateResponse.from(couponEventRepository.save(couponEvent));
@@ -142,6 +143,13 @@ public class CouponService {
 		if (!issueStartAt.isBefore(issueEndAt) || !validStartAt.isBefore(validEndAt)
 			|| issueEndAt.isAfter(validEndAt)) {
 			throw new BusinessException(CouponErrorCode.INVALID_COUPON_PERIOD);
+		}
+	}
+
+	// 선착순 이벤트 오픈 시각은 쿠폰 발급 기간 안이어야 한다
+	private void validateOpenAt(LocalDateTime openAt, LocalDateTime issueStartAt, LocalDateTime issueEndAt) {
+		if (openAt.isBefore(issueStartAt) || openAt.isAfter(issueEndAt)) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_EVENT_OPEN_AT);
 		}
 	}
 
