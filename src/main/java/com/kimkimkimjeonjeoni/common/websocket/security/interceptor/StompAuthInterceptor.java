@@ -3,7 +3,6 @@ package com.kimkimkimjeonjeoni.common.websocket.security.interceptor;
 import static org.springframework.messaging.simp.stomp.StompCommand.*;
 
 import java.time.Duration;
-import java.time.Instant;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -31,10 +30,12 @@ import lombok.RequiredArgsConstructor;
  * STOMP 인증 인터셉터 (2)
  *
  * <p> CONNECT, STOMP일 경우, 인증을 수행하여 인증 객체를 웹 소켓 세션에 저장
- * <br> - 인증 실패할 경우 세션 닫음
  *
  * <p> CONNECT, STOMP, DISCONNECT 외의 모든 요청에 인증 객체가 존재하는지 확인
- * <br> - 인증 정보 없을 경우 세션 닫음
+ *
+ * <p> 예외들은 모두 StompSubProtocolHandler에서 에러 프레임으로 전송한 뒤 해당 세션을 끊음 (DISCONNECT)
+ * <br> -> 이는 (프레임 해석 ~ 인바운드 채널 인터셉터) 모든 구간에 적용
+ * <br> 토큰 만료의 경우, 구독이 계속 살아있을 수 있기에 스케줄러를 통해 만료 시각에 해당 세션도 끊음 (DISCONNECT)
  */
 @Component
 @RequiredArgsConstructor
@@ -60,19 +61,14 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 			return message;
 		}
 
+		// 연결 요청일 때 인증 수행
 		if (accessor.getCommand() == CONNECT || accessor.getCommand() == STOMP) {
-			try {
-				authenticate(accessor);
-			} catch (Exception e) {
-				closeAfterAuthFailure(accessor); // 인증 실패시 연결 제거
-				throw e;
-			}
+			authenticate(accessor);
 			return message;
 		}
 
 		// 나머지 요청들에 대해 인증 정보 확인
 		if (accessor.getUser() == null) {
-			closeAfterAuthFailure(accessor); // 인증 정보 없을 경우 연결 제거
 			throw new BusinessException(AuthErrorCode.UNAUTHORIZED);
 		}
 
@@ -110,9 +106,5 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 		Long id = Long.parseLong(claims.getSubject());
 		WebSocketUserType userType = WebSocketUserType.from(jwtUtil.getUserRole(claims));
 		return new WebSocketAuthUser(id, userType);
-	}
-
-	private void closeAfterAuthFailure(StompHeaderAccessor accessor) {
-		sessionManager.scheduleClose(accessor.getSessionId(), Instant.now().plus(AUTH_FAILURE_CLOSE_DELAY));
 	}
 }
