@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCustomerStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerListGetResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
@@ -87,6 +89,19 @@ public class AdminController {
 		int page) {
 		PageResponse<AdminCustomerListGetResponse> response = adminService.findCustomerList(keyword, grade, direction,
 			page);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 관리자 회원 상태 변경
+	@PatchMapping("/customers/{customerId}")
+	public ResponseEntity<ApiResponse<AdminCustomerStatusUpdateResponse>> updateCustomerStatus(
+		@PathVariable
+		Long customerId,
+		@Valid
+		@RequestBody
+		AdminCustomerStatusUpdateRequest request) {
+		AdminCustomerStatusUpdateResponse response = adminService.updateCustomerStatus(customerId, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

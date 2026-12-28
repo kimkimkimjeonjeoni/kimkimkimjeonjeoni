@@ -16,6 +16,7 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCreateRequest;
+import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCustomerStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordResetRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminRoleUpdateRequest;
@@ -23,6 +24,7 @@ import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCreateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerListGetResponse;
+import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetListResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminGetResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
@@ -242,6 +244,29 @@ public class AdminService {
 
 		// 4. 공통 페이지 응답으로 감쌈
 		PageResponse<AdminCustomerListGetResponse> response = PageResponse.from(responsePage);
+
+		return response;
+	}
+
+	// 관리자 회원 상태 변경
+	@Transactional
+	public AdminCustomerStatusUpdateResponse updateCustomerStatus(Long customerId,
+		AdminCustomerStatusUpdateRequest request) {
+
+		// 1. customerid가 존재하는지
+		Customer customer = customerRepository.findById(customerId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 2. customer status == request의 status 같으면 에러
+		if (customer.getStatus() == request.getStatus()) {
+			throw new BusinessException(CustomerErrorCode.SAME_AS_CURRENT_STATUS);
+		}
+
+		// 3. 변경 및 저장
+		customer.updateStatus(request.getStatus());
+
+		// 4. dto 변환
+		AdminCustomerStatusUpdateResponse response = AdminCustomerStatusUpdateResponse.from(customer);
 
 		return response;
 	}

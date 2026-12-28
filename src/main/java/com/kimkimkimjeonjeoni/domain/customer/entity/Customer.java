@@ -117,4 +117,8 @@ public class Customer {
 	public void remove() {
 		this.deletedAt = LocalDateTime.now();
 	}
+
+	public void updateStatus(CustomerStatus status) {
+		this.status = status;
+	}
 }
