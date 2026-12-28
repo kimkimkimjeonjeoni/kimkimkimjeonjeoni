@@ -4,9 +4,15 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +36,8 @@ import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 @SpringBootTest(classes = PopularCategoryService.class, properties = "spring.data.redis.database=15")
 @ImportAutoConfiguration(DataRedisAutoConfiguration.class)
 class PopularCategoryServiceTest {
+
+	private static final int THREAD_COUNT = 30;
 
 	@Autowired
 	private PopularCategoryService popularCategoryService;
@@ -102,6 +110,31 @@ class PopularCategoryServiceTest {
 
 		String rankingKey = redisTemplate.keys("popularCategory:ranking:*").iterator().next();
 		assertThat(redisTemplate.opsForZSet().score(rankingKey, "1")).isEqualTo(2);
+	}
+
+	@Test
+	@DisplayName("같은 사람이 같은 카테고리를 동시에 여러 번 봐도 한 번만 센다")
+	void createViewRecord_sameViewerConcurrently_countsOnce() throws Exception {
+		CyclicBarrier barrier = new CyclicBarrier(THREAD_COUNT);
+		ExecutorService executor = Executors.newFixedThreadPool(THREAD_COUNT);
+		try {
+			List<Future<?>> futures = new ArrayList<>();
+			for (int i = 0; i < THREAD_COUNT; i++) {
+				futures.add(executor.submit(() -> {
+					barrier.await(10, TimeUnit.SECONDS);
+					popularCategoryService.createViewRecord(1L, "CUSTOMER:1");
+					return null;
+				}));
+			}
+			for (Future<?> future : futures) {
+				future.get(20, TimeUnit.SECONDS);
+			}
+		} finally {
+			executor.shutdownNow();
+		}
+
+		String rankingKey = redisTemplate.keys("popularCategory:ranking:*").iterator().next();
+		assertThat(redisTemplate.opsForZSet().score(rankingKey, "1")).isEqualTo(1);
 	}
 
 	@Test
