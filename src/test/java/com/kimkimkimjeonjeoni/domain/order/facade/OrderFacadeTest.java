@@ -387,7 +387,8 @@ class OrderFacadeTest {
 		long paymentAmount = PRICE * 3 + DELIVERY_FEE;
 
 		// when
-		OrderCreateResponse response = orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(paymentAmount));
+		OrderCreateResponse response = orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY,
+			createRequest(paymentAmount));
 
 		// then
 		assertThat(response.getOrderId()).isEqualTo(ORDER_ID);
@@ -404,7 +405,8 @@ class OrderFacadeTest {
 		addItem(1L, null, 1, 2);
 
 		// when & then
-		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(PRICE * 2 + DELIVERY_FEE)),
+		assertErrorCode(
+			() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(PRICE * 2 + DELIVERY_FEE)),
 			OrderErrorCode.INSUFFICIENT_STOCK);
 		then(orderRepository).should(never()).save(any());
 		then(productRepository).shouldHaveNoInteractions();
@@ -422,7 +424,8 @@ class OrderFacadeTest {
 		OrderCreateRequest request = createRequest(PRICE - DISCOUNT + DELIVERY_FEE, chooseCoupon(1L, COUPON_ID));
 
 		// when & then
-		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, request), ProductErrorCode.PRODUCT_OUT_OF_STOCK);
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, request),
+			ProductErrorCode.PRODUCT_OUT_OF_STOCK);
 		assertThat(coupons.get(COUPON_ID).getStatus()).isEqualTo(CustomerCouponStatus.UNUSED);
 		then(paymentRepository).shouldHaveNoInteractions();
 	}
