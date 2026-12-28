@@ -56,7 +56,7 @@ public class Product {
 	@Column(columnDefinition = "TEXT")
 	private String description;
 
-	// 주문 시 차감은 비관적 락으로 행을 잠근 뒤 처리한다
+	// 주문 시 차감은 조건부 UPDATE(ProductRepository.decreaseStock)로 처리한다
 	@Column(nullable = false)
 	private int stock;
 

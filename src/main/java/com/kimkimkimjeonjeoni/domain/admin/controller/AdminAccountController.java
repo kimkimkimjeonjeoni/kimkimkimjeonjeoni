@@ -26,6 +26,7 @@ import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminRoleUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -44,6 +45,7 @@ public class AdminAccountController {
 
 	// 관리자 계정 생성 (super)
 	@PostMapping
+	@AdminLog(action = "ADMIN_CREATE", targetType = "ADMIN", targetIdField = "adminId")
 	public ResponseEntity<ApiResponse<AdminCreateResponse>> createAdmin(
 		@Valid
 		@RequestBody
@@ -56,6 +58,7 @@ public class AdminAccountController {
 
 	// 관리자 비밀번호 초기화
 	@PostMapping("/{adminId}/password-reset")
+	@AdminLog(action = "ADMIN_PASSWORD_RESET", targetType = "ADMIN", targetIdParam = "adminId")
 	public ResponseEntity<ApiResponse<Void>> resetPassword(
 		@AuthenticationPrincipal
 		AuthUser authUser,
@@ -87,6 +90,7 @@ public class AdminAccountController {
 
 	// 관리자 권한 변경
 	@PatchMapping("/{adminId}/role")
+	@AdminLog(action = "ADMIN_ROLE_UPDATE", targetType = "ADMIN", targetIdParam = "adminId")
 	public ResponseEntity<ApiResponse<AdminRoleUpdateResponse>> updateRole(
 		@AuthenticationPrincipal
 		AuthUser authUser,
@@ -101,6 +105,7 @@ public class AdminAccountController {
 
 	// 관리자 활성/ 비활성
 	@PatchMapping("/{adminId}/status")
+	@AdminLog(action = "ADMIN_STATUS_UPDATE", targetType = "ADMIN", targetIdParam = "adminId")
 	public ResponseEntity<ApiResponse<AdminStatusUpdateResponse>> updateStatus(
 		@AuthenticationPrincipal
 		AuthUser authUser,
