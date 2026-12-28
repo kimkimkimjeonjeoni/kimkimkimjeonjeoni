@@ -11,10 +11,11 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ClaimReasonType {
-	CHANGE_OF_MIND(true),
-	DEFECT(false),
-	WRONG_ITEM(false),
-	OTHER(true);
+	CHANGE_OF_MIND(true, false),
+	DEFECT(false, false),
+	WRONG_ITEM(false, false),
+	OTHER(true, true);
 
 	private final boolean buyerFault;
+	private final boolean reasonRequired;
 }
