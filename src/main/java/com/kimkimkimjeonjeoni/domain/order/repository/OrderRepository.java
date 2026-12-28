@@ -6,15 +6,20 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
-public interface OrderRepository extends JpaRepository<Order, Long> {
+import jakarta.persistence.LockModeType;
+
+public interface OrderRepository extends JpaRepository<Order, Long>, OrderCustomRepository {
 
 	Optional<Order> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
+
+	Optional<Order> findByIdAndCustomerId(Long orderId, Long customerId);
 
 	@Query("""
 		SELECT o.id FROM Order o
@@ -27,4 +32,17 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 		@Param("deadline")
 		LocalDateTime deadline,
 		Limit limit);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		SELECT o
+		FROM Order o
+		WHERE o.id = :orderId
+			AND o.customerId = :customerId
+		""")
+	Optional<Order> findByIdAndCustomerIdForUpdate(
+		@Param("orderId")
+		Long orderId,
+		@Param("customerId")
+		Long customerId);
 }

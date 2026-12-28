@@ -1,0 +1,45 @@
+package com.kimkimkimjeonjeoni.domain.order.dto.response;
+
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@JsonPropertyOrder({"orderItemId", "quantity", "productAmount", "discountAmount", "paymentAmount", "status",
+	"product", "cancellable", "returnable", "confirmable"})
+public class OrderDetailItemResponse {
+
+	private final Long orderItemId;
+
+	private final OrderProductResponse product;
+
+	private final int quantity;
+	private final long productAmount;
+	private final long discountAmount;
+	private final long paymentAmount;
+	private final OrderItemStatus status;
+
+	private final boolean cancellable;
+	private final boolean returnable;
+	private final boolean confirmable;
+
+	public static OrderDetailItemResponse of(OrderItem item, Order order, boolean hasActiveClaim) {
+		return new OrderDetailItemResponse(
+			item.getId(),
+			OrderProductResponse.from(item.getProduct()),
+			item.getQuantity(),
+			item.getProductAmount(),
+			item.getDiscountAmount(),
+			item.getPaymentAmount(),
+			item.getStatus(),
+			!hasActiveClaim && order.isPaid() && item.isCancellable(),
+			!hasActiveClaim && item.isReturnable(),
+			!hasActiveClaim && item.isConfirmable());
+	}
+}
