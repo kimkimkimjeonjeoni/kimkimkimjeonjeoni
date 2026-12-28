@@ -6,6 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 
 import jakarta.persistence.Column;
@@ -61,6 +62,10 @@ public class Customer {
 	@Column(nullable = false)
 	private long totalPurchaseAmount;
 
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CustomerStatus status;
+
 	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
@@ -73,7 +78,7 @@ public class Customer {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Customer(String loginId, String password, String nickname, String email, String phone, String address,
-		String profileImageUrl, GradeName grade, long totalPurchaseAmount) {
+		String profileImageUrl, GradeName grade, long totalPurchaseAmount, CustomerStatus status) {
 		this.loginId = loginId;
 		this.password = password;
 		this.nickname = nickname;
@@ -83,6 +88,7 @@ public class Customer {
 		this.profileImageUrl = profileImageUrl;
 		this.grade = grade;
 		this.totalPurchaseAmount = totalPurchaseAmount;
+		this.status = status;
 	}
 
 	public static Customer create(String loginId, String password, String nickname, String email, String phone,
@@ -96,6 +102,7 @@ public class Customer {
 			.address(address)
 			.grade(GradeName.WELCOME)
 			.totalPurchaseAmount(0L)
+			.status(CustomerStatus.ACTIVE)
 			.build();
 	}
 
@@ -109,5 +116,9 @@ public class Customer {
 
 	public void remove() {
 		this.deletedAt = LocalDateTime.now();
+	}
+
+	public void updateStatus(CustomerStatus status) {
+		this.status = status;
 	}
 }

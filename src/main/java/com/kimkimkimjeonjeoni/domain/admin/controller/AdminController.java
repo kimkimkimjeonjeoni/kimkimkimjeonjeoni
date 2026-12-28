@@ -20,13 +20,13 @@ import lombok.RequiredArgsConstructor;
 // 모든 관리자가 접속 가능한 uri
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/admin/me")
+@RequestMapping("/admin")
 public class AdminController {
 
 	private final AdminService adminService;
 
 	// 본인 조회
-	@GetMapping
+	@GetMapping("/me")
 	public ResponseEntity<ApiResponse<AdminGetResponse>> findAdmin(
 		@AuthenticationPrincipal
 		AuthUser authUser) {
@@ -37,7 +37,7 @@ public class AdminController {
 	}
 
 	// 관리자 본인 비밀번호 변경
-	@PatchMapping("/password")
+	@PatchMapping("/me/password")
 	public ResponseEntity<ApiResponse<Void>> updatePassword(
 		@AuthenticationPrincipal
 		AuthUser authUser,

@@ -18,6 +18,7 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerLoginResponse
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerTokenReissueResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 import jakarta.annotation.PostConstruct;
@@ -89,6 +90,9 @@ public class CustomerAuthService {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
 
+		// + customer 상태 조회 (상태 suspend -> 로그인 불가)
+		validateNotSuspended(customer);
+
 		// 3. password 일치 -> 토큰 발급
 		String accessToken = jwtUtil.createAccessToken(customer.getId(), UserRole.CUSTOMER);
 		String refreshToken = jwtUtil.createRefreshToken(customer.getId(), UserRole.CUSTOMER);
@@ -113,6 +117,9 @@ public class CustomerAuthService {
 		// 2. 존재하는 userId 인지
 		Customer customer = customerRepository.findByIdAndDeletedAtIsNull(userId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// + customer 상태 조회 (상태 suspend -> 재발급 불가)
+		validateNotSuspended(customer);
 
 		// 3. redis에 저장된 토큰값과 비교
 		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
@@ -144,5 +151,11 @@ public class CustomerAuthService {
 		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.CUSTOMER, userId);
 
 		refreshTokenRepository.remove(UserRole.CUSTOMER, customer.getId());
+	}
+
+	private void validateNotSuspended(Customer customer) {
+		if (customer.getStatus() == CustomerStatus.SUSPENDED) {
+			throw new BusinessException(CustomerErrorCode.SUSPENDED_CUSTOMER);
+		}
 	}
 }
