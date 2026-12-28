@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.order.component.scheduler;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.BDDMockito.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -15,7 +16,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -31,6 +36,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
+import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
@@ -48,6 +54,8 @@ class OrderExpirationProcessorTest {
 	// 다른 데이터와 섞이지 않도록 실제로 없는 셀러 번호를 쓴다
 	private static final Long SELLER_ID = 987_654_321L;
 
+	@Autowired
+	private ApplicationContext applicationContext;
 	@Autowired
 	private OrderExpirationProcessor orderExpirationProcessor;
 	@Autowired
@@ -72,6 +80,8 @@ class OrderExpirationProcessorTest {
 	private CartItemRepository cartItemRepository;
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+	@MockitoSpyBean
+	private OrderCouponService orderCouponService;
 
 	private Long customerId;
 	private Long brandId;
@@ -122,6 +132,12 @@ class OrderExpirationProcessorTest {
 	}
 
 	@Test
+	@DisplayName("테스트에서는 자동 스케줄링이 꺼져 있어 다른 주문을 만료하지 않는다")
+	void scheduling_isDisabled() {
+		assertThat(applicationContext.getBeansOfType(ScheduledAnnotationBeanPostProcessor.class)).isEmpty();
+	}
+
+	@Test
 	@DisplayName("결제가 끝났으면 주문 상태가 아직 바뀌지 않았어도 만료하지 않는다")
 	void expire_paidPayment_isSkipped() {
 		jdbcTemplate.update("update payments set status = 'PAID' where order_id = ?", orderId);
@@ -148,12 +164,39 @@ class OrderExpirationProcessorTest {
 	}
 
 	@Test
+	@DisplayName("재고를 복구한 뒤 쿠폰 복구에 실패하면 모두 롤백하고, 다시 시도하면 한 번만 복구한다")
+	void expire_couponRestoreFails_rollsBackAndCanRetry() {
+		// 트랜잭션 프록시를 거치지 않고 실제 객체에 실패를 설정한다
+		OrderCouponService couponService = AopTestUtils.getTargetObject(orderCouponService);
+		willAnswer(invocation -> {
+			// 같은 트랜잭션에서 재고가 이미 복구된 뒤에 실패하는지 확인한다
+			assertThat(findStock()).isEqualTo(STOCK);
+			throw new IllegalStateException("쿠폰 복구 실패");
+		}).given(couponService).restoreCouponList(customerId, orderId);
+
+		assertThatThrownBy(() -> orderExpirationProcessor.expire(orderId))
+			.isInstanceOf(IllegalStateException.class).hasMessage("쿠폰 복구 실패");
+
+		assertThat(findStatus("orders", "id", orderId)).isEqualTo("PENDING_PAYMENT");
+		assertThat(findStatus("order_items", "order_id", orderId)).isEqualTo("ORDERED");
+		assertThat(findStatus("payments", "order_id", orderId)).isEqualTo("READY");
+		assertThat(findStatus("customer_coupons", "id", customerCouponId)).isEqualTo("USED");
+		assertThat(findStock()).isEqualTo(STOCK - 1);
+
+		willCallRealMethod().given(couponService).restoreCouponList(customerId, orderId);
+		orderExpirationProcessor.expire(orderId);
+		orderExpirationProcessor.expire(orderId);
+
+		assertExpiredOnce();
+	}
+
+	@Test
 	@DisplayName("결제 시간이 지난 주문만 만료 대상으로 조회한다")
 	void findExpiredOrderIdList_returnsOnlyOverdueOrders() {
 		LocalDateTime deadline = LocalDateTime.now().minusMinutes(30);
 		assertThat(orderService.findExpiredOrderIdList(deadline, 100)).doesNotContain(orderId);
 
-		// 실행 중인 스케줄러가 먼저 처리하지 않도록 커밋하지 않고 확인한다
+		// 오래된 주문을 DB에 남기지 않도록 커밋하지 않고 확인한다
 		transactionTemplate.executeWithoutResult(status -> {
 			jdbcTemplate.update("update orders set created_at = '2000-01-01' where id = ?", orderId);
 			assertThat(orderService.findExpiredOrderIdList(deadline, 100)).contains(orderId);

@@ -28,6 +28,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	@Query(value = """
 		select p.id from products p
 		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
+			and not exists (
+				select 1 from sellers s
+				where s.id = p.seller_id and s.status = 'SUSPENDED')
+			and not exists (
+		 		select 1 from brands b
+		 		where b.id = p.brand_id and b.deleted_at is not null)
 		for share""", nativeQuery = true)
 	Optional<Long> findApprovedIdForShare(
 		@Param("productId")
@@ -84,13 +90,22 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		@Param("productId")
 		Long productId);
 
-	// 조회한 뒤 계산하지 않고 DB의 최신 재고에서 바로 뺀다. 재고가 부족하거나 판매 중이 아니면 0을 반환한다
+	// 조회한 뒤 계산하지 않고 DB의 최신 재고에서 바로 뺀다.
+	// 재고가 부족하거나, 판매 중이 아니거나, 셀러가 정지되었거나, 브랜드가 삭제되었으면 0을 반환한다
 	@Modifying
 	@Query("""
 		update Product p set p.stock = p.stock - :quantity
 		where p.id = :productId and p.stock >= :quantity
 			and p.status = com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus.APPROVED
-			and p.deletedAt is null""")
+			and p.deletedAt is null
+			and not exists (
+				select s.id from Seller s
+				where s.id = p.sellerId
+					and s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED)
+			and not exists (
+				select b.id from Brand b
+				where b.id = p.brandId and b.deletedAt is not null)
+		""")
 	int decreaseStock(
 		@Param("productId")
 		Long productId,

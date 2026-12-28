@@ -74,6 +74,19 @@ class OrderControllerTest {
 		then(orderFacade).shouldHaveNoInteractions();
 	}
 
+	@Test
+	@DisplayName("비로그인 사용자는 401, 셀러는 403으로 주문할 수 없다")
+	void createOrder_guestOrSeller_isRejected() throws Exception {
+		mockMvc.perform(post("/customer/orders")
+			.header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(BODY))
+			.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/customer/orders").with(loginAs(1L, UserRole.SELLER))
+			.header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(BODY))
+			.andExpect(status().isForbidden());
+
+		then(orderFacade).shouldHaveNoInteractions();
+	}
+
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다
 	private RequestPostProcessor loginAs(Long userId, UserRole role) {
 		AuthUser authUser = new AuthUser(userId, role, null);
