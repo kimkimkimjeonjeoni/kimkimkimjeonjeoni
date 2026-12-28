@@ -28,6 +28,11 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 	@Query(value = """
 		select p.id from products p
 		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
+			and not exists (
+				select s.id from sellers s
+				where s.id = p.seller_id and s.status = 'SUSPENDED'
+				for share
+			)
 		for share""", nativeQuery = true)
 	Optional<Long> findApprovedIdForShare(
 		@Param("productId")
@@ -90,7 +95,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		update Product p set p.stock = p.stock - :quantity
 		where p.id = :productId and p.stock >= :quantity
 			and p.status = com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus.APPROVED
-			and p.deletedAt is null""")
+			and p.deletedAt is null
+			and not exists (
+				select s.id from Seller s
+				where s.id = p.sellerId
+					and s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED
+			)""")
 	int decreaseStock(
 		@Param("productId")
 		Long productId,
