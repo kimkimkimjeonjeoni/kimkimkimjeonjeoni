@@ -44,7 +44,9 @@ public class SecurityConfig {
 		"/customer/products/*/reviews",
 		"/time-sales/current", "/coupon-events",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
-		"/customer/categories", "/customer/brands", "/customer/brands/*"
+		"/customer/categories", "/customer/brands", "/customer/brands/*",
+		// 등급 정책 목록
+		"/customer/grades"
 	};
 
 	private final JwtUtil jwtUtil;
@@ -81,7 +83,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(AUTH_WHITELIST)
 				.permitAll()
-				// 검색, 상품, 카테고리, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
+				// 검색, 상품, 카테고리, 브랜드, 리뷰, 등급 정책 조회는 비로그인도 가능 (GET만 허용)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
