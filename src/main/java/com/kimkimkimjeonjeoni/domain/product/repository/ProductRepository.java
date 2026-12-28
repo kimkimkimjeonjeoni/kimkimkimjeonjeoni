@@ -29,12 +29,14 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		select p.id from products p
 		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
 			and not exists (
-				select 1 from sellers s
+				select s.id from sellers s
 				where s.id = p.seller_id and s.status = 'SUSPENDED'
+				for share
 			)
 			and not exists (
-				select 1 from brands b
+				select b.id from brands b
 				where b.id = p.brand_id and b.deleted_at is not null
+				for share
 			)
 		for share""", nativeQuery = true)
 	Optional<Long> findApprovedIdForShare(
@@ -93,7 +95,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		Long productId);
 
 	// 조회한 뒤 계산하지 않고 DB의 최신 재고에서 바로 뺀다.
-	// 재고가 부족하거나, 판매 중이 아니거나, 셀러가 정지되었거나, 브랜드가 삭제되었으면 0을 반환한다
+	//  재고가 부족하거나, 판매 중이 아니거나, 셀러가 정지되었거나, 브랜드가 삭제되었으면 0을 반환한다
 	@Modifying
 	@Query("""
 		update Product p set p.stock = p.stock - :quantity
@@ -103,11 +105,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 			and not exists (
 				select s.id from Seller s
 				where s.id = p.sellerId
-					and s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED)
+					and s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED
+			)
 			and not exists (
 				select b.id from Brand b
-				where b.id = p.brandId and b.deletedAt is not null)
-		""")
+				where b.id = p.brandId and b.deletedAt is not null
+			)""")
 	int decreaseStock(
 		@Param("productId")
 		Long productId,
@@ -123,7 +126,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		@Param("quantity")
 		int quantity);
 
-	// 주문 가능한 상품을 브랜드 이름과 함께 조회 (정지된 셀러의 상품은 제외)
+	// 주문 가능한 상품을 브랜드 이름과 함께 조회
 	@Query("""
 			SELECT new com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo(
 					p.id,
