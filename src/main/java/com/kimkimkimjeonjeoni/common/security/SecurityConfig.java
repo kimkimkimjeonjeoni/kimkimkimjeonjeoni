@@ -17,6 +17,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtAuthFilter;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,8 @@ public class SecurityConfig {
 
 	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
 	public static final String[] AUTH_WHITELIST = {
-		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/logout",
+		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/reissue",
+		"/seller/auth/logout",
 		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue", "/customer/auth/logout",
 		"/admin/auth/login", "/admin/auth/reissue", "/admin/auth/logout",
 		"/ws/**", "/error"
@@ -48,6 +50,7 @@ public class SecurityConfig {
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
 	private final AdminRepository adminRepository;
+	private final SellerRepository sellerRepository;
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
@@ -61,7 +64,7 @@ public class SecurityConfig {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository),
+			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository, sellerRepository),
 				SecurityContextHolderAwareRequestFilter.class)
 			.exceptionHandling(exception -> exception
 				// 토큰 없이 보호된 URL에 접근: 401
