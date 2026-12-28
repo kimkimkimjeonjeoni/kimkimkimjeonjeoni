@@ -1,7 +1,5 @@
 package com.kimkimkimjeonjeoni.domain.conversation.entity;
 
-import static com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode.*;
-
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -9,8 +7,10 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -60,7 +60,12 @@ public class Conversation {
 	@Column(nullable = false, length = 20)
 	private ConversationStatus status;
 
-	private Long lastMessageId;
+	private Long lastMessageId; // 목록 조회를 위한 반정규화
+
+	@Column(length = 1000)
+	private String lastMessageContent; // 목록 조회를 위한 반정규화
+
+	private LocalDateTime lastMessageCreatedAt; // 목록 조회를 위한 반정규화
 
 	private Long customerLastReadMessageId;
 
@@ -90,20 +95,61 @@ public class Conversation {
 			.build();
 	}
 
-	public void assign(Long adminId) {
-		if (status != ConversationStatus.WAITING) {
-			throw new BusinessException(CONVERSATION_NOT_WAITING);
-		}
-
-		this.adminId = adminId;
-		this.status = ConversationStatus.IN_PROGRESS;
+	public boolean isParticipant(Long userId, SenderType sender) {
+		return switch (sender) {
+			case ADMIN -> isAssignedTo(userId);
+			case CUSTOMER -> isOwnedBy(userId) && customerLeftAt == null;
+			case SYSTEM -> false;
+		};
 	}
 
-	public boolean isOwnedBy(Long customerId) {
+	private boolean isAssignedTo(Long adminId) {
+		return (this.adminId != null) && (this.adminId.equals(adminId));
+	}
+
+	private boolean isOwnedBy(Long customerId) {
 		return this.customerId.equals(customerId);
 	}
 
-	public boolean isAssignedTo(Long adminId) {
-		return (this.adminId != null) && (this.adminId.equals(adminId));
+	public boolean canSendMessage() {
+		return (this.status != ConversationStatus.CLOSED) &&
+			(this.customerLeftAt == null);
+	}
+
+	// 목록 조회를 위한 반정규화
+	public void updateLastMessage(Long messageId, String content, LocalDateTime createdAt) {
+		this.lastMessageId = messageId;
+		this.lastMessageContent = content;
+		this.lastMessageCreatedAt = createdAt;
+	}
+
+	public void updateUserLastReadMessageId(SenderType sender) {
+		switch (sender) {
+			case ADMIN -> adminLastReadMessageId = lastMessageId;
+			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
+		}
+	}
+
+	public void assignAdmin(Long adminId) {
+		transitTo(ConversationStatus.IN_PROGRESS);
+		this.adminId = adminId;
+	}
+
+	public void releaseAdmin() {
+		transitTo(ConversationStatus.WAITING);
+		this.adminId = null;
+		this.adminLastReadMessageId = null;
+	}
+
+	public void close() {
+		transitTo(ConversationStatus.CLOSED);
+		this.closedAt = LocalDateTime.now();
+	}
+
+	private void transitTo(ConversationStatus next) {
+		if (!this.status.canTransitTo(next)) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_STATUS_NOT_CHANGEABLE);
+		}
+		this.status = next;
 	}
 }

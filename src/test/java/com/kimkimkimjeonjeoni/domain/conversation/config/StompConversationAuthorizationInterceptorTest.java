@@ -129,7 +129,7 @@ class StompConversationAuthorizationInterceptorTest {
 	// 인터셉터에서 레포지토리 조회시 반환할 채팅방 설정 (CUSTOMER, ADMIN 할당된 채팅방)
 	private void givenConversation() {
 		Conversation conversation = Conversation.create(CUSTOMER.getId(), null, InquiryType.ETC);
-		conversation.assign(ADMIN.getId());
+		conversation.assignAdmin(ADMIN.getId());
 		when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.of(conversation));
 	}
 
