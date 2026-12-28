@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.*;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,9 @@ class ProductSearchCacheEvictTest {
 	@Autowired
 	private PlatformTransactionManager transactionManager;
 
+	@Autowired
+	private ProductStockService productStockService;
+
 	private TransactionTemplate transaction;
 	private Long productId;
 
@@ -48,7 +52,7 @@ class ProductSearchCacheEvictTest {
 		transaction = new TransactionTemplate(transactionManager);
 		productId = productRepository.save(
 			Product.create(SELLER_ID, 10L, 3L, "청바지", 5_000L, "설명", 10, "thumb.png")).getId();
-		redisTemplate.opsForValue().set(CACHE_KEY, "이전 검색 결과", Duration.ofMinutes(1));
+		saveCache();
 	}
 
 	@AfterEach
@@ -77,6 +81,33 @@ class ProductSearchCacheEvictTest {
 		});
 
 		assertThat(redisTemplate.hasKey(CACHE_KEY)).isTrue();
+	}
+
+	@Test
+	@DisplayName("주문으로 품절되거나 취소로 품절이 풀릴 때만 캐시가 지워진다")
+	void orderAndCancel_evictCacheOnlyWhenSoldOutChanges() {
+		Product product = productRepository.findById(productId).orElseThrow();
+		product.approve();
+		productRepository.save(product);
+
+		order(9);
+		await().during(Duration.ofMillis(500)).until(() -> redisTemplate.hasKey(CACHE_KEY));
+
+		order(1);
+		await().atMost(Duration.ofSeconds(5)).until(() -> !redisTemplate.hasKey(CACHE_KEY));
+
+		saveCache();
+		transaction.executeWithoutResult(status -> productStockService.restoreStockList(Map.of(productId, 1)));
+		await().atMost(Duration.ofSeconds(5)).until(() -> !redisTemplate.hasKey(CACHE_KEY));
+	}
+
+	private void order(int quantity) {
+		transaction.executeWithoutResult(
+			status -> productStockService.decreaseStockList(Map.of(productId, quantity)));
+	}
+
+	private void saveCache() {
+		redisTemplate.opsForValue().set(CACHE_KEY, "이전 검색 결과", Duration.ofMinutes(1));
 	}
 
 	private ProductPriceUpdateRequest priceRequest(long price) {

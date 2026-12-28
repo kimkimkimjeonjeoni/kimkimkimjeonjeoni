@@ -3,12 +3,14 @@ package com.kimkimkimjeonjeoni.domain.product.service;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class ProductStockService {
 
 	private final ProductRepository productRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// 한 상품이라도 재고가 부족하면 예외를 던져 주문 전체를 롤백한다
 	public void decreaseStockList(Map<Long, Integer> quantities) {
@@ -28,6 +31,10 @@ public class ProductStockService {
 			validateQuantity(quantity);
 			if (productRepository.decreaseStock(productId, quantity) == 0) {
 				throw new BusinessException(findDecreaseFailure(productId));
+			}
+			// 차감한 뒤 재고가 0이면 방금 품절된 것이므로 검색 캐시를 지운다
+			if (productRepository.findStockById(productId) == 0) {
+				eventPublisher.publishEvent(new ProductChangedEvent());
 			}
 		});
 	}
@@ -37,6 +44,10 @@ public class ProductStockService {
 			validateQuantity(quantity);
 			if (productRepository.restoreStock(productId, quantity) == 0) {
 				throw new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND);
+			}
+			// 복구한 뒤 재고가 복구한 수량과 같으면 직전 재고가 0이었으므로, 방금 품절이 풀린 것이다
+			if (productRepository.findStockById(productId) == quantity) {
+				eventPublisher.publishEvent(new ProductChangedEvent());
 			}
 		});
 	}
