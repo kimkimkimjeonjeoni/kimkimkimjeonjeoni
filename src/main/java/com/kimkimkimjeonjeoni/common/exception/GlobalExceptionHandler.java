@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.common.exception;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -61,6 +62,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
 		log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
 		return toResponse(CommonErrorCode.DATA_CONFLICT, null);
+	}
+
+	// 락 대기 시간 초과, 데드락: 다시 시도하면 성공할 수 있는 요청이므로 500 대신 409로 응답한다
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	public ResponseEntity<ApiResponse<Void>> handleLockFailure(PessimisticLockingFailureException ex) {
+		log.warn("Lock not acquired: {}", ex.getMostSpecificCause().getMessage());
+		return toResponse(CommonErrorCode.LOCK_NOT_ACQUIRED, null);
 	}
 
 	// 목록 조회에서 없는 필드로 정렬한 경우(?sort=없는필드): 클라이언트의 잘못된 요청이므로 400으로 응답한다

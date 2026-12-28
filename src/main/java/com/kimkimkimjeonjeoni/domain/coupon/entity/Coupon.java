@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.entity;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -157,5 +158,41 @@ public class Coupon {
 	// 발급 중지 (ACTIVE → STOPPED)
 	public void stop() {
 		status = CouponStatus.STOPPED;
+	}
+
+	// 할인 계산
+	public long calculateDiscount(long amount) {
+		// 1. 최소 주문 금액 검증
+		if (!isMinOrderAmountMet(amount)) {
+			throw new BusinessException(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
+		}
+
+		// 2. 할인 유형별 할인 금액 계산
+		BigDecimal orderAmount = BigDecimal.valueOf(amount);
+		BigDecimal discount = switch (discountType) {
+			case AMOUNT -> discountValue;
+			case RATE -> orderAmount.multiply(discountValue)
+				.divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
+		};
+
+		// 3. 최대 할인 금액 (설정된 경우만)
+		if (maxDiscountAmount != null) {
+			discount = discount.min(maxDiscountAmount);
+		}
+
+		return discount.min(orderAmount).longValue();
+	}
+
+	public boolean isPlatformCoupon() {
+		return issueType == CouponIssueType.PLATFORM;
+	}
+
+	public boolean isSellerCouponOf(Long brandId) {
+		return issueType == CouponIssueType.SELLER && brandId.equals(this.brandId);
+	}
+
+	// 최소 주문 금액 이상인지 (같은 금액이면 충족)
+	public boolean isMinOrderAmountMet(long amount) {
+		return BigDecimal.valueOf(amount).compareTo(minOrderAmount) >= 0;
 	}
 }

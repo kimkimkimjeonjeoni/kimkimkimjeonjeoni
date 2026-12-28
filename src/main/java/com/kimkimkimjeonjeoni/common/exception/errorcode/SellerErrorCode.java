@@ -14,7 +14,9 @@ public enum SellerErrorCode implements ErrorCode {
 	DUPLICATE_LOGIN_ID("SELLER-003", "이미 존재하는 아이디입니다.", 409),
 	DUPLICATE_EMAIL("SELLER-004", "이미 존재하는 이메일입니다.", 409),
 	DUPLICATE_BUSINESS_NUMBER("SELLER-005", "이미 등록된 사업자번호입니다.", 409),
-	INACTIVE_SELLER("SELLER-006", "승인된 셀러만 이용할 수 있습니다.", 403);
+	INACTIVE_SELLER("SELLER-006", "승인된 셀러만 이용할 수 있습니다.", 403),
+	SELLER_NOT_APPROVED("SELLER-007", "승인된 셀러만 정지할 수 있습니다.", 409),
+	SELLER_NOT_SUSPENDED("SELLER-008", "정지된 셀러만 정지를 해제할 수 있습니다.", 409);
 
 	private final String code;
 	private final String message;

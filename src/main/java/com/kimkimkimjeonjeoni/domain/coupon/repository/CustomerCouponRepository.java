@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,4 +51,19 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 		Long id,
 		@Param("customerId")
 		Long customerId);
+
+	// 본인 소유 쿠폰 일괄 조회
+	@Query("""
+			SELECT cc
+			FROM CustomerCoupon cc
+			JOIN FETCH cc.coupon
+			WHERE cc.customerId = :customerId
+				AND cc.id IN :customerCouponIds
+		""")
+	List<CustomerCoupon> findAllByCustomerIdAndCustomerCouponIds(
+		@Param("customerId")
+		Long customerId,
+		@Param("customerCouponIds")
+		Collection<Long> customerCouponIds);
+
 }
