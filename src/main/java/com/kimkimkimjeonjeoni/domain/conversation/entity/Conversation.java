@@ -112,8 +112,8 @@ public class Conversation {
 	}
 
 	public boolean canSendMessage() {
-		return (this.status != ConversationStatus.CLOSED) &&
-			(this.customerLeftAt == null);
+		return (this.status != ConversationStatus.CLOSED)
+			&& (this.customerLeftAt == null);
 	}
 
 	// 목록 조회를 위한 반정규화
