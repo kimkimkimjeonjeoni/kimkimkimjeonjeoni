@@ -113,7 +113,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 			// 토큰 유효 -> 어떤 정보를 가지고 있는지 확인 및 AuthUser에 저장
 			Long userId = Long.parseLong(claims.getSubject());
-			UserRole userRole = jwtUtil.getUserRole(claims);
+			UserRole userRole = jwtUtil.extractUserRole(claims);
 			AdminRole adminRole = jwtUtil.extractAdminRole(claims);
 			authUser = new AuthUser(userId, userRole, adminRole);
 
