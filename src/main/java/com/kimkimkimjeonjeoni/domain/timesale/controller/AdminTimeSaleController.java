@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +19,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleDetailResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
@@ -48,5 +50,12 @@ public class AdminTimeSaleController {
 		@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC)
 		Pageable pageable) {
 		return ResponseEntity.ok(ApiResponse.ok(timeSaleService.findTimeSaleList(pageable)));
+	}
+
+	@GetMapping("/{timeSaleId}")
+	public ResponseEntity<ApiResponse<TimeSaleDetailResponse>> findTimeSale(
+		@PathVariable
+		Long timeSaleId) {
+		return ResponseEntity.ok(ApiResponse.ok(timeSaleService.findTimeSale(timeSaleId)));
 	}
 }

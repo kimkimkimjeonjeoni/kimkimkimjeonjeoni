@@ -23,6 +23,7 @@ import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCurrentResponse;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleDetailResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleProductResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
@@ -65,6 +66,14 @@ public class TimeSaleService {
 	// 타임세일 목록 (최신 등록순, 페이징)
 	public PageResponse<TimeSaleListResponse> findTimeSaleList(Pageable pageable) {
 		return PageResponse.from(timeSaleRepository.findAll(pageable), TimeSaleListResponse::from);
+	}
+
+	// 타임세일 상세 (관리자용, 숨겨진 상품도 모두 보여 준다)
+	public TimeSaleDetailResponse findTimeSale(Long timeSaleId) {
+		TimeSale timeSale = timeSaleRepository.findById(timeSaleId)
+			.orElseThrow(() -> new BusinessException(TimeSaleErrorCode.TIME_SALE_NOT_FOUND));
+		return TimeSaleDetailResponse.of(timeSale,
+			timeSaleProductRepository.findAllByTimeSaleIdIn(List.of(timeSaleId)));
 	}
 
 	// 진행 중 타임세일 (startAt <= now <= endAt) + 상품별 남은 수량
