@@ -84,6 +84,9 @@ public class SecurityConfig {
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/logs/**", "/admin/accounts/**").hasRole("SUPER")
+				// 회원 조회는 모든 관리자, 상태 변경은 SUPER, OPERATOR만 가능
+				.requestMatchers(HttpMethod.PATCH, "/admin/customers/*/status")
+				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
 					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
 				.hasAnyRole("SUPER", "OPERATOR")
