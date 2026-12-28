@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.cart.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,4 +27,14 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 
 	// 같은 장바구니의 다른 상품에 이미 적용한 쿠폰인지 확인
 	boolean existsByCartIdAndMemberCouponIdAndIdNot(Long cartId, Long memberCouponId, Long id);
+
+	List<CartItem> findAllByCartIdAndIdInOrderByIdDesc(Long cartId, Collection<Long> ids);
+
+	@Modifying
+	@Query("delete from CartItem ci where ci.cartId = :cartId and ci.id in :cartItemIds")
+	void deleteAllByCartIdAndIdIn(
+		@Param("cartId")
+		Long cartId,
+		@Param("cartItemIds")
+		Collection<Long> cartItemIds);
 }

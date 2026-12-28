@@ -21,6 +21,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
+import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +34,7 @@ public class CouponService {
 
 	private final CouponRepository couponRepository;
 	private final CouponEventRepository couponEventRepository;
+	private final CustomerCouponRepository customerCouponRepository;
 
 	// 플랫폼 쿠폰 생성
 	@Transactional
@@ -95,4 +97,5 @@ public class CouponService {
 			throw new BusinessException(CouponErrorCode.INVALID_COUPON_PERIOD);
 		}
 	}
+
 }

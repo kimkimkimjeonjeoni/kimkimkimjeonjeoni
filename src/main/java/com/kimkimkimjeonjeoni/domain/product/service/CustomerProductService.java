@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
+import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -42,16 +44,14 @@ public class CustomerProductService {
 	public PageResponse<CustomerProductResponse> findProductList(Long categoryId, Pageable pageable) {
 		validateSort(pageable.getSort());
 		Pageable stablePageable = withIdTieBreaker(pageable);
-		Page<Product> products = categoryId == null
-			? productRepository.findAllByStatusAndDeletedAtIsNull(ProductStatus.APPROVED, stablePageable)
-			: productRepository.findAllByCategoryIdInAndStatusAndDeletedAtIsNull(
-				findSelfAndDescendantIds(categoryId), ProductStatus.APPROVED, stablePageable);
+		List<Long> categoryIds = categoryId == null ? null : findSelfAndDescendantIds(categoryId);
+		Page<Product> products = productRepository.findApprovedProductList(categoryIds, stablePageable);
 		return PageResponse.from(products, CustomerProductResponse::from);
 	}
 
-	// 승인 전·반려·삭제된 상품은 고객에게 없는 상품과 같다
+	// 승인 전·반려·삭제된 상품과 정지된 셀러의 상품은 고객에게 없는 상품과 같다
 	public CustomerProductResponse findProduct(Long productId) {
-		return productRepository.findByIdAndStatusAndDeletedAtIsNull(productId, ProductStatus.APPROVED)
+		return productRepository.findApprovedProduct(productId)
 			.map(CustomerProductResponse::from)
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 	}
@@ -109,5 +109,11 @@ public class CustomerProductService {
 				.toList();
 		}
 		return ids;
+	}
+
+	// 상품 + 브랜드 매핑
+	public Map<Long, ProductOrderInfo> findProductOrderInfoMap(List<Long> productIds) {
+		return productRepository.findAllOrderInfoByIdWithBrand(productIds, ProductStatus.APPROVED).stream()
+			.collect(Collectors.toMap(ProductOrderInfo::getProductId, Function.identity()));
 	}
 }

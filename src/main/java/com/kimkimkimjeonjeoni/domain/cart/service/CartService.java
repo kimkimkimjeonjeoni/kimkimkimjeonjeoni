@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.cart.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -16,6 +17,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCreateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.response.CartItemDetailResponse;
@@ -193,5 +195,40 @@ public class CartService {
 		if (amount.compareTo(coupon.getMinOrderAmount()) < 0) {
 			throw new BusinessException(CartErrorCode.CART_COUPON_MIN_AMOUNT_NOT_MET);
 		}
+	}
+
+	// 주문용 장바구니 상품 정보 조회
+	public List<CartItemInfo> findCartItemList(Long customerId, List<Long> cartItemIds) {
+		Cart cart = cartRepository.findByCustomerId(customerId).orElse(null);
+		if (cart == null) {
+			return List.of(); // 장바구니가 없으면 빈 목록 반환
+		}
+
+		// cartItemIds 비어 있으며 전체 조회
+		if (cartItemIds == null || cartItemIds.isEmpty()) {
+			return cartItemRepository.findAllByCartIdOrderByIdDesc(cart.getId()).stream()
+				.map(CartItemInfo::from)
+				.toList();
+		}
+
+		// Ids 가 있는 경우
+		List<CartItem> cartItems = cartItemRepository.findAllByCartIdAndIdInOrderByIdDesc(cart.getId(), cartItemIds);
+		if (cartItems.size() != new HashSet<>(cartItemIds).size()) {
+			throw new BusinessException(CartErrorCode.CART_ITEM_NOT_FOUND);
+		}
+
+		return cartItems.stream()
+			.map(CartItemInfo::from)
+			.toList();
+	}
+
+	// 결제 완료 후 주문한 상품 장바구니에서 제거
+	@Transactional
+	public void removeCartItemList(Long customerId, List<Long> cartItemIds) {
+		if (cartItemIds.isEmpty()) {
+			return;
+		}
+		cartRepository.findByCustomerId(customerId)
+			.ifPresent(cart -> cartItemRepository.deleteAllByCartIdAndIdIn(cart.getId(), cartItemIds));
 	}
 }
