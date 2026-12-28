@@ -32,7 +32,7 @@ public class AdminTimeSaleController {
 	private final TimeSaleService timeSaleService;
 
 	@PostMapping
-	@AdminLog(action = "COUPON_CREATE", targetType = "COUPON", targetIdField = "couponId")
+	@AdminLog(action = "TIME_SALE_CREATE", targetType = "TIME_SALE", targetIdField = "timeSaleId")
 	public ResponseEntity<ApiResponse<TimeSaleCreateResponse>> createTimeSale(
 		@AuthenticationPrincipal
 		AuthUser authUser,

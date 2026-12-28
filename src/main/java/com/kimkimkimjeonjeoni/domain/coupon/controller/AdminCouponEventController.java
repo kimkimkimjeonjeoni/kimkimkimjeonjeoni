@@ -32,7 +32,7 @@ public class AdminCouponEventController {
 	private final CouponService couponService;
 
 	@PostMapping
-	@AdminLog(action = "COUPON_CREATE", targetType = "COUPON", targetIdField = "couponId")
+	@AdminLog(action = "COUPON_EVENT_CREATE", targetType = "COUPON_EVENT", targetIdField = "couponEventId")
 	public ResponseEntity<ApiResponse<CouponEventCreateResponse>> createCouponEvent(
 		@AuthenticationPrincipal
 		AuthUser authUser,
