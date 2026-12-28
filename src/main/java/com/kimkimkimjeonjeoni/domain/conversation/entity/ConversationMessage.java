@@ -77,7 +77,7 @@ public class ConversationMessage {
 		this.content = content;
 	}
 
-	public static ConversationMessage create(Conversation conversation, String clientMessageId,
+	public static ConversationMessage createUserMessage(Conversation conversation, String clientMessageId,
 		SenderType senderType, Long senderId, String content) {
 		return ConversationMessage.builder()
 			.conversation(conversation)
