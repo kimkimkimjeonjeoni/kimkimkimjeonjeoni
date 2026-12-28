@@ -13,8 +13,10 @@ import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerReissueResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
@@ -109,5 +111,33 @@ public class SellerAuthService {
 
 		// 4. redis refresh token 제거
 		refreshTokenRepository.remove(UserRole.SELLER, seller.getId());
+	}
+
+	// 셀러 토큰 재발급
+	public SellerReissueResponse reissue(SellerReissueRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long sellerId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.SELLER);
+
+		// 2. seller 존재 하는지
+		Seller seller = sellerRepository.findById(sellerId)
+			.orElseThrow(()-> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+
+		// 3. 승인된 셀러인지 확인 (승인 대기, 반려, 정지 상태는 재발급 불가)
+		if (seller.getStatus() != SellerStatus.APPROVED) {
+			throw new BusinessException(SellerErrorCode.INACTIVE_SELLER);
+		}
+
+		// 4. redis token 값 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.SELLER, seller.getId());
+
+		// 5. 토큰 재발급 후 refresh token redis 저장
+		String newAccessToken = jwtUtil.createAccessToken(sellerId, UserRole.SELLER);
+		String newRefreshToken = jwtUtil.createRefreshToken(sellerId, UserRole.SELLER);
+
+		refreshTokenRepository.save(UserRole.SELLER, sellerId, newRefreshToken);
+
+		// 6. dto 반환
+		return SellerReissueResponse.from(newAccessToken, newRefreshToken);
 	}
 }
