@@ -23,4 +23,7 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
 	void deleteAllByCartId(
 		@Param("cartId")
 		Long cartId);
+
+	// 같은 장바구니의 다른 상품에 이미 적용한 쿠폰인지 확인
+	boolean existsByCartIdAndMemberCouponIdAndIdNot(Long cartId, Long memberCouponId, Long id);
 }
