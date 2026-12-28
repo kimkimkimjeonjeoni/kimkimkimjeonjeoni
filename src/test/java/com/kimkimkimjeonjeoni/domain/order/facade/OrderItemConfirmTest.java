@@ -66,7 +66,7 @@ class OrderItemConfirmTest {
 	@Test
 	@DisplayName("배송 완료된 상품을 확정하고, 남은 상품이 있으면 주문은 완료되지 않는다")
 	void confirmOrderItem_delivered_isConfirmed() {
-		given(orderItemRepository.findAllByOrderId(ORDER_ID))
+		given(orderItemRepository.findAllByOrderIdOrderByIdAsc(ORDER_ID))
 			.willReturn(List.of(item, orderItem(11L, OrderItemStatus.DELIVERING)));
 
 		OrderItemConfirmResponse response = orderFacade.confirmOrderItem(CUSTOMER_ID, ORDER_ID, ITEM_ID);
@@ -92,7 +92,7 @@ class OrderItemConfirmTest {
 	@Test
 	@DisplayName("마지막 남은 상품을 확정하면 주문이 완료된다")
 	void confirmOrderItem_lastItem_completesOrder() {
-		given(orderItemRepository.findAllByOrderId(ORDER_ID))
+		given(orderItemRepository.findAllByOrderIdOrderByIdAsc(ORDER_ID))
 			.willReturn(List.of(item, orderItem(11L, OrderItemStatus.CANCELLED)));
 
 		orderFacade.confirmOrderItem(CUSTOMER_ID, ORDER_ID, ITEM_ID);
