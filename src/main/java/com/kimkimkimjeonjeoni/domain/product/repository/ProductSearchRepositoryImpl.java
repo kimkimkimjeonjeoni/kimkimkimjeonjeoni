@@ -1,10 +1,12 @@
 package com.kimkimkimjeonjeoni.domain.product.repository;
 
 import static com.kimkimkimjeonjeoni.domain.product.entity.QProduct.*;
+import static com.kimkimkimjeonjeoni.domain.seller.entity.QSeller.*;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,9 +15,11 @@ import org.springframework.data.support.PageableExecutionUtils;
 
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.ComparableExpressionBase;
+import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
 import lombok.RequiredArgsConstructor;
@@ -26,20 +30,42 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 	private final JPAQueryFactory queryFactory;
 
 	@Override
+	public Optional<Product> findApprovedProduct(Long productId) {
+		return Optional.ofNullable(queryFactory.selectFrom(product)
+			.where(product.id.eq(productId), isVisibleToCustomer())
+			.fetchOne());
+	}
+
+	@Override
+	public Page<Product> findApprovedProductList(Collection<Long> categoryIds, Pageable pageable) {
+		return findPage(pageable, isVisibleToCustomer(),
+			categoryIds == null ? null : product.categoryId.in(categoryIds));
+	}
+
+	@Override
 	public Page<Product> findApprovedProductList(String keyword, Collection<Long> categoryIds, Long brandId,
 		Long minPrice, Long maxPrice, Pageable pageable) {
 		// where 에 넘긴 null 은 무시되므로 값이 없는 조건은 쿼리에서 빠진다
-		BooleanExpression[] conditions = {
-			product.status.eq(ProductStatus.APPROVED),
-			product.deletedAt.isNull(),
+		return findPage(pageable, isVisibleToCustomer(),
 			// contains 는 % 와 _ 를 이스케이프해서, 사용자가 입력해도 와일드카드가 아닌 글자로 찾는다
 			product.name.contains(keyword),
 			categoryIds == null ? null : product.categoryId.in(categoryIds),
 			brandId == null ? null : product.brandId.eq(brandId),
 			minPrice == null ? null : product.price.goe(minPrice),
-			maxPrice == null ? null : product.price.loe(maxPrice)
-		};
+			maxPrice == null ? null : product.price.loe(maxPrice));
+	}
 
+	// 셀러가 정지되어도 상품 상태는 바꾸지 않고 조회할 때만 제외해서, 정지가 풀리면 원래대로 다시 보이게 한다
+	private BooleanExpression isVisibleToCustomer() {
+		return product.status.eq(ProductStatus.APPROVED)
+			.and(product.deletedAt.isNull())
+			.and(JPAExpressions.selectOne()
+				.from(seller)
+				.where(seller.id.eq(product.sellerId), seller.status.eq(SellerStatus.SUSPENDED))
+				.notExists());
+	}
+
+	private Page<Product> findPage(Pageable pageable, BooleanExpression... conditions) {
 		List<Product> content = queryFactory.selectFrom(product)
 			.where(conditions)
 			.orderBy(createOrderSpecifiers(pageable.getSort()))

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 가격과 재고는 별도 API(ProductStockUpdateRequest)로 수정한다
+// 가격과 재고는 각각 별도 API(ProductPriceUpdateRequest, ProductStockUpdateRequest)로 수정한다
 @Getter
 @NoArgsConstructor
 public class ProductUpdateRequest {

@@ -20,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductApproveRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductRejectRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -46,9 +47,9 @@ class AdminProductServiceTest {
 	@Test
 	@DisplayName("승인 대기 상품을 승인하면 승인 상태가 된다")
 	void approveProduct_pendingProduct_becomesApproved() {
-		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
 
-		AdminProductResponse response = adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID);
+		AdminProductResponse response = adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID, approveRequest(0));
 
 		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
 		assertThat(response.getRejectReason()).isNull();
@@ -62,7 +63,7 @@ class AdminProductServiceTest {
 	@Test
 	@DisplayName("승인 대기 상품을 반려하면 반려 상태와 사유가 저장된다")
 	void rejectProduct_pendingProduct_savesReason() {
-		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(pendingProduct()));
 
 		AdminProductResponse response = adminProductService.rejectProduct(ADMIN_ID, PRODUCT_ID,
 			rejectRequest("이미지 불량"));
@@ -80,9 +81,9 @@ class AdminProductServiceTest {
 	void approveProduct_alreadyApproved_throwsConflict() {
 		Product approved = pendingProduct();
 		approved.approve();
-		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(approved));
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(approved));
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID, approveRequest(0)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
 		assertThatThrownBy(() -> adminProductService.rejectProduct(ADMIN_ID, PRODUCT_ID, rejectRequest("사유")))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
@@ -95,19 +96,52 @@ class AdminProductServiceTest {
 	void approveProduct_rejectedProduct_throwsConflict() {
 		Product rejected = pendingProduct();
 		rejected.reject("이미지 불량");
-		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.of(rejected));
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(rejected));
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID, approveRequest(0)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_PENDING);
 	}
 
 	@Test
 	@DisplayName("삭제됐거나 없는 상품은 심사할 수 없다 (404)")
 	void approveProduct_missingProduct_throwsNotFound() {
-		given(productRepository.findByIdAndDeletedAtIsNull(PRODUCT_ID)).willReturn(Optional.empty());
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID))
+		assertThatThrownBy(() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID, approveRequest(0)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("관리자가 본 뒤에 셀러가 내용을 바꾸면 승인도 반려도 하지 않고 409를 던진다")
+	void reviewProduct_contentChanged_throwsConflict() {
+		Product product = pendingProduct();
+		int seenVersion = product.getContentVersion();
+		product.update("바뀐 이름", null, 3L, null);
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(product));
+
+		assertThatThrownBy(
+			() -> adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID, approveRequest(seenVersion)))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_CONTENT_CHANGED);
+		assertThatThrownBy(() -> adminProductService.rejectProduct(ADMIN_ID, PRODUCT_ID, rejectRequest("사유")))
+			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_CONTENT_CHANGED);
+		assertThat(product.getStatus()).isEqualTo(ProductStatus.PENDING);
+		then(productReviewHistoryRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("가격·재고 변경이나 내용이 그대로인 저장은 심사를 막지 않는다")
+	void approveProduct_priceAndStockChanged_becomesApproved() {
+		Product product = pendingProduct();
+		int seenVersion = product.getContentVersion();
+		product.updatePrice(25000);
+		product.updateStock(3);
+		product.update(product.getName(), null, product.getCategoryId(), null);
+		given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(product));
+
+		AdminProductResponse response = adminProductService.approveProduct(ADMIN_ID, PRODUCT_ID,
+			approveRequest(seenVersion));
+
+		assertThat(response.getStatus()).isEqualTo(ProductStatus.APPROVED);
 	}
 
 	@Test
@@ -129,9 +163,16 @@ class AdminProductServiceTest {
 		return product;
 	}
 
+	private ProductApproveRequest approveRequest(int contentVersion) {
+		ProductApproveRequest request = new ProductApproveRequest();
+		ReflectionTestUtils.setField(request, "contentVersion", contentVersion);
+		return request;
+	}
+
 	private ProductRejectRequest rejectRequest(String reason) {
 		ProductRejectRequest request = new ProductRejectRequest();
 		ReflectionTestUtils.setField(request, "reason", reason);
+		ReflectionTestUtils.setField(request, "contentVersion", 0);
 		return request;
 	}
 
