@@ -29,7 +29,6 @@ import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
-import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
@@ -128,7 +127,6 @@ public class CartService {
 	public CartItemResponse updateCartItemCoupon(Long customerId, Long cartItemId,
 		CartItemCouponUpdateRequest request) {
 		CartItem cartItem = findCartItem(customerId, cartItemId);
-
 
 		if (request.getMemberCouponId() == null) {
 			cartItem.updateCoupon(null);
