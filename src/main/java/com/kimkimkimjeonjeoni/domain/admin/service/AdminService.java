@@ -33,6 +33,7 @@ import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
@@ -264,6 +265,11 @@ public class AdminService {
 
 		// 3. 변경 및 저장
 		customer.updateStatus(request.getStatus());
+
+		// + 정지할 경우 Refresh token redis에서 삭제
+		if (request.getStatus() == CustomerStatus.SUSPENDED) {
+			refreshTokenRepository.remove(UserRole.CUSTOMER, customerId);
+		}
 
 		// 4. dto 변환
 		AdminCustomerStatusUpdateResponse response = AdminCustomerStatusUpdateResponse.from(customer);
