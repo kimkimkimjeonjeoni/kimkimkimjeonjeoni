@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.SellerBrandRepository;
 
@@ -31,6 +33,7 @@ public class SellerProductService {
 	private final ProductRepository productRepository;
 	private final CategoryRepository categoryRepository;
 	private final SellerBrandRepository sellerBrandRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// status 가 null 이면 전체 상태를 조회한다
 	public PageResponse<SellerProductResponse> findMyProductList(Long sellerId, ProductStatus status,
@@ -69,6 +72,7 @@ public class SellerProductService {
 		ProductPriceUpdateRequest request) {
 		Product product = findMyProductForUpdate(sellerId, productId);
 		product.updatePrice(request.getPrice());
+		eventPublisher.publishEvent(new ProductChangedEvent());
 		return SellerProductResponse.from(product);
 	}
 
