@@ -121,4 +121,8 @@ public class Customer {
 	public void updateStatus(CustomerStatus status) {
 		this.status = status;
 	}
+
+	public void updateAddress(String newAddress) {
+		this.address = newAddress;
+	}
 }
