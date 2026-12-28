@@ -30,10 +30,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		where p.id = :productId and p.status = 'APPROVED' and p.deleted_at is null
 			and not exists (
 				select 1 from sellers s
-				where s.id = p.seller_id and s.status = 'SUSPENDED')
+				where s.id = p.seller_id and s.status = 'SUSPENDED'
+			)
 			and not exists (
-		 		select 1 from brands b
-		 		where b.id = p.brand_id and b.deleted_at is not null)
+				select 1 from brands b
+				where b.id = p.brand_id and b.deleted_at is not null
+			)
 		for share""", nativeQuery = true)
 	Optional<Long> findApprovedIdForShare(
 		@Param("productId")
