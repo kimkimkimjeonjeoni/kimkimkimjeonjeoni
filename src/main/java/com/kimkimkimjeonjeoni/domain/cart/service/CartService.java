@@ -138,7 +138,7 @@ public class CartService {
 	}
 
 	// 장바구니 상품별 셀러 쿠폰 적용/해제
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CartItemResponse updateCartItemCoupon(Long customerId, Long cartItemId,
 		CartItemCouponUpdateRequest request) {
 		CartItem cartItem = findCartItem(customerId, cartItemId);
@@ -152,7 +152,7 @@ public class CartService {
 			.filter(coupon -> coupon.getCustomerId().equals(customerId))
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
 		Product product = productRepository
-			.findByIdAndStatusAndDeletedAtIsNull(cartItem.getProductId(), ProductStatus.APPROVED)
+			.findApprovedProduct(cartItem.getProductId())
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
 		validateCoupon(customerCoupon, product, cartItem.getQuantity());
