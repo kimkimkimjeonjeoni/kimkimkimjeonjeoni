@@ -12,14 +12,12 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-@JsonPropertyOrder({"nickname", "email", "phone", "deliveryAddress", "items", "totalProductAmount",
+@JsonPropertyOrder({"email", "delivery", "items", "totalProductAmount",
 	"totalSellerDiscountAmount", "totalPlatformDiscountAmount", "deliveryFee", "paymentAmount"})
 public class OrderPreviewResponse {
 
-	private final String nickname;
 	private final String email;
-	private final String phone;
-	private final String deliveryAddress;
+	private final OrderDeliveryResponse delivery;
 
 	private final List<OrderPreviewItemResponse> items;
 
@@ -34,10 +32,8 @@ public class OrderPreviewResponse {
 	public static OrderPreviewResponse of(OrderCalculation calculation, CustomerOrderInfo customer,
 		List<Long> excludedCartItemIds) {
 		return new OrderPreviewResponse(
-			customer.getNickname(),
 			customer.getEmail(),
-			customer.getPhone(),
-			customer.getAddress(),
+			OrderDeliveryResponse.from(customer),
 			calculation.getItems().stream().map(OrderPreviewItemResponse::from).toList(),
 			calculation.getTotalProductAmount(),
 			calculation.getTotalSellerDiscountAmount(),

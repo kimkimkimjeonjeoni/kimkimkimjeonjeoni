@@ -3,10 +3,12 @@ package com.kimkimkimjeonjeoni.domain.product.service;
 import static org.assertj.core.api.Assertions.*;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -26,6 +28,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -33,6 +36,8 @@ import com.kimkimkimjeonjeoni.common.exception.GlobalExceptionHandler;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 // 실제 MySQL 이 필요하다: docker compose up -d mysql redis 후 실행
 // 여러 트랜잭션이 필요해 롤백할 수 없으므로, 만든 상품은 테스트가 끝나면 직접 지운다
@@ -44,6 +49,9 @@ class ProductStockConcurrencyTest {
 
 	@Autowired
 	private ProductRepository productRepository;
+
+	@Autowired
+	private SellerRepository sellerRepository;
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -129,6 +137,32 @@ class ProductStockConcurrencyTest {
 				.update("update products set deleted_at = now() where id = ?", firstId), executor).join();
 			productStockService.decreaseStockList(Map.of(firstId, 1));
 		})).extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("주문할 상품을 조회한 뒤 셀러가 정지되면, 재고를 차감하지 않고 상품 없음으로 응답한다")
+	void decreaseStockList_sellerSuspendedAfterRead_throwsNotFound() {
+		String unique = UUID.randomUUID().toString().substring(0, 12);
+		Seller seller = Seller.create(unique, "password", unique + "@example.com", unique, "대표", "010-0000-0000",
+			"주소");
+		seller.approve(LocalDateTime.now());
+		Long sellerId = sellerRepository.save(seller).getId();
+		try {
+			jdbcTemplate.update("update products set seller_id = ? where id = ?", sellerId, firstId);
+			// 주문 생성과 같은 격리 수준
+			transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+
+			assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+				assertThat(productRepository.findApprovedProduct(firstId)).isPresent();
+				CompletableFuture.runAsync(() -> jdbcTemplate
+					.update("update sellers set status = 'SUSPENDED' where id = ?", sellerId), executor).join();
+				productStockService.decreaseStockList(Map.of(firstId, 1));
+			})).extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+
+			assertThat(findStock(firstId)).isEqualTo(10);
+		} finally {
+			sellerRepository.deleteById(sellerId);
+		}
 	}
 
 	@Test

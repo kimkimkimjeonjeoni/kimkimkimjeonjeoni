@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -47,6 +48,12 @@ public class CartService {
 	private final CartItemRepository cartItemRepository;
 	private final ProductRepository productRepository;
 	private final CustomerCouponRepository customerCouponRepository;
+
+	// 같은 회원의 주문 생성이 동시에 처리되지 않도록 장바구니를 잠금
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockCart(Long customerId) {
+		cartRepository.findByCustomerIdForUpdate(customerId);
+	}
 
 	// 장바구니 상품 추가 (이미 담긴 상품이면 수량 증가)
 	// 잠금을 기다린 뒤 최신 수량을 읽도록 READ_COMMITTED 사용

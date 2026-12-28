@@ -13,6 +13,7 @@ import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -21,6 +22,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -31,7 +33,8 @@ import lombok.NoArgsConstructor;
 @Table(name = "orders", indexes = {
 	@Index(name = "idx_ord_customer_created", columnList = "customer_id, created_at"),
 	@Index(name = "idx_ord_status_created", columnList = "status, created_at")
-})
+}, uniqueConstraints = @UniqueConstraint(
+	name = "uk_ord_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order {
 	@Id
@@ -65,10 +68,16 @@ public class Order {
 	@Column(nullable = false)
 	private long deliveryFee;
 
-	@Column(nullable = false)
-	private String deliveryAddress;
+	@Embedded
+	private DeliveryInfoSnapshot deliveryInfo;
 
 	private Long platformCustomerCouponId;
+
+	@Column(name = "idempotency_key", nullable = false, updatable = false, length = 36)
+	private String idempotencyKey;
+
+	@Column(name = "request_hash", nullable = false, updatable = false, length = 64)
+	private String requestHash;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
@@ -81,7 +90,8 @@ public class Order {
 	@Builder(access = AccessLevel.PRIVATE)
 	private Order(String orderNumber, String orderName, String thumbnailUrl, Long customerId,
 		long totalProductAmount, long totalSellerDiscountAmount, long totalPlatformDiscountAmount,
-		long deliveryFee, String deliveryAddress, Long platformCustomerCouponId) {
+		long deliveryFee, DeliveryInfoSnapshot deliveryInfo, Long platformCustomerCouponId,
+		String idempotencyKey, String requestHash) {
 		this.orderNumber = orderNumber;
 		this.orderName = orderName;
 		this.thumbnailUrl = thumbnailUrl;
@@ -91,12 +101,15 @@ public class Order {
 		this.totalSellerDiscountAmount = totalSellerDiscountAmount;
 		this.totalPlatformDiscountAmount = totalPlatformDiscountAmount;
 		this.deliveryFee = deliveryFee;
-		this.deliveryAddress = deliveryAddress;
+		this.deliveryInfo = deliveryInfo;
 		this.platformCustomerCouponId = platformCustomerCouponId;
+		this.idempotencyKey = idempotencyKey;
+		this.requestHash = requestHash;
 		validate();
 	}
 
-	public static Order create(Long customerId, String deliveryAddress, OrderCalculation calculation) {
+	public static Order create(Long customerId, DeliveryInfoSnapshot deliveryInfo, OrderCalculation calculation,
+		String idempotencyKey, String requestHash) {
 		return Order.builder()
 			.orderNumber(NumberGenUtil.generateOrderNumber())
 			.orderName(OrderNameFormatUtil.format(calculation.getProductNames()))
@@ -106,8 +119,10 @@ public class Order {
 			.totalSellerDiscountAmount(calculation.getTotalSellerDiscountAmount())
 			.totalPlatformDiscountAmount(calculation.getTotalPlatformDiscountAmount())
 			.deliveryFee(calculation.getDeliveryFee())
-			.deliveryAddress(deliveryAddress)
+			.deliveryInfo(deliveryInfo)
 			.platformCustomerCouponId(calculation.getPlatformCouponId())
+			.idempotencyKey(idempotencyKey)
+			.requestHash(requestHash)
 			.build();
 	}
 
@@ -119,15 +134,43 @@ public class Order {
 		return totalSellerDiscountAmount + totalPlatformDiscountAmount;
 	}
 
+	// 같은 내용의 요청으로 만든 주문인지
+	public boolean isCreatedBy(String requestHash) {
+		return requestHash.equals(this.requestHash);
+	}
+
+	public boolean isPendingPayment() {
+		return status == OrderStatus.PENDING_PAYMENT;
+	}
+
+	// 결제 완료
+	public void markPaid() {
+		validateTransition(OrderStatus.PAID);
+		this.status = OrderStatus.PAID;
+	}
+
+	// 주문 취소
+	public void markCancelled() {
+		validateTransition(OrderStatus.CANCELLED);
+		this.status = OrderStatus.CANCELLED;
+	}
+
 	// ===================================== Helper ============================================
 
 	private void validate() {
-		if (orderNumber == null || orderName == null || customerId == null || deliveryAddress == null) {
+		if (orderNumber == null || orderName == null || customerId == null || deliveryInfo == null
+			|| idempotencyKey == null || requestHash == null) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER);
 		}
 		if (totalProductAmount < 0 || totalSellerDiscountAmount < 0 || totalPlatformDiscountAmount < 0
 			|| deliveryFee < 0 || getTotalDiscountAmount() > totalProductAmount) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+
+	private void validateTransition(OrderStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
 		}
 	}
 
