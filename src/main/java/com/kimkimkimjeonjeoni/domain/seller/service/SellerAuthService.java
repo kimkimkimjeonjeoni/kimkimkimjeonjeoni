@@ -121,7 +121,7 @@ public class SellerAuthService {
 
 		// 2. seller 존재 하는지
 		Seller seller = sellerRepository.findById(sellerId)
-			.orElseThrow(()-> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
 
 		// 3. 승인된 셀러인지 확인 (승인 대기, 반려, 정지 상태는 재발급 불가)
 		if (seller.getStatus() != SellerStatus.APPROVED) {

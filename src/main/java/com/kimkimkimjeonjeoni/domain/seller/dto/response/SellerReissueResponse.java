@@ -14,7 +14,6 @@ public class SellerReissueResponse {
 	public static SellerReissueResponse from(String accessToken, String refreshToken) {
 		return new SellerReissueResponse(
 			accessToken,
-			refreshToken
-		);
+			refreshToken);
 	}
 }
