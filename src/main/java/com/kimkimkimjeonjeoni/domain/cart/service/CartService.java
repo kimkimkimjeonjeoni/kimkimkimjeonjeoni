@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.cart.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -11,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCreateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.response.CartItemDetailResponse;
@@ -21,6 +25,12 @@ import com.kimkimkimjeonjeoni.domain.cart.entity.Cart;
 import com.kimkimkimjeonjeoni.domain.cart.entity.CartItem;
 import com.kimkimkimjeonjeoni.domain.cart.repository.CartItemRepository;
 import com.kimkimkimjeonjeoni.domain.cart.repository.CartRepository;
+import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
+import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
+import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
+import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
@@ -35,6 +45,7 @@ public class CartService {
 	private final CartRepository cartRepository;
 	private final CartItemRepository cartItemRepository;
 	private final ProductRepository productRepository;
+	private final CustomerCouponRepository customerCouponRepository;
 
 	// 장바구니 상품 추가 (이미 담긴 상품이면 수량 증가)
 	// 잠금을 기다린 뒤 최신 수량을 읽도록 READ_COMMITTED 사용
@@ -112,6 +123,37 @@ public class CartService {
 			.ifPresent(cart -> cartItemRepository.deleteAllByCartId(cart.getId()));
 	}
 
+	// 장바구니 상품별 셀러 쿠폰 적용/해제
+	@Transactional
+	public CartItemResponse updateCartItemCoupon(Long customerId, Long cartItemId,
+		CartItemCouponUpdateRequest request) {
+		CartItem cartItem = findCartItem(customerId, cartItemId);
+
+
+		if (request.getMemberCouponId() == null) {
+			cartItem.updateCoupon(null);
+			return CartItemResponse.from(cartItem);
+		}
+
+		CustomerCoupon customerCoupon = customerCouponRepository.findById(request.getMemberCouponId())
+			.filter(coupon -> coupon.getCustomerId().equals(customerId))
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		Product product = productRepository
+			.findByIdAndStatusAndDeletedAtIsNull(cartItem.getProductId(), ProductStatus.APPROVED)
+			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+
+		validateCoupon(customerCoupon, product, cartItem.getQuantity());
+
+		if (cartItemRepository.existsByCartIdAndMemberCouponIdAndIdNot(
+			cartItem.getCartId(), request.getMemberCouponId(), cartItem.getId())) {
+			throw new BusinessException(CartErrorCode.CART_COUPON_ALREADY_APPLIED);
+		}
+
+		cartItem.updateCoupon(request.getMemberCouponId());
+		return CartItemResponse.from(cartItem);
+
+	}
+
 	// 본인 장바구니의 상품만 조회, 남의 상품이면 404
 	private CartItem findCartItem(Long customerId, Long cartItemId) {
 		return cartRepository.findByCustomerId(customerId)
@@ -129,5 +171,29 @@ public class CartService {
 	// 판매 중인 상품인지 (승인됨, 삭제되지 않음)
 	private boolean isOnSale(Product product) {
 		return product.getStatus() == ProductStatus.APPROVED && !product.isDeleted();
+	}
+
+	// 이 상품에 지금 사용할 수 있는 셀러 쿠폰인지 검증
+	private void validateCoupon(CustomerCoupon customerCoupon, Product product, int quantity) {
+		Coupon coupon = customerCoupon.getCoupon();
+		LocalDateTime now = LocalDateTime.now();
+
+		if (customerCoupon.getStatus() == CustomerCouponStatus.USED) {
+			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_USED);
+		}
+		if (customerCoupon.getStatus() == CustomerCouponStatus.EXPIRED || now.isAfter(customerCoupon.getExpiresAt())) {
+			throw new BusinessException(CouponErrorCode.COUPON_EXPIRED);
+		}
+		if (now.isBefore(coupon.getValidStartAt())) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
+		}
+		if (coupon.getIssueType() != CouponIssueType.SELLER || !product.getBrandId().equals(coupon.getBrandId())) {
+			throw new BusinessException(CartErrorCode.CART_COUPON_NOT_APPLICABLE);
+		}
+
+		BigDecimal amount = BigDecimal.valueOf(product.getPrice()).multiply(BigDecimal.valueOf(quantity));
+		if (amount.compareTo(coupon.getMinOrderAmount()) < 0) {
+			throw new BusinessException(CartErrorCode.CART_COUPON_MIN_AMOUNT_NOT_MET);
+		}
 	}
 }

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCreateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.response.CartItemResponse;
@@ -82,5 +83,18 @@ public class CartController {
 		AuthUser authUser) {
 		cartService.clearCart(authUser.getId());
 		return ResponseEntity.ok(ApiResponse.ok(null));
+	}
+
+	// 장바구니 상품별 셀러 쿠폰 적용/해제
+	@PatchMapping("/items/{cartItemId}/coupon")
+	public ResponseEntity<ApiResponse<CartItemResponse>> updateCartItemCoupon(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long cartItemId,
+		@RequestBody
+		CartItemCouponUpdateRequest request) {
+		CartItemResponse response = cartService.updateCartItemCoupon(authUser.getId(), cartItemId, request);
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 }
