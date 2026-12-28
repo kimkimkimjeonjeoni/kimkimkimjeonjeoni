@@ -17,8 +17,6 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class CouponUpdateRequest {
-
-	@Size(min = 1, max = 50, message = "쿠폰 이름은 1자 이상 50자 이하입니다.")
 	// 안 보내면(null) 통과, 보냈는데 공백만 있으면 거절
 	@Size(min = 1, max = 50, message = "쿠폰 이름은 1자 이상 50자 이하입니다.")
 	@Pattern(regexp = ".*\\S.*", message = "쿠폰 이름은 공백만으로 이루어질 수 없습니다.")
