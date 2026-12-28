@@ -63,6 +63,7 @@ public class SellerProductService {
 
 		product.update(request.getName(), request.getDescription(), request.getCategoryId(),
 			request.getThumbnailUrl());
+		eventPublisher.publishEvent(new ProductChangedEvent());
 		return SellerProductResponse.from(product);
 	}
 
@@ -85,7 +86,12 @@ public class SellerProductService {
 			throw new BusinessException(ProductErrorCode.PRODUCT_STOCK_CHANGED);
 		}
 
+		boolean wasSoldOut = product.isSoldOut();
 		product.updateStock(request.getStock());
+		// 검색 결과에는 재고 수량이 아니라 품절 여부만 보이므로, 품절 여부가 바뀔 때만 캐시를 지운다
+		if (wasSoldOut != product.isSoldOut()) {
+			eventPublisher.publishEvent(new ProductChangedEvent());
+		}
 		return SellerProductResponse.from(product);
 	}
 
@@ -93,6 +99,7 @@ public class SellerProductService {
 	public void removeProduct(Long sellerId, Long productId) {
 		Product product = findMyProductForUpdate(sellerId, productId);
 		product.remove();
+		eventPublisher.publishEvent(new ProductChangedEvent());
 	}
 
 	// 다른 셀러의 상품은 존재 여부를 숨기기 위해 없는 상품과 같은 404로 응답한다

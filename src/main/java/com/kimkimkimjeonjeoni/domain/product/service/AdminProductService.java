@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.entity.ProductReviewHistory;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductReviewHistoryRepository;
 
@@ -26,6 +28,7 @@ public class AdminProductService {
 
 	private final ProductRepository productRepository;
 	private final ProductReviewHistoryRepository productReviewHistoryRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public PageResponse<AdminProductResponse> findProductList(ProductStatus status, Pageable pageable) {
 		Page<Product> products = productRepository.findAllByStatusAndDeletedAtIsNull(status, pageable);
@@ -38,6 +41,7 @@ public class AdminProductService {
 		Product product = findReviewableProduct(productId, request.getContentVersion());
 		product.approve();
 		productReviewHistoryRepository.save(ProductReviewHistory.approved(productId, adminId));
+		eventPublisher.publishEvent(new ProductChangedEvent());
 		return AdminProductResponse.from(product);
 	}
 
