@@ -1,8 +1,19 @@
 package com.kimkimkimjeonjeoni.domain.order.facade;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
+import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
@@ -11,8 +22,17 @@ import com.kimkimkimjeonjeoni.domain.order.component.OrderTarget;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
+import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
+import com.kimkimkimjeonjeoni.domain.order.entity.DeliveryInfoSnapshot;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
+import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,10 +41,64 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class OrderFacade {
 
+	private final OrderService orderService;
+	private final PaymentService paymentService;
+	private final ProductStockService productStockService;
+	private final OrderCouponService couponService;
+	private final CartService cartService;
 	private final CustomerService customerService;
 	private final OrderTargetLoader orderTargetLoader;
 	private final OrderCouponResolver orderCouponResolver;
 	private final OrderCalculator orderCalculator;
+
+	// 기능 : 주문 생성
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public OrderCreateResponse createOrder(Long customerId, UUID idempotencyKey, OrderCreateRequest request) {
+
+		// 0. 중복 요청이면 이미 만든 주문을 그대로 반환
+		cartService.lockCart(customerId);
+		String requestHash = request.createHash();
+		Optional<Order> duplicate = orderService.findDuplicateOrder(customerId, idempotencyKey.toString(), requestHash);
+		if (duplicate.isPresent()) {
+			return OrderCreateResponse.of(duplicate.get(),
+				paymentService.findPaymentByOrderId(duplicate.get().getId()));
+		}
+
+		// 1. 회원 확인
+		CustomerOrderInfo customer = customerService.findCustomerOrderInfo(customerId);
+
+		// 2. 배송 정보 스냅샷
+		DeliveryInfoSnapshot deliveryInfo = createDeliveryInfo(request, customer);
+
+		// 3. 주문 대상
+		OrderTarget target = orderTargetLoader.loadForOrder(customerId, request.getCartItemIds());
+
+		// 4. 쿠폰 검증
+		OrderCoupons coupons = orderCouponResolver.resolve(customerId, target, request.getSellerCoupons(),
+			request.getPlatformCouponId());
+
+		// 5. 금액 계산
+		OrderCalculation calculation = orderCalculator.calculate(target, coupons);
+		if (calculation.getPaymentAmount() != request.getExpectedPaymentAmount()) {
+			throw new BusinessException(OrderErrorCode.ORDER_AMOUNT_CHANGED);
+		}
+
+		// 6. 주문 + 주문 상품 저장
+		Order order = orderService.createOrder(customerId, deliveryInfo, calculation, idempotencyKey.toString(),
+			requestHash);
+		orderService.createOrderItemList(order.getId(), calculation.getItems());
+
+		// 7. 재고 차감
+		productStockService.decreaseStockList(toStockQuantities(calculation.getItems()));
+
+		// 8. 쿠폰 사용 처리
+		couponService.useCouponList(customerId, coupons.getCouponIds(), order.getId());
+
+		// 9. 결제 생성
+		Payment payment = paymentService.createPayment(order.getId(), order.getPaymentAmount());
+
+		return OrderCreateResponse.of(order, payment);
+	}
 
 	// 기능 : 주문서 미리보기 (계산만 하고 아무것도 저장하지 않음)
 	public OrderPreviewResponse findOrderPreview(Long customerId, OrderPreviewRequest request) {
@@ -42,5 +116,37 @@ public class OrderFacade {
 		OrderCalculation calculation = orderCalculator.calculate(target, coupons);
 
 		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds());
+	}
+
+	// ================================= Helper =========================================
+
+	// 상품별 차감 수량 : Map<상품 ID, 수량>
+	private Map<Long, Integer> toStockQuantities(List<OrderItemCalculation> items) {
+		return items.stream().collect(Collectors.toMap(
+			item -> item.getProduct().getProductId(), OrderItemCalculation::getQuantity, Math::addExact));
+	}
+
+	// 배송 정보 생성 (입력하지 않은 항목은 회원 정보로 채움)
+	private DeliveryInfoSnapshot createDeliveryInfo(OrderCreateRequest request, CustomerOrderInfo customer) {
+		String receiverName = request.getReceiverName();
+		String receiverPhone = request.getReceiverPhone();
+		String deliveryAddress = request.getDeliveryAddress();
+
+		if (receiverName == null || receiverName.isBlank()) {
+			receiverName = customer.getNickname();
+		}
+		if (receiverPhone == null || receiverPhone.isBlank()) {
+			receiverPhone = customer.getPhone();
+		}
+		if (deliveryAddress == null || deliveryAddress.isBlank()) {
+			deliveryAddress = customer.getAddress();
+		}
+
+		// 입력도 없고 회원 주소도 없음
+		if (deliveryAddress == null || deliveryAddress.isBlank()) {
+			throw new BusinessException(OrderErrorCode.DELIVERY_ADDRESS_REQUIRED);
+		}
+
+		return DeliveryInfoSnapshot.of(receiverName, receiverPhone, deliveryAddress, request.getDeliveryRequest());
 	}
 }

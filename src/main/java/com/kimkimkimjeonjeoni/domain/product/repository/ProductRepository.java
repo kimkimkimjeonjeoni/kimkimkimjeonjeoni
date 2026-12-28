@@ -106,7 +106,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		@Param("quantity")
 		int quantity);
 
-	// 주문 가능한 상품을 브랜드 이름과 함께 조회
+	// 주문 가능한 상품을 브랜드 이름과 함께 조회 (정지된 셀러의 상품은 제외)
 	@Query("""
 			SELECT new com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo(
 					p.id,
@@ -123,6 +123,11 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 				AND p.status = :status
 				AND p.deletedAt is NULL
 				AND b.deletedAt IS NULL
+				AND NOT EXISTS (
+					SELECT s.id FROM Seller s
+					WHERE s.id = p.sellerId
+						AND s.status = com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus.SUSPENDED
+				)
 		""")
 	List<ProductOrderInfo> findAllOrderInfoByIdWithBrand(
 		@Param("productIds")

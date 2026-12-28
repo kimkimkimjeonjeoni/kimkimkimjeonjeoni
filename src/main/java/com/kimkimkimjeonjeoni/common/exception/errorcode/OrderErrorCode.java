@@ -18,7 +18,9 @@ public enum OrderErrorCode implements ErrorCode {
 	INSUFFICIENT_STOCK("ORDER-010", "재고가 부족한 상품이 있습니다.", 409),
 	COUPON_NOT_STACKABLE("ORDER-011", "다른 쿠폰과 함께 사용할 수 없는 쿠폰이 있습니다", 400),
 	NO_ORDERABLE_ITEM("ORDER-012", "주문할 수 있는 상품이 없습니다.", 400),
-	ORDER_AMOUNT_CHANGED("ORDER-013", "주문 금액이 변경되었습니다. 주문서를 다시 확인해주세요.", 409);
+	ORDER_AMOUNT_CHANGED("ORDER-013", "주문 금액이 변경되었습니다. 주문서를 다시 확인해주세요.", 409),
+	DELIVERY_ADDRESS_REQUIRED("ORDER-014", "배송지를 입력해주세요.", 400),
+	IDEMPOTENCY_KEY_REUSED("ORDER-015", "이미 다른 주문에 사용한 멱등성 키입니다. 새로운 키로 다시 주문해주세요.", 409);
 
 	private final String code;
 	private final String message;
