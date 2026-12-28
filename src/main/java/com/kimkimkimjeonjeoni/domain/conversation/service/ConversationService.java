@@ -3,6 +3,8 @@ package com.kimkimkimjeonjeoni.domain.conversation.service;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
@@ -43,7 +45,23 @@ public class ConversationService {
 		return ConversationDetailResponse.from(conversation);
 	}
 
+	/** 문의 상세 조회 */
+	public ConversationDetailResponse findConversation(Long userId, Long conversationId, SenderType sender) {
+		Conversation conversation = conversationRepository.findById(conversationId)
+			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
+
+		validateParticipant(conversation, userId, sender);
+		return ConversationDetailResponse.from(conversation);
+	}
+
 	// ----- 헬퍼 -----
+
+	// 참여자 확인 검증
+	private void validateParticipant(Conversation conversation, Long userId, SenderType sender) {
+		if (!conversation.isParticipant(userId, sender)) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
+		}
+	}
 
 	// 시스템 메시지 생성 -> 채팅방 마지막 메시지 업데이트 -> 커밋 성공 시 토픽 전송 예약
 	private void appendSystemMessage(Conversation conversation, SystemMessage message) {
