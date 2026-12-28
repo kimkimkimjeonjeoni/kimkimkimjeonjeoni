@@ -27,11 +27,11 @@ public class StompExceptionHandler {
 	@MessageExceptionHandler(BusinessException.class)
 	@SendToUser(destinations = "/queue/ack", broadcast = false)
 	public StompMessagePayload<StompAck> handleBusinessException(
-		BusinessException e,
+		BusinessException exception,
 		@Payload
 		StompRequest request, SimpMessageHeaderAccessor accessor) {
-		log.warn("STOMP 비즈니스 예외 sessionId={}, code={}", accessor.getSessionId(), e.getErrorCode().getCode());
-		return StompMessagePayload.ackFail(request.getClientRequestId(), e.getErrorCode());
+		log.warn("STOMP 비즈니스 예외 sessionId={}, code={}", accessor.getSessionId(), exception.getErrorCode().getCode());
+		return StompMessagePayload.ackFail(request.getClientRequestId(), exception.getErrorCode());
 	}
 
 	@MessageExceptionHandler(MethodArgumentNotValidException.class)
@@ -45,10 +45,10 @@ public class StompExceptionHandler {
 	@MessageExceptionHandler(Exception.class)
 	@SendToUser(destinations = "/queue/ack", broadcast = false)
 	public StompMessagePayload<StompAck> handleException(
-		Exception e,
+		Exception exception,
 		@Payload
 		StompRequest request, SimpMessageHeaderAccessor accessor) {
-		log.error("STOMP SEND 처리 실패 sessionId={}", accessor.getSessionId(), e);
+		log.error("STOMP SEND 처리 실패 sessionId={}", accessor.getSessionId(), exception);
 		return StompMessagePayload.ackFail(request.getClientRequestId(), CommonErrorCode.INTERNAL_SERVER_ERROR);
 	}
 }
