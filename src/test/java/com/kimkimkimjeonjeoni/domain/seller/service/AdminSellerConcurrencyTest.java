@@ -20,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerRejectRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSuspendRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerRejectResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
@@ -64,22 +65,36 @@ class AdminSellerConcurrencyTest {
 		sellerId = saveSeller(SellerStatus.PENDING);
 		AtomicInteger successCount = new AtomicInteger();
 		Map<String, AtomicInteger> errorCounts = new ConcurrentHashMap<>();
+		Map<Integer, SellerStatus> successStatuses = new ConcurrentHashMap<>();
+		Map<Integer, String> successReasons = new ConcurrentHashMap<>();
 
 		runConcurrently(index -> {
 			if (index % 2 == 0) {
-				adminSellerService.approveSeller(sellerId);
+				successStatuses.put(index, adminSellerService.approveSeller(sellerId).getStatus());
 			} else {
 				SellerRejectRequest request = new SellerRejectRequest();
 				ReflectionTestUtils.setField(request, "reason", "반려 " + index);
-				adminSellerService.rejectSeller(sellerId, request);
+				SellerRejectResponse response = adminSellerService.rejectSeller(sellerId, request);
+				successStatuses.put(index, response.getStatus());
+				successReasons.put(index, response.getRejectReason());
 			}
 		}, successCount, errorCounts);
 
-		System.out.println("@@@approveReject success=" + successCount.get() + " errors=" + errorCounts + " final="
-			+ jdbcTemplate.queryForMap("select status, approved_at, reject_reason from sellers where id = ?",
-				sellerId));
 		assertThat(successCount.get()).isEqualTo(1);
 		assertThat(errorCounts.get("SELLER-002").get()).isEqualTo(REQUEST_COUNT - 1);
+
+		// 성공 응답 1건의 결과가 DB 최종 상태와 같아야 한다
+		Map<String, Object> saved = jdbcTemplate.queryForMap(
+			"select status, approved_at, reject_reason from sellers where id = ?", sellerId);
+		SellerStatus successStatus = successStatuses.values().iterator().next();
+		assertThat(saved.get("status")).isEqualTo(successStatus.name());
+		if (successStatus == SellerStatus.APPROVED) {
+			assertThat(saved.get("approved_at")).isNotNull();
+			assertThat(saved.get("reject_reason")).isNull();
+		} else {
+			assertThat(saved.get("approved_at")).isNull();
+			assertThat(saved.get("reject_reason")).isEqualTo(successReasons.values().iterator().next());
+		}
 	}
 
 	@Test
@@ -97,11 +112,14 @@ class AdminSellerConcurrencyTest {
 			reasons.put(index, saved);
 		}, successCount, errorCounts);
 
-		System.out.println("@@@suspend success=" + successCount.get() + " errors=" + errorCounts + " responses="
-			+ reasons + " final="
-			+ jdbcTemplate.queryForMap("select status, suspend_reason from sellers where id = ?", sellerId));
 		assertThat(successCount.get()).isEqualTo(1);
 		assertThat(errorCounts.get("SELLER-007").get()).isEqualTo(REQUEST_COUNT - 1);
+
+		// 성공 응답 1건의 정지 사유가 DB에 저장된 사유와 같아야 한다
+		Map<String, Object> saved = jdbcTemplate.queryForMap(
+			"select status, suspend_reason from sellers where id = ?", sellerId);
+		assertThat(saved.get("status")).isEqualTo(SellerStatus.SUSPENDED.name());
+		assertThat(saved.get("suspend_reason")).isEqualTo(reasons.values().iterator().next());
 	}
 
 	private void runConcurrently(IndexedTask task, AtomicInteger successCount, Map<String, AtomicInteger> errorCounts)
