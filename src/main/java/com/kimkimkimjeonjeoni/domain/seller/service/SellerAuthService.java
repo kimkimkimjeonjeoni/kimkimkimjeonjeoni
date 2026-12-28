@@ -10,7 +10,9 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
@@ -27,6 +29,7 @@ public class SellerAuthService {
 
 	private final SellerRepository sellerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
 
@@ -89,5 +92,22 @@ public class SellerAuthService {
 
 		// 6. 반환
 		return SellerLoginResponse.from(seller, accessToken, refreshToken);
+	}
+
+	// 셀러 로그아웃 (정지된 셀러도 로그아웃할 수 있도록 상태는 확인하지 않음)
+	public void logout(SellerLogoutRequest request) {
+
+		// 1. 토큰 검증 및 userId 반환
+		Long sellerId = refreshTokenValidator.validateToken(request.getRefreshToken(), UserRole.SELLER);
+
+		// 2. 셀러 id가 존재하는지
+		Seller seller = sellerRepository.findById(sellerId)
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+
+		// 3. redis에 저장된 토큰값과 비교
+		refreshTokenValidator.validateStoredToken(request.getRefreshToken(), UserRole.SELLER, sellerId);
+
+		// 4. redis refresh token 제거
+		refreshTokenRepository.remove(UserRole.SELLER, seller.getId());
 	}
 }

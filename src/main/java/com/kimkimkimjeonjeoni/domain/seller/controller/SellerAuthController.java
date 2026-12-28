@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
@@ -43,5 +44,17 @@ public class SellerAuthController {
 		SellerLoginResponse response = sellerAuthService.login(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 셀러 로그아웃
+	@PostMapping("/logout")
+	public ResponseEntity<ApiResponse<Void>> logout(
+		@Valid
+		@RequestBody
+		SellerLogoutRequest request) {
+
+		sellerAuthService.logout(request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }
