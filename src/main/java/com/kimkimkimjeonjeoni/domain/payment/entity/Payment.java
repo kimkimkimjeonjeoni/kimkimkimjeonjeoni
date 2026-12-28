@@ -7,6 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
+import com.kimkimkimjeonjeoni.common.util.NumberGenUtil;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentStatus;
 
 import jakarta.persistence.Column;
@@ -48,6 +49,9 @@ public class Payment {
 	@Column(nullable = false, length = 20)
 	private PaymentStatus status;
 
+	@Column(length = 30)
+	private String method;
+
 	private LocalDateTime paidAt;
 
 	@CreationTimestamp
@@ -68,12 +72,37 @@ public class Payment {
 		validate();
 	}
 
-	public static Payment create(Long orderId, String portonePaymentId, long amount) {
+	public static Payment create(Long orderId, long amount) {
 		return Payment.builder()
 			.orderId(orderId)
-			.portonePaymentId(portonePaymentId)
+			.portonePaymentId(NumberGenUtil.generatePortonePaymentId())
 			.amount(amount)
 			.build();
+	}
+
+	public boolean isPaid() {
+		return status == PaymentStatus.PAID;
+	}
+
+	public boolean isReady() {
+		return status == PaymentStatus.READY;
+	}
+
+	// 결제 승인
+	public void markPaid(LocalDateTime paidAt, String method) {
+		validateTransition(PaymentStatus.PAID);
+		this.status = PaymentStatus.PAID;
+		this.paidAt = paidAt;
+		this.method = method;
+	}
+
+	// 결제 실패 (READY -> FAILED)
+	public void markFailed() {
+		if (status == PaymentStatus.FAILED) {
+			return;
+		}
+		validateTransition(PaymentStatus.FAILED);
+		this.status = PaymentStatus.FAILED;
 	}
 
 	// ================================== Helper ====================================
@@ -84,6 +113,12 @@ public class Payment {
 		}
 		if (amount <= 0) {
 			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_AMOUNT);
+		}
+	}
+
+	private void validateTransition(PaymentStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_STATUS);
 		}
 	}
 }

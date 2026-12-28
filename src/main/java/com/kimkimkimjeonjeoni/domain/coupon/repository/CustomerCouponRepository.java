@@ -66,4 +66,17 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 		@Param("customerCouponIds")
 		Collection<Long> customerCouponIds);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+			SELECT cc
+			FROM CustomerCoupon cc
+			WHERE cc.customerId = :customerId
+				AND cc.orderId = :orderId
+			ORDER BY cc.id
+		""")
+	List<CustomerCoupon> findAllByCustomerIdAndOrderIdForUpdate(
+		@Param("customerId")
+		Long customerId,
+		@Param("orderId")
+		Long orderId);
 }
