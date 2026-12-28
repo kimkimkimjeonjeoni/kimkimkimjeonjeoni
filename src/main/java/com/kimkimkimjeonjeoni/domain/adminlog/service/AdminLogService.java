@@ -1,13 +1,19 @@
 package com.kimkimkimjeonjeoni.domain.adminlog.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.adminlog.dto.response.AdminLogListResponse;
 import com.kimkimkimjeonjeoni.domain.adminlog.entity.AdminLog;
 import com.kimkimkimjeonjeoni.domain.adminlog.enums.AdminLogActorRole;
 import com.kimkimkimjeonjeoni.domain.adminlog.repository.AdminLogRepository;
@@ -45,6 +51,15 @@ public class AdminLogService {
 		} catch (RuntimeException exception) {
 			log.warn("관리자 로그 저장 실패: action={}", record.action(), exception);
 		}
+	}
+
+	// 관리자 로그 목록 (조건은 모두 선택, 최신순)
+	public PageResponse<AdminLogListResponse> findAdminLogList(String action, AdminLogActorRole actorRole,
+		Long actorId, LocalDate from, LocalDate to, Pageable pageable) {
+		LocalDateTime start = from == null ? null : from.atStartOfDay();
+		LocalDateTime end = to == null ? null : to.plusDays(1).atStartOfDay();
+		return PageResponse.from(adminLogRepository.search(action, actorRole, actorId, start, end, pageable),
+			AdminLogListResponse::from);
 	}
 
 	private boolean isLoggableRole(UserRole role) {
