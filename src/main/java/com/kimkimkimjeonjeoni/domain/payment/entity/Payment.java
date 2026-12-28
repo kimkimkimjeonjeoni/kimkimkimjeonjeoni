@@ -80,6 +80,31 @@ public class Payment {
 			.build();
 	}
 
+	public boolean isPaid() {
+		return status == PaymentStatus.PAID;
+	}
+
+	public boolean isReady() {
+		return status == PaymentStatus.READY;
+	}
+
+	// 결제 승인
+	public void markPaid(LocalDateTime paidAt, String method) {
+		validateTransition(PaymentStatus.PAID);
+		this.status = PaymentStatus.PAID;
+		this.paidAt = paidAt;
+		this.method = method;
+	}
+
+	// 결제 실패 (READY -> FAILED)
+	public void markFailed() {
+		if (status == PaymentStatus.FAILED) {
+			return;
+		}
+		validateTransition(PaymentStatus.FAILED);
+		this.status = PaymentStatus.FAILED;
+	}
+
 	// ================================== Helper ====================================
 
 	private void validate() {
@@ -88,6 +113,12 @@ public class Payment {
 		}
 		if (amount <= 0) {
 			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_AMOUNT);
+		}
+	}
+
+	private void validateTransition(PaymentStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_STATUS);
 		}
 	}
 }

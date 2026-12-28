@@ -20,7 +20,10 @@ public enum OrderErrorCode implements ErrorCode {
 	NO_ORDERABLE_ITEM("ORDER-012", "주문할 수 있는 상품이 없습니다.", 400),
 	ORDER_AMOUNT_CHANGED("ORDER-013", "주문 금액이 변경되었습니다. 주문서를 다시 확인해주세요.", 409),
 	DELIVERY_ADDRESS_REQUIRED("ORDER-014", "배송지를 입력해주세요.", 400),
-	IDEMPOTENCY_KEY_REUSED("ORDER-015", "이미 다른 주문에 사용한 멱등성 키입니다. 새로운 키로 다시 주문해주세요.", 409);
+	IDEMPOTENCY_KEY_REUSED("ORDER-015", "이미 다른 주문에 사용한 멱등성 키입니다. 새로운 키로 다시 주문해주세요.", 409),
+	ORDER_NOT_FOUND("ORDER-016", "주문을 찾을 수 없습니다", 404),
+	INVALID_ORDER_STATUS("ORDER-017", "처리할 수 없는 주문 상태입니다.", 409),
+	ORDER_ALREADY_PROCESSED("ORDER-018", "이미 결제되었거나 취소된 주문입니다. 주문 내역을 확인한 뒤 새로 주문해주세요.", 409);
 
 	private final String code;
 	private final String message;

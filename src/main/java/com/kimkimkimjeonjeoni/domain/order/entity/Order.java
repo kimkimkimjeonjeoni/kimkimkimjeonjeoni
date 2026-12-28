@@ -139,6 +139,22 @@ public class Order {
 		return requestHash.equals(this.requestHash);
 	}
 
+	public boolean isPendingPayment() {
+		return status == OrderStatus.PENDING_PAYMENT;
+	}
+
+	// 결제 완료
+	public void markPaid() {
+		validateTransition(OrderStatus.PAID);
+		this.status = OrderStatus.PAID;
+	}
+
+	// 주문 취소
+	public void markCancelled() {
+		validateTransition(OrderStatus.CANCELLED);
+		this.status = OrderStatus.CANCELLED;
+	}
+
 	// ===================================== Helper ============================================
 
 	private void validate() {
@@ -149,6 +165,12 @@ public class Order {
 		if (totalProductAmount < 0 || totalSellerDiscountAmount < 0 || totalPlatformDiscountAmount < 0
 			|| deliveryFee < 0 || getTotalDiscountAmount() > totalProductAmount) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+
+	private void validateTransition(OrderStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
 		}
 	}
 
