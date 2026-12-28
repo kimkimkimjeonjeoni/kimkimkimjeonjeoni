@@ -160,6 +160,35 @@ public class Coupon {
 		status = CouponStatus.STOPPED;
 	}
 
+	// 쿠폰 정보 수정 (서비스에서 기존 값과 합친 최종 값을 받는다)
+	public void update(String name, CouponDiscountType discountType, BigDecimal discountValue,
+		BigDecimal maxDiscountAmount, BigDecimal minOrderAmount, int totalQuantity, LocalDateTime issueStartAt,
+		LocalDateTime issueEndAt, LocalDateTime validStartAt, LocalDateTime validEndAt, boolean stackable) {
+		if (totalQuantity < issuedQuantity) {
+			throw new BusinessException(CouponErrorCode.INVALID_TOTAL_QUANTITY);
+		}
+		// 이미 받은 고객이 있으면 할인 조건과 사용 기간을 바꾸지 않는다
+		if (issuedQuantity > 0 && (discountType != this.discountType
+			|| !isSameAmount(discountValue, this.discountValue)
+			|| !isSameAmount(maxDiscountAmount, this.maxDiscountAmount)
+			|| !isSameAmount(minOrderAmount, this.minOrderAmount) || !issueStartAt.isEqual(this.issueStartAt)
+			|| !validStartAt.isEqual(this.validStartAt) || !validEndAt.isEqual(this.validEndAt)
+			|| stackable != this.stackable)) {
+			throw new BusinessException(CouponErrorCode.COUPON_ALREADY_ISSUING);
+		}
+		this.name = name;
+		this.discountType = discountType;
+		this.discountValue = discountValue;
+		this.maxDiscountAmount = maxDiscountAmount;
+		this.minOrderAmount = minOrderAmount;
+		this.totalQuantity = totalQuantity;
+		this.issueStartAt = issueStartAt;
+		this.issueEndAt = issueEndAt;
+		this.validStartAt = validStartAt;
+		this.validEndAt = validEndAt;
+		this.stackable = stackable;
+	}
+
 	// 할인 계산
 	public long calculateDiscount(long amount) {
 		// 1. 최소 주문 금액 검증
@@ -194,5 +223,13 @@ public class Coupon {
 	// 최소 주문 금액 이상인지 (같은 금액이면 충족)
 	public boolean isMinOrderAmountMet(long amount) {
 		return BigDecimal.valueOf(amount).compareTo(minOrderAmount) >= 0;
+	}
+
+	// 금액 비교 (DB에서 읽은 값은 소수 자릿수가 달라서 equals 대신 compareTo, 둘 다 null이면 같음)
+	private boolean isSameAmount(BigDecimal amount, BigDecimal other) {
+		if (amount == null || other == null) {
+			return amount == other;
+		}
+		return amount.compareTo(other) == 0;
 	}
 }

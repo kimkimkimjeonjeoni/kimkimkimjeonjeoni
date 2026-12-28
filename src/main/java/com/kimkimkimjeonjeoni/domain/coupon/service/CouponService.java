@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -11,10 +12,12 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
@@ -56,6 +59,30 @@ public class CouponService {
 			CouponListResponse::from);
 	}
 
+	// 플랫폼 쿠폰 수정 (보낸 필드만 바꾼다)
+	// 선착순 발급과 같은 쿠폰 행을 바꾸므로 발급과 같은 락으로 잠근다. 잠그지 않으면 발급 중에 읽은
+	// 발급 수량으로 덮어써서 발급 수량이 줄어들 수 있다
+	@Transactional
+	public CouponUpdateResponse updatePlatformCoupon(Long couponId, CouponUpdateRequest request) {
+		Coupon coupon = findPlatformCouponForUpdate(couponId);
+
+		CouponDiscountType discountType = valueOrDefault(request.getDiscountType(), coupon.getDiscountType());
+		BigDecimal discountValue = valueOrDefault(request.getDiscountValue(), coupon.getDiscountValue());
+		LocalDateTime issueStartAt = valueOrDefault(request.getIssueStartAt(), coupon.getIssueStartAt());
+		LocalDateTime issueEndAt = valueOrDefault(request.getIssueEndAt(), coupon.getIssueEndAt());
+		LocalDateTime validStartAt = valueOrDefault(request.getValidStartAt(), coupon.getValidStartAt());
+		LocalDateTime validEndAt = valueOrDefault(request.getValidEndAt(), coupon.getValidEndAt());
+		validateDiscountValue(discountType, discountValue);
+		validateCouponPeriod(issueStartAt, issueEndAt, validStartAt, validEndAt);
+
+		coupon.update(valueOrDefault(request.getName(), coupon.getName()), discountType, discountValue,
+			valueOrDefault(request.getMaxDiscountAmount(), coupon.getMaxDiscountAmount()),
+			valueOrDefault(request.getMinOrderAmount(), coupon.getMinOrderAmount()),
+			valueOrDefault(request.getTotalQuantity(), coupon.getTotalQuantity()), issueStartAt, issueEndAt,
+			validStartAt, validEndAt, valueOrDefault(request.getStackable(), coupon.isStackable()));
+		return CouponUpdateResponse.from(coupon);
+	}
+
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)
 	@Transactional
 	public CouponEventCreateResponse createCouponEvent(Long adminId, CouponEventCreateRequest request) {
@@ -91,11 +118,30 @@ public class CouponService {
 
 	// 시작 < 종료, 발급 종료 ≤ 유효 종료
 	private void validateCouponPeriod(CouponCreateRequest request) {
-		if (!request.getIssueStartAt().isBefore(request.getIssueEndAt())
-			|| !request.getValidStartAt().isBefore(request.getValidEndAt())
-			|| request.getIssueEndAt().isAfter(request.getValidEndAt())) {
+		validateCouponPeriod(request.getIssueStartAt(), request.getIssueEndAt(), request.getValidStartAt(),
+			request.getValidEndAt());
+	}
+
+	private void validateCouponPeriod(LocalDateTime issueStartAt, LocalDateTime issueEndAt,
+		LocalDateTime validStartAt, LocalDateTime validEndAt) {
+		if (!issueStartAt.isBefore(issueEndAt) || !validStartAt.isBefore(validEndAt)
+			|| issueEndAt.isAfter(validEndAt)) {
 			throw new BusinessException(CouponErrorCode.INVALID_COUPON_PERIOD);
 		}
+	}
+
+	// 셀러 쿠폰은 관리자 API에서 없는 쿠폰으로 본다
+	private Coupon findPlatformCouponForUpdate(Long couponId) {
+		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		if (!coupon.isPlatformCoupon()) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_FOUND);
+		}
+		return coupon;
+	}
+
+	private <T> T valueOrDefault(T value, T defaultValue) {
+		return value == null ? defaultValue : value;
 	}
 
 }
