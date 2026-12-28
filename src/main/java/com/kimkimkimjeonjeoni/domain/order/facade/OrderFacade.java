@@ -58,10 +58,9 @@ public class OrderFacade {
 		// 0. 중복 요청이면 이미 만든 주문을 그대로 반환
 		cartService.lockCart(customerId);
 		String requestHash = request.createHash();
-		Optional<Order> duplicate = orderService.findDuplicateOrder(customerId, idempotencyKey.toString(), requestHash);
+		Optional<OrderCreateResponse> duplicate = findDuplicateResponse(customerId, idempotencyKey, requestHash);
 		if (duplicate.isPresent()) {
-			return OrderCreateResponse.of(duplicate.get(),
-				paymentService.findPaymentByOrderId(duplicate.get().getId()));
+			return duplicate.get();
 		}
 
 		// 1. 회원 확인
@@ -119,6 +118,21 @@ public class OrderFacade {
 	}
 
 	// ================================= Helper =========================================
+
+	// 같은 멱등성 키로 이미 만든 주문의 응답
+	private Optional<OrderCreateResponse> findDuplicateResponse(Long customerId, UUID idempotencyKey,
+		String requestHash) {
+		Optional<Order> order = orderService.findDuplicateOrder(customerId, idempotencyKey.toString(), requestHash);
+		if (order.isEmpty()) {
+			return Optional.empty();
+		}
+
+		Payment payment = paymentService.findPaymentByOrderIdForUpdate(order.get().getId());
+		if (!payment.isReady()) {
+			throw new BusinessException(OrderErrorCode.ORDER_ALREADY_PROCESSED);   // 이미 결제됐거나 만료된 주문
+		}
+		return Optional.of(OrderCreateResponse.of(order.get(), payment));
+	}
 
 	// 상품별 차감 수량 : Map<상품 ID, 수량>
 	private Map<Long, Integer> toStockQuantities(List<OrderItemCalculation> items) {

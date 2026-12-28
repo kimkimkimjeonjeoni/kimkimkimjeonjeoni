@@ -8,6 +8,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
@@ -18,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
@@ -28,6 +31,7 @@ import com.kimkimkimjeonjeoni.domain.cart.repository.CartItemRepository;
 import com.kimkimkimjeonjeoni.domain.cart.repository.CartRepository;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
+import com.kimkimkimjeonjeoni.domain.order.component.scheduler.OrderExpirationProcessor;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -44,6 +48,10 @@ class OrderIdempotencyTest {
 
 	@Autowired
 	private OrderFacade orderFacade;
+	@Autowired
+	private OrderExpirationProcessor orderExpirationProcessor;
+	@Autowired
+	private TransactionTemplate transactionTemplate;
 	@Autowired
 	private CustomerRepository customerRepository;
 	@Autowired
@@ -124,6 +132,27 @@ class OrderIdempotencyTest {
 			.extracting("errorCode").isEqualTo(OrderErrorCode.IDEMPOTENCY_KEY_REUSED);
 		assertThat(countOrders()).isEqualTo(1);
 		assertThat(findStock()).isEqualTo(99);
+	}
+
+	@Test
+	@DisplayName("재시도하는 동안 주문이 만료되면 취소된 주문을 성공으로 응답하지 않는다")
+	void retryDuringExpiration_throws() {
+		UUID key = UUID.randomUUID();
+		Long orderId = orderFacade.createOrder(customerId, key, request("서울시")).getOrderId();
+
+		// 만료 처리가 아직 커밋되지 않은 동안에는 재시도가 결과를 기다려야 한다
+		CompletableFuture<OrderCreateResponse> retry = transactionTemplate.execute(status -> {
+			orderExpirationProcessor.expire(orderId);
+			CompletableFuture<OrderCreateResponse> future = CompletableFuture.supplyAsync(
+				() -> orderFacade.createOrder(customerId, key, request("서울시")), executor);
+			assertThatThrownBy(() -> future.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+			return future;
+		});
+
+		assertThatThrownBy(retry::join).cause()
+			.extracting("errorCode").isEqualTo(OrderErrorCode.ORDER_ALREADY_PROCESSED);
+		assertThat(countOrders()).isEqualTo(1);
+		assertThat(findStock()).isEqualTo(100);
 	}
 
 	@Test
