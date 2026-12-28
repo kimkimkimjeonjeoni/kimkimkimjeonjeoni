@@ -11,12 +11,15 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,12 +29,14 @@ import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
@@ -40,15 +45,29 @@ import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
+import com.kimkimkimjeonjeoni.domain.order.entity.DeliveryInfoSnapshot;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
+import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
+import com.kimkimkimjeonjeoni.domain.payment.repository.PaymentRepository;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
+import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
+import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
+
+import jakarta.persistence.EntityManager;
 
 /**
- * 주문서 쿠폰 규칙 테스트
+ * 주문서 쿠폰 규칙, 주문 생성 테스트
  *
  * <p> 쿠폰 검증과 금액 계산은 실제 객체를 사용하고, 조회 결과만 가짜로 만든다
  */
@@ -60,6 +79,9 @@ class OrderFacadeTest {
 	private static final Long COUPON_ID = 10L;
 	private static final long PRICE = 20_000L;
 	private static final long DISCOUNT = 2_000L;
+	private static final long DELIVERY_FEE = 3_000L;
+	private static final Long ORDER_ID = 100L;
+	private static final UUID IDEMPOTENCY_KEY = UUID.randomUUID();
 
 	@Mock
 	private CustomerService customerService;
@@ -69,6 +91,16 @@ class OrderFacadeTest {
 	private CustomerProductService productService;
 	@Mock
 	private CustomerCouponRepository customerCouponRepository;
+	@Mock
+	private OrderRepository orderRepository;
+	@Mock
+	private OrderItemRepository orderItemRepository;
+	@Mock
+	private PaymentRepository paymentRepository;
+	@Mock
+	private ProductRepository productRepository;
+	@Mock
+	private EntityManager entityManager;
 
 	private final List<CartItemInfo> cartItems = new ArrayList<>();
 	private final Map<Long, ProductOrderInfo> products = new HashMap<>();
@@ -79,7 +111,10 @@ class OrderFacadeTest {
 	@BeforeEach
 	void setUp() {
 		OrderCouponService couponService = new OrderCouponService(customerCouponRepository);
-		orderFacade = new OrderFacade(customerService, new OrderTargetLoader(cartService, productService),
+		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
+		orderFacade = new OrderFacade(new OrderService(orderRepository, orderItemRepository),
+			new PaymentService(paymentRepository), new ProductStockService(productRepository), couponService,
+			cartService, customerService, new OrderTargetLoader(cartService, productService),
 			new OrderCouponResolver(couponService), new OrderCalculator());
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
@@ -340,7 +375,138 @@ class OrderFacadeTest {
 		assertNoCouponApplied(response);
 	}
 
+	@Test
+	@DisplayName("주문 생성: 담은 수량만큼 재고를 차감하고 주문 금액으로 결제를 만든다")
+	void create_decreasesStockAndCreatesPayment() {
+		// given
+		addItem(1L, null, 100, 2);
+		addItem(2L, null, 100, 1);
+		givenOrderSaved();
+		givenPaymentSaved();
+		given(productRepository.decreaseStock(anyLong(), anyInt())).willReturn(1);
+		long paymentAmount = PRICE * 3 + DELIVERY_FEE;
+
+		// when
+		OrderCreateResponse response = orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(paymentAmount));
+
+		// then
+		assertThat(response.getOrderId()).isEqualTo(ORDER_ID);
+		assertThat(response.getPaymentAmount()).isEqualTo(paymentAmount);
+		then(productRepository).should().decreaseStock(1L, 2);
+		then(productRepository).should().decreaseStock(2L, 1);
+		then(productRepository).shouldHaveNoMoreInteractions();
+	}
+
+	@Test
+	@DisplayName("주문 생성: 재고가 부족하면 주문을 저장하지 않고 예외가 발생한다")
+	void create_insufficientStock_throws() {
+		// given
+		addItem(1L, null, 1, 2);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(PRICE * 2 + DELIVERY_FEE)),
+			OrderErrorCode.INSUFFICIENT_STOCK);
+		then(orderRepository).should(never()).save(any());
+		then(productRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("주문 생성: 조회한 뒤 다른 주문이 재고를 가져가면 쿠폰과 결제를 처리하지 않고 예외가 발생한다")
+	void create_stockTakenAfterCheck_throws() {
+		// given
+		addCoupon(COUPON_ID, false, 0);
+		addItem(1L, null, 1, 1);
+		givenOrderSaved();
+		given(productRepository.decreaseStock(1L, 1)).willReturn(0);
+		given(productRepository.findApprovedIdForShare(1L)).willReturn(Optional.of(1L));
+		OrderCreateRequest request = createRequest(PRICE - DISCOUNT + DELIVERY_FEE, chooseCoupon(1L, COUPON_ID));
+
+		// when & then
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, request), ProductErrorCode.PRODUCT_OUT_OF_STOCK);
+		assertThat(coupons.get(COUPON_ID).getStatus()).isEqualTo(CustomerCouponStatus.UNUSED);
+		then(paymentRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("주문 생성: 적용한 쿠폰을 사용 처리한다")
+	void create_withCoupon_marksCouponUsed() {
+		// given
+		addCoupon(COUPON_ID, false, 0);
+		addItem(1L, null);
+		givenOrderSaved();
+		givenPaymentSaved();
+		given(productRepository.decreaseStock(1L, 1)).willReturn(1);
+
+		// when
+		orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY,
+			createRequest(PRICE - DISCOUNT + DELIVERY_FEE, chooseCoupon(1L, COUPON_ID)));
+
+		// then
+		assertThat(coupons.get(COUPON_ID).getStatus()).isEqualTo(CustomerCouponStatus.USED);
+		assertThat(coupons.get(COUPON_ID).getOrderId()).isEqualTo(ORDER_ID);
+	}
+
+	@Test
+	@DisplayName("주문 생성: 주문서에서 확인한 금액과 다르면 재고를 차감하지 않고 예외가 발생한다")
+	void create_amountChanged_throws() {
+		// given
+		addItem(1L, null);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest(PRICE)),
+			OrderErrorCode.ORDER_AMOUNT_CHANGED);
+		then(orderRepository).should(never()).save(any());
+		then(productRepository).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("주문 생성: 배송 정보가 비어 있으면 회원 정보로 채운다")
+	void create_blankDeliveryInfo_usesCustomerInfo() {
+		// given
+		addItem(1L, null);
+		givenOrderSaved();
+		givenPaymentSaved();
+		given(productRepository.decreaseStock(1L, 1)).willReturn(1);
+		OrderCreateRequest request = createRequest(PRICE + DELIVERY_FEE);
+		ReflectionTestUtils.setField(request, "receiverName", "");
+		ReflectionTestUtils.setField(request, "receiverPhone", "");
+		ReflectionTestUtils.setField(request, "deliveryAddress", "");
+
+		// when
+		orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, request);
+
+		// then
+		ArgumentCaptor<Order> captor = ArgumentCaptor.forClass(Order.class);
+		then(orderRepository).should().save(captor.capture());
+		DeliveryInfoSnapshot deliveryInfo = captor.getValue().getDeliveryInfo();
+		assertThat(deliveryInfo.getReceiverName()).isEqualTo("회원");
+		assertThat(deliveryInfo.getReceiverPhone()).isEqualTo("010-0000-0000");
+		assertThat(deliveryInfo.getAddress()).isEqualTo("서울시");
+	}
+
 	// ================================= Helper =======================================
+
+	private void givenOrderSaved() {
+		given(orderRepository.save(any(Order.class))).willAnswer(invocation -> {
+			Order order = invocation.getArgument(0);
+			ReflectionTestUtils.setField(order, "id", ORDER_ID);
+			return order;
+		});
+	}
+
+	private void givenPaymentSaved() {
+		given(paymentRepository.save(any(Payment.class))).willAnswer(invocation -> invocation.getArgument(0));
+	}
+
+	private OrderCreateRequest createRequest(long expectedPaymentAmount,
+		OrderSellerCouponUpdateRequest... sellerCoupons) {
+		OrderCreateRequest request = new OrderCreateRequest();
+		ReflectionTestUtils.setField(request, "cartItemIds",
+			cartItems.stream().map(CartItemInfo::getCartItemId).toList());
+		ReflectionTestUtils.setField(request, "expectedPaymentAmount", expectedPaymentAmount);
+		ReflectionTestUtils.setField(request, "sellerCoupons", List.of(sellerCoupons));
+		return request;
+	}
 
 	private void assertNoCouponApplied(OrderPreviewResponse response) {
 		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getSellerCouponId)
@@ -361,7 +527,11 @@ class OrderFacadeTest {
 	}
 
 	private void addItem(Long id, Long savedCouponId, int stock) {
-		cartItems.add(new CartItemInfo(1L, id, id, 1, savedCouponId));
+		addItem(id, savedCouponId, stock, 1);
+	}
+
+	private void addItem(Long id, Long savedCouponId, int stock, int quantity) {
+		cartItems.add(new CartItemInfo(1L, id, id, quantity, savedCouponId));
 		products.put(id, new ProductOrderInfo(id, BRAND_ID, "브랜드", "상품", PRICE, stock, "thumbnail.jpg"));
 	}
 
