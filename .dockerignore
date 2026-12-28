@@ -1,0 +1,8 @@
+# 이미지 빌드에 필요 없는 파일은 Docker로 보내지 않는다.
+.env
+.env.*
+!.env.example
+.git
+build
+.gradle
+.idea
