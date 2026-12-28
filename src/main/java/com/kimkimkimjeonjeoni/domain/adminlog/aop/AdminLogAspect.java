@@ -21,8 +21,10 @@ import com.kimkimkimjeonjeoni.domain.adminlog.service.AdminLogService.AdminLogRe
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 // @AdminLog가 붙은 메서드가 끝나면 성공·실패와 상관없이 관리자 로그를 남긴다
+@Slf4j
 @Aspect
 @Component
 @RequiredArgsConstructor
@@ -33,24 +35,31 @@ public class AdminLogAspect {
 	@Around("@annotation(adminLog)")
 	public Object record(ProceedingJoinPoint joinPoint, AdminLog adminLog) throws Throwable {
 		Long targetId = findTargetIdFromParam(joinPoint, adminLog.targetIdParam());
+		Object result;
 		try {
-			Object result = joinPoint.proceed();
-			if (targetId == null) {
-				targetId = findTargetIdFromResponse(result, adminLog.targetIdField());
-			}
-			save(adminLog, targetId, true, null);
-			return result;
+			result = joinPoint.proceed();
 		} catch (Throwable exception) {
-			save(adminLog, targetId, false, toErrorMessage(exception));
+			// 업무가 실패한 경우: 실패 로그를 남기고 원래 예외를 그대로 던진다
+			saveSafely(adminLog, targetId, false, toErrorMessage(exception));
 			throw exception;
 		}
+		// 업무가 성공한 경우: 로그 저장이 실패해도 성공 응답은 그대로 돌려준다
+		saveSafely(adminLog, targetId == null ? findTargetIdFromResponse(result, adminLog.targetIdField()) : targetId,
+			true, null);
+		return result;
 	}
 
-	private void save(AdminLog adminLog, Long targetId, boolean success, String errorMessage) {
-		HttpServletRequest request = currentRequest();
-		adminLogService.save(new AdminLogRecord(currentUser(), adminLog.action(), blankToNull(adminLog.targetType()),
-			targetId, request == null ? null : request.getMethod(), request == null ? null : request.getRequestURI(),
-			request == null ? null : clientIp(request), success, errorMessage));
+	// 로그 저장(트랜잭션 시작·커밋 포함)에서 난 예외는 여기서 막아서 업무 결과와 섞이지 않게 한다
+	private void saveSafely(AdminLog adminLog, Long targetId, boolean success, String errorMessage) {
+		try {
+			HttpServletRequest request = currentRequest();
+			adminLogService.save(new AdminLogRecord(currentUser(), adminLog.action(),
+				blankToNull(adminLog.targetType()), targetId, request == null ? null : request.getMethod(),
+				request == null ? null : request.getRequestURI(), request == null ? null : request.getRemoteAddr(),
+				success, errorMessage));
+		} catch (RuntimeException exception) {
+			log.warn("관리자 로그 저장 실패: action={}", adminLog.action(), exception);
+		}
 	}
 
 	private Long findTargetIdFromParam(ProceedingJoinPoint joinPoint, String paramName) {
@@ -92,15 +101,6 @@ public class AdminLogAspect {
 			return attributes.getRequest();
 		}
 		return null;
-	}
-
-	// 프록시(로드밸런서)를 거치면 실제 클라이언트 IP는 X-Forwarded-For의 첫 번째 값이다
-	private String clientIp(HttpServletRequest request) {
-		String forwardedFor = request.getHeader("X-Forwarded-For");
-		if (forwardedFor != null && !forwardedFor.isBlank()) {
-			return forwardedFor.split(",")[0].trim();
-		}
-		return request.getRemoteAddr();
 	}
 
 	private String toErrorMessage(Throwable exception) {

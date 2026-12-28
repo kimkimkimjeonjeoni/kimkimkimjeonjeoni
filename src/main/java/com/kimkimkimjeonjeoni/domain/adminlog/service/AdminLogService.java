@@ -21,9 +21,7 @@ import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -34,30 +32,27 @@ public class AdminLogService {
 	private final SellerRepository sellerRepository;
 
 	// 관리자 로그 저장
-	// 업무 트랜잭션이 롤백돼도 실패 기록은 남도록 새 트랜잭션에서 저장하고,
-	// 로그 저장이 실패해도 원래 요청의 응답에는 영향을 주지 않는다
+	// 업무 트랜잭션이 롤백돼도 실패 기록은 남도록 새 트랜잭션에서 저장한다
+	// (저장 실패 예외는 호출하는 AdminLogAspect에서 막는다)
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public void save(AdminLogRecord record) {
-		try {
-			AuthUser actor = record.actor();
-			if (actor == null || !isLoggableRole(actor.getUserRole())) {
-				return;
-			}
-			AdminLogActorRole actorRole = actor.getUserRole() == UserRole.ADMIN
-				? AdminLogActorRole.ADMIN : AdminLogActorRole.SELLER;
-			adminLogRepository.save(AdminLog.create(actor.getId(), findActorName(actor), actorRole, record.action(),
-				record.targetType(), record.targetId(), null, record.httpMethod(), record.requestUri(), record.ip(),
-				record.success(), record.errorMessage()));
-		} catch (RuntimeException exception) {
-			log.warn("관리자 로그 저장 실패: action={}", record.action(), exception);
+		AuthUser actor = record.actor();
+		if (actor == null || !isLoggableRole(actor.getUserRole())) {
+			return;
 		}
+		AdminLogActorRole actorRole = actor.getUserRole() == UserRole.ADMIN
+			? AdminLogActorRole.ADMIN : AdminLogActorRole.SELLER;
+		adminLogRepository.save(AdminLog.create(actor.getId(), findActorName(actor), actorRole, record.action(),
+			record.targetType(), record.targetId(), null, record.httpMethod(), record.requestUri(), record.ip(),
+			record.success(), record.errorMessage()));
 	}
 
 	// 관리자 로그 목록 (조건은 모두 선택, 최신순)
 	public PageResponse<AdminLogListResponse> findAdminLogList(String action, AdminLogActorRole actorRole,
 		Long actorId, LocalDate from, LocalDate to, Pageable pageable) {
 		LocalDateTime start = from == null ? null : from.atStartOfDay();
-		LocalDateTime end = to == null ? null : to.plusDays(1).atStartOfDay();
+		// LocalDate.MAX에 하루를 더하면 범위를 넘으므로 끝 조건 없이 조회한다
+		LocalDateTime end = (to == null || to.equals(LocalDate.MAX)) ? null : to.plusDays(1).atStartOfDay();
 		return PageResponse.from(adminLogRepository.search(action, actorRole, actorId, start, end, pageable),
 			AdminLogListResponse::from);
 	}
