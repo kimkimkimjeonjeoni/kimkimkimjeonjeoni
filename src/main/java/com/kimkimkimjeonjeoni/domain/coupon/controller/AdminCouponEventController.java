@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
@@ -31,6 +32,7 @@ public class AdminCouponEventController {
 	private final CouponService couponService;
 
 	@PostMapping
+	@AdminLog(action = "COUPON_CREATE", targetType = "COUPON", targetIdField = "couponId")
 	public ResponseEntity<ApiResponse<CouponEventCreateResponse>> createCouponEvent(
 		@AuthenticationPrincipal
 		AuthUser authUser,

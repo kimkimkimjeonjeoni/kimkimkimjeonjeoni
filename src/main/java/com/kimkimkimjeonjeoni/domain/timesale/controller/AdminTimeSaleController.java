@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleListResponse;
@@ -31,6 +32,7 @@ public class AdminTimeSaleController {
 	private final TimeSaleService timeSaleService;
 
 	@PostMapping
+	@AdminLog(action = "COUPON_CREATE", targetType = "COUPON", targetIdField = "couponId")
 	public ResponseEntity<ApiResponse<TimeSaleCreateResponse>> createTimeSale(
 		@AuthenticationPrincipal
 		AuthUser authUser,
