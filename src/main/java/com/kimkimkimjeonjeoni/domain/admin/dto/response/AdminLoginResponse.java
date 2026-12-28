@@ -28,6 +28,5 @@ public class AdminLoginResponse {
 			admin.getId(),
 			admin.getName(),
 			admin.getRole());
-
 	}
 }

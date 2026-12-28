@@ -12,6 +12,8 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompAllowedRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
@@ -80,17 +82,17 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 
 	private void authorize(Long conversationId, WebSocketAuthUser user) {
 		Conversation conversation = conversationRepository.findById(conversationId)
-			.orElseThrow(); // TODO: 에러 예외 처리 구현 후 방식 변경 (채팅방 없음)
+			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
 
 		// WebSocketAuthUser의 type 검사 및 채팅방 소속 여부를 모두 검증
 		boolean isParticipant = switch (user.getType()) {
 			case CUSTOMER -> conversation.isOwnedBy(user.getId());
 			case ADMIN -> conversation.isAssignedTo(user.getId());
+			// 웹 소켓 사용자 유형이 추가되면 컴파일 에러로 인가 규칙 정의 강제
 		};
 
 		if (!isParticipant) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (채팅 참여자 아님)
-			throw new RuntimeException();
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 		}
 	}
 }

@@ -72,6 +72,11 @@ public class Product {
 
 	private String thumbnailUrl;
 
+	// 심사 대상인 내용(상품명, 설명, 카테고리, 이미지)이 바뀔 때마다 1씩 늘어난다
+	// 관리자가 화면에서 본 내용과 승인되는 내용이 같은지 확인하는 데 쓴다. 가격·재고 변경으로는 늘어나지 않는다
+	@Column(nullable = false)
+	private int contentVersion;
+
 	// 소프트 삭제
 	private LocalDateTime deletedAt;
 
@@ -108,7 +113,7 @@ public class Product {
 	}
 
 	// 설명과 썸네일은 선택값이라, 요청에 없으면(null) 기존 값을 유지한다
-	// 승인된 상품의 내용이 바뀌면 다시 승인을 받는다. 가격·재고는 재심사 없이 updatePriceAndStock 으로 바로 반영한다
+	// 승인된 상품의 내용이 바뀌면 다시 승인을 받는다. 가격·재고는 재심사 없이 바로 반영한다
 	public void update(String name, String description, Long categoryId, String thumbnailUrl) {
 		String newDescription = description == null ? this.description : description;
 		String newThumbnailUrl = thumbnailUrl == null ? this.thumbnailUrl : thumbnailUrl;
@@ -120,6 +125,9 @@ public class Product {
 		this.categoryId = categoryId;
 		this.description = newDescription;
 		this.thumbnailUrl = newThumbnailUrl;
+		if (changed) {
+			this.contentVersion++;
+		}
 		// 거절된 상품을 고치면 다시 승인을 요청한다. 승인된 상품은 내용이 그대로면 판매가 끊기지 않게 승인을 유지한다
 		if (status == ProductStatus.REJECTED || (status == ProductStatus.APPROVED && changed)) {
 			this.status = ProductStatus.PENDING;
@@ -127,8 +135,11 @@ public class Product {
 		}
 	}
 
-	public void updatePriceAndStock(long price, int stock) {
+	public void updatePrice(long price) {
 		this.price = price;
+	}
+
+	public void updateStock(int stock) {
 		this.stock = stock;
 	}
 

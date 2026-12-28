@@ -14,6 +14,9 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.websocket.WebSocketSessionManager;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
@@ -30,7 +33,7 @@ import lombok.RequiredArgsConstructor;
  * <p> CONNECT, STOMP일 경우, 인증을 수행하여 인증 객체를 웹 소켓 세션에 저장
  * <br> - 인증 실패할 경우 세션 닫음
  *
- * <p> SUBSCRIBE, SEND일 경우, 인증 객체가 존재하는지 확인
+ * <p> CONNECT, STOMP, DISCONNECT 외의 모든 요청에 인증 객체가 존재하는지 확인
  * <br> - 인증 정보 없을 경우 세션 닫음
  */
 @Component
@@ -47,8 +50,13 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 	public @Nullable Message<?> preSend(Message<?> message, MessageChannel channel) {
 		StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
 
-		// NPE 방지 (현재 구조에선 없음)
-		if (accessor == null) {
+		// NPE 방지 (현재 구조에선 없음) || heartbeat일 경우
+		if (accessor == null || accessor.isHeartbeat()) {
+			return message;
+		}
+
+		// 종료 요청은 인증 없이 허용 (어차피 종료라 막을 이유 X)
+		if (accessor.getCommand() == DISCONNECT) {
 			return message;
 		}
 
@@ -62,11 +70,10 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 			return message;
 		}
 
-		if (accessor.getCommand() == SEND || accessor.getCommand() == SUBSCRIBE) {
-			if (accessor.getUser() == null) {
-				closeAfterAuthFailure(accessor); // 인증 정보 없을 경우 연결 제거
-				throw new RuntimeException(); // TODO: 에러 예외 처리 구현 후 방식 변경 (인증되지 않은 사용자)
-			}
+		// 나머지 요청들에 대해 인증 정보 확인
+		if (accessor.getUser() == null) {
+			closeAfterAuthFailure(accessor); // 인증 정보 없을 경우 연결 제거
+			throw new BusinessException(AuthErrorCode.UNAUTHORIZED);
 		}
 
 		return message;
@@ -77,24 +84,20 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 		String header = accessor.getFirstNativeHeader(HttpHeaders.AUTHORIZATION);
 
 		if (header == null || !header.startsWith(JwtUtil.BEARER_PREFIX)) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (토큰 형식 올바르지 않음)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
 		}
 
 		Claims claims;
 		try {
 			claims = jwtUtil.extractClaims(header.substring(JwtUtil.BEARER_PREFIX.length()));
 		} catch (ExpiredJwtException e) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (토큰 만료)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.EXPIRED_TOKEN);
 		} catch (JwtException | IllegalArgumentException e) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (유효하지 않은 토큰)
-			throw new RuntimeException();
+			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
 		}
 
 		if (!jwtUtil.isAccessToken(claims)) {
-			// TODO: 에러 예외 처리 구현 후 방식 변경 (액세스 토큰 아님)
-			throw new RuntimeException();
+			throw new BusinessException(WebSocketErrorCode.WEBSOCKET_NOT_ACCESS_TOKEN);
 		}
 
 		accessor.setUser(getAuthUser(claims));

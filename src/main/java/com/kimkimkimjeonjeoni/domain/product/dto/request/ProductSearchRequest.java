@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.product.dto.request;
 
+import org.springframework.data.domain.Pageable;
+
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -30,5 +32,12 @@ public class ProductSearchRequest {
 
 	public boolean hasInvalidPriceRange() {
 		return minPrice != null && maxPrice != null && minPrice > maxPrice;
+	}
+
+	// 결과를 바꾸는 조건을 모두 넣는다. 검색어는 사용자가 구분자(:)를 넣을 수 있어 맨 뒤에 둔다
+	public String createCacheKey(Pageable pageable) {
+		return "category=%s:brand=%s:min=%s:max=%s:page=%d:size=%d:sort=%s:keyword=%s".formatted(
+			categoryId, brandId, minPrice, maxPrice, pageable.getPageNumber(), pageable.getPageSize(),
+			pageable.getSort(), keyword.trim());
 	}
 }
