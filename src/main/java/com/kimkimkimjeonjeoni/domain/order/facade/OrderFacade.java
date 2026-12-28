@@ -129,7 +129,7 @@ public class OrderFacade {
 
 		Payment payment = paymentService.findPaymentByOrderIdForUpdate(order.get().getId());
 		if (!payment.isReady()) {
-			throw new BusinessException(OrderErrorCode.ORDER_ALREADY_PROCESSED);   // 이미 결제됐거나 만료된 주문
+			throw new BusinessException(OrderErrorCode.ORDER_ALREADY_PROCESSED); // 이미 결제됐거나 만료된 주문
 		}
 		return Optional.of(OrderCreateResponse.of(order.get(), payment));
 	}
