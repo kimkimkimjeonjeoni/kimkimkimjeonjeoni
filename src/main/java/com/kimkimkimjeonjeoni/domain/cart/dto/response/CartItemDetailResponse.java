@@ -17,6 +17,7 @@ public class CartItemDetailResponse {
 	private final String thumbnailUrl;
 	private final long price;
 	private final int quantity;
+	private final Long memberCouponId;
 	private final boolean onSale;
 	private final boolean soldOut;
 	private final boolean available;
@@ -30,6 +31,7 @@ public class CartItemDetailResponse {
 			onSale ? product.getThumbnailUrl() : null,
 			product.getPrice(),
 			cartItem.getQuantity(),
+			cartItem.getMemberCouponId(),
 			onSale,
 			product.isSoldOut(),
 			onSale && product.getStock() >= cartItem.getQuantity());
