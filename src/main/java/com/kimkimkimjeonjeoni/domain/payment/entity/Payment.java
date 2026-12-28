@@ -7,6 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
+import com.kimkimkimjeonjeoni.common.util.NumberGenUtil;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentStatus;
 
 import jakarta.persistence.Column;
@@ -48,6 +49,9 @@ public class Payment {
 	@Column(nullable = false, length = 20)
 	private PaymentStatus status;
 
+	@Column(length = 30)
+	private String method;
+
 	private LocalDateTime paidAt;
 
 	@CreationTimestamp
@@ -68,10 +72,10 @@ public class Payment {
 		validate();
 	}
 
-	public static Payment create(Long orderId, String portonePaymentId, long amount) {
+	public static Payment create(Long orderId, long amount) {
 		return Payment.builder()
 			.orderId(orderId)
-			.portonePaymentId(portonePaymentId)
+			.portonePaymentId(NumberGenUtil.generatePortonePaymentId())
 			.amount(amount)
 			.build();
 	}
