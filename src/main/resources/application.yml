@@ -28,3 +28,10 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 30MB
+server:
+  request:
+    header:
+      forwarded:
+        # 내부망 프록시(로드밸런서)를 거쳐 들어온 요청일 때만 X-Forwarded-For를 믿고
+        # request.getRemoteAddr()를 실제 사용자 IP로 바꾼다 (Tomcat RemoteIpValve)
+        strategy: web-server

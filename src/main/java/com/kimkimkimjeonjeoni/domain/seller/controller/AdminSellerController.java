@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerRejectRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSuspendRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerApplicationListResponse;
@@ -46,6 +47,7 @@ public class AdminSellerController {
 	}
 
 	@PostMapping("/{sellerId}/approve")
+	@AdminLog(action = "SELLER_APPROVE", targetType = "SELLER", targetIdParam = "sellerId")
 	public ResponseEntity<ApiResponse<SellerApproveResponse>> approveSeller(
 		@PathVariable
 		Long sellerId) {
@@ -53,6 +55,7 @@ public class AdminSellerController {
 	}
 
 	@PostMapping("/{sellerId}/reject")
+	@AdminLog(action = "SELLER_REJECT", targetType = "SELLER", targetIdParam = "sellerId")
 	public ResponseEntity<ApiResponse<SellerRejectResponse>> rejectSeller(
 		@PathVariable
 		Long sellerId,
@@ -63,6 +66,7 @@ public class AdminSellerController {
 	}
 
 	@PostMapping("/{sellerId}/suspend")
+	@AdminLog(action = "SELLER_SUSPEND", targetType = "SELLER", targetIdParam = "sellerId")
 	public ResponseEntity<ApiResponse<SellerSuspendResponse>> suspendSeller(
 		@PathVariable
 		Long sellerId,
@@ -73,6 +77,7 @@ public class AdminSellerController {
 	}
 
 	@DeleteMapping("/{sellerId}/suspend")
+	@AdminLog(action = "SELLER_UNSUSPEND", targetType = "SELLER", targetIdParam = "sellerId")
 	public ResponseEntity<ApiResponse<SellerUnsuspendResponse>> unsuspendSeller(
 		@PathVariable
 		Long sellerId) {
