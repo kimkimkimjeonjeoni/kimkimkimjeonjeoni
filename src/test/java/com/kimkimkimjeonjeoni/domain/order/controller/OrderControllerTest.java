@@ -28,6 +28,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.order.facade.OrderFacade;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = OrderController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -46,6 +47,9 @@ class OrderControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	private static final String BODY = "{\"cartItemIds\": [1], \"expectedPaymentAmount\": 1000}";
 
