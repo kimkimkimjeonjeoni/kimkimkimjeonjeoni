@@ -84,4 +84,15 @@ public class AdminConversationController {
 		conversationService.releaseAdmin(authUser.getId(), conversationId);
 		return ResponseEntity.noContent().build();
 	}
+
+	@PostMapping("/{conversationId}/close")
+	public ResponseEntity<Void> closeConversation(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId) {
+		conversationService.close(authUser.getId(), conversationId);
+		return ResponseEntity.noContent().build();
+	}
 }

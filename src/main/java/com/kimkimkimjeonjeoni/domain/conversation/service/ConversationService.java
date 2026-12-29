@@ -79,6 +79,14 @@ public class ConversationService {
 		appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
 	}
 
+	/** 상담 종료 */
+	@Transactional
+	public void close(Long adminId, Long conversationId) {
+		Conversation conversation = findParticipatingConversationOrThrow(conversationId, adminId, SenderType.ADMIN);
+		conversation.close();
+		appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
+	}
+
 	// ----- 헬퍼 -----
 
 	/** 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
