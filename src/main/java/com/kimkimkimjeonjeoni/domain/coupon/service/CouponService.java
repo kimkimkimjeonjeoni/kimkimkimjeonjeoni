@@ -8,13 +8,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.BrandErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
+import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponDetailResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
@@ -41,6 +45,7 @@ public class CouponService {
 	private final CouponRepository couponRepository;
 	private final CouponEventRepository couponEventRepository;
 	private final CustomerCouponRepository customerCouponRepository;
+	private final BrandRepository brandRepository;
 
 	// 플랫폼 쿠폰 생성
 	@Transactional
@@ -101,6 +106,53 @@ public class CouponService {
 		return CouponStatusUpdateResponse.from(coupon);
 	}
 
+	// 셀러 쿠폰 생성 (issueType = SELLER, brandId는 로그인한 셀러의 브랜드로 서버가 채운다)
+	@Transactional
+	public CouponCreateResponse createSellerCoupon(Long sellerId, CouponCreateRequest request) {
+		Long brandId = findMyBrandId(sellerId);
+		validateDiscountValue(request.getDiscountType(), request.getDiscountValue());
+		validateCouponPeriod(request);
+
+		Coupon coupon = Coupon.create(CouponIssueType.SELLER, brandId, null, request.getName(),
+			request.getDiscountType(), request.getDiscountValue(), request.getMaxDiscountAmount(),
+			request.getMinOrderAmount(), request.getTotalQuantity(), request.getIssueStartAt(),
+			request.getIssueEndAt(), request.getValidStartAt(), request.getValidEndAt(), request.isStackable());
+
+		return CouponCreateResponse.from(couponRepository.save(coupon));
+	}
+
+	// 셀러 쿠폰 목록 (내 브랜드 쿠폰만, 중지 포함)
+	public PageResponse<CouponListResponse> findSellerCouponList(Long sellerId, Pageable pageable) {
+		Long brandId = findMyBrandId(sellerId);
+		return PageResponse.from(
+			couponRepository.findAllByIssueTypeAndBrandId(CouponIssueType.SELLER, brandId, pageable),
+			CouponListResponse::from);
+	}
+
+	// 셀러 쿠폰 상세
+	public CouponDetailResponse findSellerCoupon(Long sellerId, Long couponId) {
+		Long brandId = findMyBrandId(sellerId);
+		Coupon coupon = couponRepository.findById(couponId)
+			.filter(found -> found.isSellerCouponOf(brandId))
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		return CouponDetailResponse.from(coupon);
+	}
+
+	// 셀러 쿠폰 발급 중지 (플랫폼 쿠폰 중지와 같은 락, 같은 엔티티 메서드)
+	@Transactional
+	public CouponStatusUpdateResponse updateSellerCouponStatus(Long sellerId, Long couponId,
+		CouponStatusUpdateRequest request) {
+		if (request.getStatus() != CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_STATUS);
+		}
+		Long brandId = findMyBrandId(sellerId);
+		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
+			.filter(found -> found.isSellerCouponOf(brandId))
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		coupon.stop();
+		return CouponStatusUpdateResponse.from(coupon);
+	}
+
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)
 	@Transactional
 	public CouponEventCreateResponse createCouponEvent(Long adminId, CouponEventCreateRequest request) {
@@ -151,6 +203,14 @@ public class CouponService {
 		if (openAt.isBefore(issueStartAt) || openAt.isAfter(issueEndAt)) {
 			throw new BusinessException(CouponErrorCode.INVALID_COUPON_EVENT_OPEN_AT);
 		}
+	}
+
+	// 셀러와 브랜드는 1:1 (Brand.sellerId). 브랜드가 없거나 삭제됐으면 쿠폰을 다룰 수 없다
+	private Long findMyBrandId(Long sellerId) {
+		return brandRepository.findBySellerId(sellerId)
+			.filter(brand -> !brand.isDeleted())
+			.map(Brand::getId)
+			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
 	}
 
 	// 셀러 쿠폰은 관리자 API에서 없는 쿠폰으로 본다

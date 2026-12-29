@@ -18,6 +18,9 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
 
 	Page<Coupon> findAllByIssueType(CouponIssueType issueType, Pageable pageable);
 
+	// 셀러 쿠폰 목록 (issueType = SELLER, 내 브랜드)
+	Page<Coupon> findAllByIssueTypeAndBrandId(CouponIssueType issueType, Long brandId, Pageable pageable);
+
 	// 선착순 발급용: SELECT ... FOR UPDATE 로 쿠폰 행을 잠근다. (트랜잭션이 끝날 때 해제)
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from Coupon c where c.id = :id")
