@@ -1,0 +1,79 @@
+import { useSearchParams } from 'react-router-dom'
+import { customerApi } from '../../api/client'
+import { ProductGrid } from '../../components/ProductCard'
+import { Loaded, Pager, Tabs } from '../../components/ui'
+import { flatCategories, num } from '../../lib/format'
+import { useLoad } from '../../lib/hooks'
+
+const SORTS = [['id,desc', '최신순'], ['likeCount,desc', '인기순'], ['price,asc', '낮은 가격순'], ['price,desc', '높은 가격순']]
+
+export default function Products() {
+  const [params, setParams] = useSearchParams()
+  const q = Object.fromEntries(params)
+  const sort = q.sort || 'id,desc'
+
+  const categories = useLoad(() => customerApi.get('/customer/categories'), [])
+  const brands = useLoad(() => customerApi.get('/customer/brands', { size: 100 }), [])
+  const list = useLoad(
+    () => customerApi.get(q.keyword ? '/customer/v2/products/search' : '/customer/products', { size: 20, sort, ...q }),
+    [params.toString()],
+  )
+
+  const update = (changes) => {
+    const next = { ...q, page: '', ...changes }
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v !== '' && v != null)))
+  }
+
+  const all = flatCategories(categories.data)
+  const picked = all.find((c) => String(c.id) === q.categoryId)
+  const title = q.keyword ? `‘${q.keyword}’ 검색 결과` : picked?.name || '전체 상품'
+
+  return (
+    <div className="stack">
+      <div className="row between">
+        <h1>{title}</h1>
+        {list.data && <span className="muted">{num(list.data.totalElements)}개</span>}
+      </div>
+      {!q.keyword && picked?.children?.length > 0 && (
+        <Tabs options={picked.children.map((c) => [String(c.id), c.name])} value={q.categoryId} onChange={(categoryId) => update({ categoryId })} />
+      )}
+      {q.keyword && (
+        <form
+          key={params.toString()}
+          className="panel form-grid"
+          onSubmit={(e) => {
+            e.preventDefault()
+            update(Object.fromEntries(new FormData(e.target)))
+          }}
+        >
+          <label className="field">
+            <span>카테고리</span>
+            <select name="categoryId" defaultValue={q.categoryId || ''}>
+              <option value="">전체</option>
+              {all.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>브랜드</span>
+            <select name="brandId" defaultValue={q.brandId || ''}>
+              <option value="">전체</option>
+              {(brands.data?.content || []).map((b) => <option key={b.brandId} value={b.brandId}>{b.name}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>최저 가격</span><input name="minPrice" type="number" min="0" defaultValue={q.minPrice} /></label>
+          <label className="field"><span>최고 가격</span><input name="maxPrice" type="number" min="0" defaultValue={q.maxPrice} /></label>
+          <button className="btn" style={{ alignSelf: 'end' }}>조건 적용</button>
+        </form>
+      )}
+      <Tabs options={SORTS} value={sort} onChange={(v) => update({ sort: v })} />
+      <Loaded state={list} empty={q.keyword ? '맞는 상품이 없어요. 다른 검색어나 조건으로 찾아보세요.' : '아직 판매 중인 상품이 없어요.'}>
+        {(d) => (
+          <>
+            <ProductGrid products={d.content} />
+            <Pager data={d} onPage={(page) => update({ page })} />
+          </>
+        )}
+      </Loaded>
+    </div>
+  )
+}
