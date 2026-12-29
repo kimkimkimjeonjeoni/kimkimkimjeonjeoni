@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -7,7 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
@@ -66,6 +69,15 @@ public class ConversationService {
 
 		return SliceResponse.from(slice.map((conversation) -> ConversationSummaryResponse.of(conversation,
 			conversation.hasUnread(SenderType.CUSTOMER))));
+	}
+
+	/** 관리자 문의 목록 조회 (페이징) */
+	public PageResponse<ConversationSummaryResponse> findAdminConversationList(Long adminId,
+		AdminConversationSearchCond cond) {
+		Page<Conversation> page = conversationRepository.findAdminConversationList(adminId, cond);
+
+		return PageResponse.from(page.map(
+			(conversation) -> ConversationSummaryResponse.of(conversation, conversation.hasUnread(SenderType.ADMIN))));
 	}
 
 	/**
