@@ -89,4 +89,11 @@ public class BrandService {
 			throw new BusinessException(BrandErrorCode.BRAND_ALREADY_EXISTS);
 		}
 	}
+
+	// 셀러 ID로 브랜드 ID 조회
+	public Long findBrandId(Long sellerId) {
+		Brand brand = brandRepository.findBySellerId(sellerId).orElseThrow(
+			() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
+		return brand.getId();
+	}
 }
