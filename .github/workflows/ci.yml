@@ -39,3 +39,93 @@ jobs:
         with:
           name: checkstyle-report
           path: build/reports/checkstyle/
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # 테스트하는 동안만 켜지는 임시 MySQL, Redis (버전은 docker-compose.yml과 맞춘다)
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: kimkimkimjeonjeoni
+          MYSQL_USER: test
+          MYSQL_PASSWORD: test
+          TZ: Asia/Seoul
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+          --health-start-period=20s
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    # .env 대신 쓰는 테스트 전용 가짜 값 (실제 키를 적지 않는다)
+    env:
+      TZ: Asia/Seoul
+      DB_URL: "jdbc:mysql://127.0.0.1:3306/kimkimkimjeonjeoni?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false"
+      DB_USERNAME: test
+      DB_PASSWORD: test
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      # Base64 형식이어야 하고, 디코딩하면 32바이트 이상이어야 한다
+      JWT_SECRET: Y2ktdGVzdC1vbmx5LWp3dC1zZWNyZXQta2V5LW5vdC1mb3ItcHJvZHVjdGlvbg==
+      PORTONE_STORE_ID: test-store
+      PORTONE_API_SECRET: test-api-secret
+      PORTONE_WEBHOOK_SECRET: whsec_dGVzdC13ZWJob29rLXNlY3JldA==
+      PORTONE_CHANNEL_KEY: test-channel
+      AWS_REGION: ap-northeast-2
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_S3_BUCKET: test-bucket
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # services에는 MySQL 실행 옵션을 줄 수 없어서, 문자 정렬 규칙을 docker-compose.yml과 같게 직접 맞춘다
+      - name: Set MySQL collation
+        run: |
+          docker exec "${{ job.services.mysql.id }}" mysql -h 127.0.0.1 -uroot -proot -e \
+            "ALTER DATABASE kimkimkimjeonjeoni CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+
+      - name: Run tests
+        run: ./gradlew test
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+
+  # main에 머지되고 위 검사를 모두 통과했을 때만 배포한다.
+  deploy:
+    needs: [ checkstyle, test ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cd.yml

@@ -47,7 +47,9 @@ public class SecurityConfig {
 		"/customer/categories", "/customer/brands", "/customer/brands/*",
 		// 등급 정책 목록
 		"/customer/grades",
-		"/customer/categories", "/customer/categories/popular", "/customer/brands", "/customer/brands/*"
+		"/customer/categories", "/customer/categories/popular", "/customer/brands", "/customer/brands/*",
+		// ALB가 서버 상태를 확인하는 주소 (다른 actuator 주소는 열지 않는다)
+		"/actuator/health"
 	};
 
 	private final JwtUtil jwtUtil;

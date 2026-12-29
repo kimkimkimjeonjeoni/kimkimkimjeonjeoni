@@ -37,7 +37,7 @@ public class ConversationMessageService {
 	 * <br> 동시성으로 통과될 경우 저장 시에 UK 위반으로 예외 -> 이후 클라에서 재전송 시 중복이 이미 저장되었기에 성공 처리
 	 */
 	@Transactional
-	public void createMessage(Long conversationId, Long userId, SenderType senderType,
+	public void createMessage(Long conversationId, Long userId, SenderType sender,
 		ConversationMessageSendRequest request) {
 
 		// 멱등성 키 기반 메시지 중복 저장 방지
@@ -46,18 +46,17 @@ public class ConversationMessageService {
 			return;
 		}
 
-		// 비관적 락 조회. 참여자 확인은 STOMP 문의 인가 인터셉터에서
-		Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
-			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
+		// 비관적 락 조회 후 참여자 인가
+		Conversation conversation = findConversationForUpdateOrThrow(conversationId, userId, sender);
 
 		if (!conversation.canSendMessage()) {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
 		}
 
 		appendMessage(conversation, ConversationMessage.createUserMessage(
-			conversation, request.getClientRequestId(), senderType, userId, request.getContent()));
+			conversation, request.getClientRequestId(), sender, userId, request.getContent()));
 
-		conversation.updateUserLastReadMessageId(senderType); // 사용자 읽음 포인터 최신화
+		conversation.updateUserLastReadMessageId(sender); // 사용자 읽음 포인터 최신화
 	}
 
 	/** 문의 메시지 목록 조회 */
@@ -92,7 +91,7 @@ public class ConversationMessageService {
 			conversation.getId(), ConversationMessageResponse.from(savedMessage)));
 	}
 
-	/** 참여자 검증 후 반환. 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
+	/** 참여자 인가 후 반환. 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
 	private Conversation findConversationForUpdateOrThrow(Long conversationId, Long userId, SenderType sender) {
 		Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
 			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));

@@ -28,11 +28,11 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "conversations", indexes = {
-	@Index(name = "idx_conversations_status", // 전체 대기 상담 오래된순(id) 조회
+	@Index(name = "idx_conversations_status", // 관리자 대기 상담 오래된 순 목록
 		columnList = "status"),
-	@Index(name = "idx_conversations_admin_status_last_msg", // 관리자의 상담중, 종료 최근 메시지순 조회
+	@Index(name = "idx_conversations_admin_status_last_msg", // 관리자 본인 담당 상담중, 종료 최근 메시지 순 목록
 		columnList = "admin_id, status, last_message_id"),
-	@Index(name = "idx_conversations_customer_last_msg", // 고객의 문의 최근 메시지순 조회
+	@Index(name = "idx_conversations_customer_last_msg", // 고객별 문의 최근 메시지 순 목록
 		columnList = "customer_id, last_message_id")
 })
 @Getter
@@ -128,6 +128,18 @@ public class Conversation {
 			case ADMIN -> adminLastReadMessageId = lastMessageId;
 			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
 		}
+	}
+
+	public boolean hasUnread(SenderType sender) {
+		return switch (sender) {
+			case ADMIN -> isUnread(adminLastReadMessageId);
+			case CUSTOMER -> isUnread(customerLastReadMessageId);
+			case SYSTEM -> false;
+		};
+	}
+
+	private boolean isUnread(Long lastReadMessageId) {
+		return lastReadMessageId == null || lastReadMessageId < this.lastMessageId;
 	}
 
 	public void assignAdmin(Long adminId) {
