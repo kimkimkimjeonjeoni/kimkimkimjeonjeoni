@@ -47,6 +47,7 @@ public class SecurityConfig {
 		"/customer/categories", "/customer/brands", "/customer/brands/*",
 		// 등급 정책 목록
 		"/customer/grades"
+		"/customer/categories", "/customer/categories/popular", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;

@@ -8,6 +8,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.SystemMessage;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -51,7 +52,7 @@ public class ConversationMessage {
 	private Conversation conversation;
 
 	@Column(length = 36)
-	private String clientMessageId; // 멱등성 키 (UUID), SYSTEM일 경우 null
+	private String clientMessageId; // 멱등성 키 (UUID), SYSTEM, 첫 메시지일 경우 null
 
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
@@ -77,7 +78,16 @@ public class ConversationMessage {
 		this.content = content;
 	}
 
-	public static ConversationMessage create(Conversation conversation, String clientMessageId,
+	public static ConversationMessage createFirstMessage(Conversation conversation, Long customerId, String content) {
+		return ConversationMessage.builder()
+			.conversation(conversation)
+			.senderType(SenderType.CUSTOMER)
+			.senderId(customerId)
+			.content(content)
+			.build();
+	}
+
+	public static ConversationMessage createUserMessage(Conversation conversation, String clientMessageId,
 		SenderType senderType, Long senderId, String content) {
 		return ConversationMessage.builder()
 			.conversation(conversation)
@@ -85,6 +95,14 @@ public class ConversationMessage {
 			.senderType(senderType)
 			.senderId(senderId)
 			.content(content)
+			.build();
+	}
+
+	public static ConversationMessage createSystemMessage(Conversation conversation, SystemMessage message) {
+		return ConversationMessage.builder()
+			.conversation(conversation)
+			.senderType(SenderType.SYSTEM)
+			.content(message.getContent())
 			.build();
 	}
 }
