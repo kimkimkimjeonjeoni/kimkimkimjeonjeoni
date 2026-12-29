@@ -54,13 +54,59 @@ public class ConversationService {
 		return ConversationDetailResponse.from(conversation);
 	}
 
+	/**
+	 * 관리자 할당
+	 *
+	 * <p> 동시 배정은 비관적 락 조회로 방지
+	 */
+	@Transactional
+	public ConversationDetailResponse assignAdmin(Long adminId, Long conversationId) {
+		Conversation conversation = findConversationOrThrow(conversationId);
+		conversation.assignAdmin(adminId);
+		appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
+		return ConversationDetailResponse.from(conversation);
+	}
+
+	/**
+	 * 관리자 담당 해제
+	 *
+	 * <p> TODO: 담당 해제 후 구독 취소 방법
+	 */
+	@Transactional
+	public void releaseAdmin(Long adminId, Long conversationId) {
+		Conversation conversation = findParticipatingConversationOrThrow(conversationId, adminId, SenderType.ADMIN);
+		conversation.releaseAdmin();
+		appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
+	}
+
+	/** 상담 종료 */
+	@Transactional
+	public void close(Long adminId, Long conversationId) {
+		Conversation conversation = findParticipatingConversationOrThrow(conversationId, adminId, SenderType.ADMIN);
+		conversation.close();
+		appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
+	}
+
 	// ----- 헬퍼 -----
+
+	/** 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
+	private Conversation findConversationOrThrow(Long conversationId) {
+		return conversationRepository.findByIdForUpdate(conversationId)
+			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
+	}
 
 	// 참여자 확인 검증
 	private void validateParticipant(Conversation conversation, Long userId, SenderType sender) {
 		if (!conversation.isParticipant(userId, sender)) {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 		}
+	}
+
+	// 수정용 비관적 락 조회 + 참여자 확인 검증
+	private Conversation findParticipatingConversationOrThrow(Long conversationId, Long userId, SenderType sender) {
+		Conversation conversation = findConversationOrThrow(conversationId);
+		validateParticipant(conversation, userId, sender);
+		return conversation;
 	}
 
 	// 시스템 메시지 생성 -> 채팅방 마지막 메시지 업데이트 -> 커밋 성공 시 토픽 전송 예약
