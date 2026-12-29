@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.common.security.jwt;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -11,11 +12,21 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.kimkimkimjeonjeoni.common.enums.AdminRole;
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
+import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
+import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
+import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -29,17 +40,21 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-	private static final String BEARER_PREFIX = "Bearer ";
 	private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
 	// 속성
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
+	private final AdminRepository adminRepository;
+	private final SellerRepository sellerRepository;
 
 	// 생성자
-	public JwtAuthFilter(JwtUtil jwtUtil, SecurityErrorResponder securityErrorResponder) {
+	public JwtAuthFilter(JwtUtil jwtUtil, SecurityErrorResponder securityErrorResponder,
+		AdminRepository adminRepository, SellerRepository sellerRepository) {
 		this.jwtUtil = jwtUtil;
 		this.securityErrorResponder = securityErrorResponder;
+		this.adminRepository = adminRepository;
+		this.sellerRepository = sellerRepository;
 	}
 
 	// 화이트리스트(로그인/ 회원가입: 토큰 상태와 상관없이 항상 열려 있어야 함) URL은 토큰 검사를 하지 않음
@@ -62,7 +77,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 	// 토큰 검사 시 오류가 나면 url 경로가 공개인지 아닌지 확인 / 공개 url -> 통과 아니면 에러 응답
 	private void handleInvalidToken(HttpServletRequest request, HttpServletResponse response,
-		FilterChain filterChain, AuthErrorCode errorCode) throws ServletException, IOException {
+		FilterChain filterChain, ErrorCode errorCode) throws ServletException, IOException {
 		if (isPublicRequest(request)) {
 			filterChain.doFilter(request, response);
 			return;
@@ -84,7 +99,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		}
 
 		// "Bearer "로 시작하지 않으면 잘못된 토큰
-		if (!authorizationHeader.startsWith(BEARER_PREFIX)) {
+		if (!authorizationHeader.startsWith(JwtUtil.BEARER_PREFIX)) {
 			log.warn("Invalid JWT token, Bearer 형식이 아닙니다.");
 			handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
 			return;
@@ -93,7 +108,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		// 토큰 o -> 유효한지 검사
 		AuthUser authUser;
 		try {
-			String jwt = authorizationHeader.substring(BEARER_PREFIX.length());
+			String jwt = authorizationHeader.substring(JwtUtil.BEARER_PREFIX.length());
 			Claims claims = jwtUtil.extractClaims(jwt);
 
 			if (!jwtUtil.isAccessToken(claims)) {
@@ -104,8 +119,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 			// 토큰 유효 -> 어떤 정보를 가지고 있는지 확인 및 AuthUser에 저장
 			Long userId = Long.parseLong(claims.getSubject());
-			UserRole userRole = UserRole.valueOf(claims.get("role", String.class));
-			authUser = new AuthUser(userId, userRole);
+			UserRole userRole = jwtUtil.extractUserRole(claims);
+			AdminRole adminRole = jwtUtil.extractAdminRole(claims);
+			authUser = new AuthUser(userId, userRole, adminRole);
 
 		} catch (ExpiredJwtException e) {
 			log.warn("Expired JWT token, 만료된 JWT 토큰입니다.");
@@ -118,11 +134,53 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			return;
 		}
 
+		// 한 사용자가 권한을 여러 개 가질 수 있어서 List로 감쌈
+		List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+		authorities.add(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()));
+
+		// 관리자는 토큰의 adminRole 유무와 상관없이 DB에서 현재 상태와 권한을 확인
+		if (authUser.getUserRole() == UserRole.ADMIN) {
+			Admin admin = adminRepository.findById(authUser.getId()).orElse(null);
+
+			// 관리자 x
+			if (admin == null) {
+				handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
+				return;
+			}
+
+			// 관리자 o -> 활성 상태인지 확인
+			if (admin.getStatus() != AdminStatus.ACTIVE) {
+				handleInvalidToken(request, response, filterChain, AdminErrorCode.INACTIVE_ADMIN);
+				return;
+			}
+
+			// authUser 새로 등록
+			authUser = new AuthUser(admin.getId(), UserRole.ADMIN, admin.getRole());
+
+			// 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
+			authorities.add(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
+		}
+
+		// 셀러는 정지되면 이미 발급된 access token도 바로 막히도록 DB에서 현재 상태를 확인
+		if (authUser.getUserRole() == UserRole.SELLER) {
+			Seller seller = sellerRepository.findById(authUser.getId()).orElse(null);
+
+			// 셀러 x
+			if (seller == null) {
+				handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
+				return;
+			}
+
+			// 셀러 o -> 승인된 상태인지 확인
+			if (seller.getStatus() != SellerStatus.APPROVED) {
+				handleInvalidToken(request, response, filterChain, SellerErrorCode.INACTIVE_SELLER);
+				return;
+			}
+		}
+
 		// spring Security에 등록하기
 		SecurityContextHolder.getContext()
-			.setAuthentication(new UsernamePasswordAuthenticationToken(authUser, null,
-				// 한 사용자가 권한을 여러 개 가질 수 있어서 List로 감쌈
-				List.of(new SimpleGrantedAuthority("ROLE_" + authUser.getUserRole().name()))));
+			.setAuthentication(new UsernamePasswordAuthenticationToken(authUser, null, authorities));
 
 		// 토큰 검사가 끝난 뒤에 다음 필터로 넘긴다 (뒤쪽에서 난 예외를 토큰 에러로 착각하지 않도록 try 밖에서 호출)
 		filterChain.doFilter(request, response);

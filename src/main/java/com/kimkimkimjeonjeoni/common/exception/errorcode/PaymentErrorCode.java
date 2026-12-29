@@ -1,0 +1,23 @@
+package com.kimkimkimjeonjeoni.common.exception.errorcode;
+
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum PaymentErrorCode implements ErrorCode {
+	INVALID_PAYMENT("PAYMENT-001", "결제 정보가 올바르지 않습니다.", 400),
+	INVALID_PAYMENT_AMOUNT("PAYMENT-002", "결제 금액이 올바르지 않습니다.", 400),
+	PAYMENT_NOT_FOUND("PAYMENT-003", "결제 정보를 찾을 수 없습니다.", 404),
+	INVALID_PAYMENT_STATUS("PAYMENT-004", "처리할 수 없는 결제 상태입니다.", 409),
+	PAYMENT_GATEWAY_ERROR("PAYMENT-005", "결제 서버와 통신에 실패했습니다. 잠시 후 다시 시도해 주세요.", 502),
+	PAYMENT_NOT_PAID("PAYMENT-006", "결제가 완료되지 않았습니다.", 400),
+	ORDER_EXPIRED("PAYMENT-007", "결제 가능 시간이 지난 주문입니다. 결제 금액은 자동으로 취소됩니다.", 409),
+	PAYMENT_AMOUNT_MISMATCH("PAYMENT-008", "결제 금액이 주문 금액과 일치하지 않습니다. 결제 금액은 자동으로 취소됩니다.", 400);
+
+	private final String code;
+	private final String message;
+	private final int status;
+}

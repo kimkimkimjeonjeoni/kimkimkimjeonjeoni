@@ -2,7 +2,7 @@ name: Discord Notify
 
 on:
   pull_request:
-    types: [ opened, reopened, ready_for_review ]
+    types: [ opened, reopened, ready_for_review, closed ]
   workflow_run:
     workflows: [ CI ]
     types: [ completed ]
@@ -12,17 +12,36 @@ permissions:
 
 jobs:
   pr-opened:
-    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - name: Send PR notification
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          payload=$(jq '
+          # 커밋 목록은 이벤트에 없어서 API로 가져온다 (실패해도 알림은 보낸다)
+          gh api "repos/$REPO/pulls/$PR_NUMBER/commits?per_page=100" > commits.json 2>/dev/null \
+            || echo '[]' > commits.json
+
+          payload=$(jq --slurpfile commits commits.json '
             def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
             def clip($n): if length > $n then .[0:$n] + "…" else . end;
             def orElse($d): if . == "" or . == "-" then $d else . end;
+            # 최신 커밋 3개만 최신순으로 보여준다
+            def commitList($cs):
+              ([$cs[-3:] | reverse | .[] | "• `\(.sha[0:7])` \(.commit.message | split("\n")[0] | clip(80))"]
+                | join("\n"))
+              + (if ($cs | length) > 3 then "\n… 이전 커밋 \(($cs | length) - 3)개" else "" end)
+              | orElse("없음") | clip(1000);
 
             .action as $action
             | .pull_request as $pr
@@ -37,7 +56,7 @@ jobs:
                 title: ((
                   if $action == "reopened" then "🔄 PR 다시 열림"
                   elif $action == "ready_for_review" then "👀 리뷰 요청 (Draft 해제)"
-                  else "📬 새 PR" end
+                  else "📬 PR 생성됨" end
                 ) + " #\($pr.number): \($pr.title)" | clip(250)),
                 url: $pr.html_url,
                 color: 5793266,
@@ -48,6 +67,7 @@ jobs:
                   { name: "변경 규모",
                     value: "커밋 \($pr.commits)개 · 파일 \($pr.changed_files)개 · `+\($pr.additions)` / `-\($pr.deletions)`",
                     inline: false },
+                  { name: "커밋 목록", value: commitList($commits[0]), inline: false },
                   { name: "관련 이슈",
                     value: ([$body | scan("(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#(\\d+)") | .[0] | "#" + .]
                             | unique | join(", ") | orElse("없음")),
@@ -58,6 +78,9 @@ jobs:
                   { name: "라벨",
                     value: ([$pr.labels[]?.name] | join(", ") | orElse("없음")),
                     inline: true },
+                  { name: "담당자",
+                    value: ([$pr.assignees[]?.login] | join(", ") | orElse("지정 안 됨")),
+                    inline: true },
                   { name: "리뷰 요청 사항",
                     value: (section("리뷰 요청") | orElse("없음") | clip(1000)),
                     inline: false }
@@ -67,13 +90,96 @@ jobs:
             }' "$GITHUB_EVENT_PATH")
           curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
 
+  # 머지 없이 닫힌 PR은 알리지 않는다
+  pr-merged:
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Send PR merged notification
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_PR_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # 커밋 목록, 리뷰 목록은 이벤트에 없어서 API로 가져온다 (실패해도 알림은 보낸다)
+          gh api "repos/$REPO/pulls/$PR_NUMBER/commits?per_page=100" > commits.json 2>/dev/null \
+            || echo '[]' > commits.json
+          gh api "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" > reviews.json 2>/dev/null \
+            || echo '[]' > reviews.json
+
+          payload=$(jq --slurpfile commits commits.json --slurpfile reviews reviews.json '
+            def strip: sub("^\\s+"; "") | sub("\\s+$"; "");
+            def clip($n): if length > $n then .[0:$n] + "…" else . end;
+            def orElse($d): if . == "" or . == "-" then $d else . end;
+            # 최신 커밋 3개만 최신순으로 보여준다
+            def commitList($cs):
+              ([$cs[-3:] | reverse | .[] | "• `\(.sha[0:7])` \(.commit.message | split("\n")[0] | clip(80))"]
+                | join("\n"))
+              + (if ($cs | length) > 3 then "\n… 이전 커밋 \(($cs | length) - 3)개" else "" end)
+              | orElse("없음") | clip(1000);
+            def duration($s):
+              ($s / 86400 | floor) as $d | (($s % 86400) / 3600 | floor) as $h | (($s % 3600) / 60 | floor) as $m
+              | if $d > 0 then "\($d)일 \($h)시간" elif $h > 0 then "\($h)시간 \($m)분" else "\($m)분" end;
+
+            .pull_request as $pr
+            | ($pr.body // "" | gsub("\r"; "") | gsub("<!--(.|\n)*?-->"; "")) as $body
+            | def section($name):
+                ("\n" + $body) | split("\n## ")
+                | map(select(contains($name))) | first // ""
+                | sub("^[^\n]*"; "") | gsub("\n\\s*-\\s*(?=\n|$)"; "") | strip;
+            {
+              embeds: [{
+                title: ("🔀 PR 머지됨 #\($pr.number): \($pr.title)" | clip(250)),
+                url: $pr.html_url,
+                color: 5763719,
+                author: { name: $pr.user.login, icon_url: $pr.user.avatar_url, url: $pr.user.html_url },
+                description: (section("작업 내용") | orElse("_작업 내용이 비어 있어요_") | clip(1000)),
+                fields: [
+                  { name: "브랜치", value: "`\($pr.head.ref)` → `\($pr.base.ref)`", inline: false },
+                  { name: "커밋 목록", value: commitList($commits[0]), inline: false },
+                  { name: "머지한 사람", value: ($pr.merged_by.login // "알 수 없음"), inline: true },
+                  { name: "승인한 리뷰어",
+                    value: ([$reviews[0][] | select(.state == "APPROVED") | .user.login] | unique | join(", ")
+                            | orElse("없음")),
+                    inline: true },
+                  { name: "열려 있던 기간",
+                    value: duration(($pr.merged_at | fromdateiso8601) - ($pr.created_at | fromdateiso8601)),
+                    inline: true },
+                  { name: "변경 규모",
+                    value: "커밋 \($pr.commits)개 · 파일 \($pr.changed_files)개 · `+\($pr.additions)` / `-\($pr.deletions)`",
+                    inline: true },
+                  { name: "닫힌 이슈",
+                    value: ([$body | scan("(?i)(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#(\\d+)") | .[0] | "#" + .]
+                            | unique | join(", ") | orElse("없음")),
+                    inline: true },
+                  # 생성 때 라벨이 없었어도 머지 시점의 최종 라벨이 들어간다
+                  { name: "라벨",
+                    value: ([$pr.labels[]?.name] | join(", ") | orElse("없음")),
+                    inline: true }
+                ],
+                timestamp: $pr.merged_at
+              }]
+            }' "$GITHUB_EVENT_PATH")
+          curl -sSf -H "Content-Type: application/json" -d "$payload" "$WEBHOOK_URL"
+
+  # PR CI는 통과/실패 모두 알리고, 머지 후 push CI(develop, main)는 실패만 알린다 (머지는 pr-merged가 알림)
   ci-result:
     if: >
       github.event_name == 'workflow_run' &&
-      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+      (github.event.workflow_run.conclusion == 'failure' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'))
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
+      pull-requests: read
     steps:
       - name: Send CI result notification
         env:
@@ -82,24 +188,60 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
         run: |
-          # 실패했으면 어떤 job의 어떤 step에서 실패했는지 가져온다
+          # PR에서 돈 CI면 PR 제목을 가져온다
+          pr_title=""
+          if [ -n "$PR_NUMBER" ]; then
+            pr_title=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.title' 2>/dev/null) || pr_title=""
+          fi
+
           failed=""
+          summary=""
           if [ "$CONCLUSION" = "failure" ]; then
+            # 어떤 job의 어떤 step에서 실패했는지 가져온다
             failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '
               [.jobs[] | select(.conclusion == "failure")
                 | "• **\(.name)** → \([.steps[] | select(.conclusion == "failure") | "`\(.name)`"] | join(", "))"]
               | join("\n")') || failed="(실패 단계를 불러오지 못했어요)"
+
+            # 실패한 job 로그에서 컴파일 에러, Checkstyle 경고, Spotless 위반 파일만 뽑는다
+            job_ids=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+              --jq '.jobs[] | select(.conclusion == "failure") | .id' 2>/dev/null) || job_ids=""
+            : > ci.log
+            # 로그에 색상 코드가 섞여 있어 gh 대신 curl로 받는다
+            for id in $job_ids; do
+              curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$REPO/actions/jobs/$id/logs" >> ci.log 2>/dev/null || true
+            done
+            sed -E -i 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ?//; s/\x1b\[[0-9;]*m//g' ci.log
+
+            {
+              grep -E '\.java:[0-9]+: error:' ci.log \
+                | sed -E 's#^.*/([^/]+\.java):([0-9]+): error: #\1:\2 #' || true
+              grep -E '\[ant:checkstyle\] \[(WARN|ERROR)\]' ci.log \
+                | sed -E 's#^.*/([^/]+\.java):([0-9]+):([0-9]+:)? #\1:\2 #; s#\[[a-z0-9-]+\] ##; s# \[[A-Za-z]+\]$##' || true
+              grep -E '^\s+src/\S+\.java\s*$' ci.log \
+                | sed -E 's#^.*/([^/]+\.java)\s*$#\1 포맷 위반 (spotlessApply 필요)#' || true
+            } | awk '!seen[$0]++' > errors.txt
+
+            total=$(wc -l < errors.txt | tr -d ' ')
+            if [ "$total" -gt 0 ]; then
+              summary=$(head -n 5 errors.txt)
+              if [ "$total" -gt 5 ]; then
+                summary="$summary"$'\n'"… 외 $((total - 5))건"
+              fi
+            fi
           fi
 
-          payload=$(jq --arg failed "$failed" '
+          payload=$(jq --arg failed "$failed" --arg summary "$summary" --arg prTitle "$pr_title" '
             def clip($n): if length > $n then .[0:$n] + "…" else . end;
 
             .workflow_run as $run
             | $run.repository.html_url as $repo
             | ($run.conclusion == "success") as $ok
             | (($run.updated_at | fromdateiso8601) - ($run.run_started_at | fromdateiso8601)) as $sec
-            | ($run.pull_requests[0].number // null) as $prNum
+            | ($run.pull_requests[0] // null) as $pr
             | {
                 embeds: [{
                   title: "\(if $ok then "✅ CI 통과" else "❌ CI 실패" end): \($run.head_branch)",
@@ -107,10 +249,14 @@ jobs:
                   color: (if $ok then 5763719 else 15548997 end),
                   author: { name: $run.actor.login, icon_url: $run.actor.avatar_url, url: $run.actor.html_url },
                   description: ($run.head_commit.message // "" | split("\n")[0] | clip(300)),
-                  fields: ([
-                    { name: "트리거",
-                      value: (if $prNum then "PR [#\($prNum)](\($repo)/pull/\($prNum))" else $run.event end),
-                      inline: true },
+                  fields: ((if $pr then [
+                    { name: "PR",
+                      value: ("[#\($pr.number)](\($repo)/pull/\($pr.number)) \($prTitle)\n`\($pr.head.ref)` → `\($pr.base.ref)`"
+                              | clip(1000)),
+                      inline: false }
+                  ] else [
+                    { name: "트리거", value: $run.event, inline: true }
+                  ] end) + [
                     { name: "커밋",
                       value: "[`\($run.head_sha[0:7])`](\($repo)/commit/\($run.head_sha))",
                       inline: true },
@@ -119,6 +265,8 @@ jobs:
                       inline: true }
                   ] + (if $ok then [] else [
                     { name: "실패한 단계", value: ($failed | clip(1000)), inline: false }
+                  ] end) + (if $ok or $summary == "" then [] else [
+                    { name: "오류 요약", value: ("```\n" + ($summary | clip(950)) + "\n```"), inline: false }
                   ] end)),
                   timestamp: $run.updated_at
                 }]

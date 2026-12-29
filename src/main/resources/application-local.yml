@@ -11,11 +11,11 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  # JPA
+   # JPA
   jpa:
     hibernate:
-      # 앱을 켤 때마다 테이블을 지우고 엔티티에 맞춰 새로 만든다. (로컬 전용, 기존 데이터 삭제됨)
-      ddl-auto: create
+      # 테이블은 Flyway가 만들고, 엔티티와 맞는지만 검사한다.
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
@@ -40,12 +40,16 @@ spring:
 # JWT
 jwt:
   secret: ${JWT_SECRET}
+  # 로컬 개발 편의를 위해 길게 설정 (운영은 기본값: 고객 30분, 관리자 15분)
+  access-token-time: 100h
+  admin-access-token-time: 100h
 
 # PortOne
 portone:
   store-id: ${PORTONE_STORE_ID}
   api-secret: ${PORTONE_API_SECRET}
   webhook-secret: ${PORTONE_WEBHOOK_SECRET}
+  channel-key: ${PORTONE_CHANNEL_KEY}
 
 # S3
 aws:

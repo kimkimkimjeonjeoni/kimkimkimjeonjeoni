@@ -1,0 +1,38 @@
+/* 디자인을 바꿀 때는 이 파일의 값부터 바꾸세요. 모든 화면이 여기 값을 씁니다. */
+:root {
+  /* 색 */
+  --ink: #173a34; /* 글자, 기본 버튼 */
+  --ink-soft: #56706a; /* 보조 글자 */
+  --paper: #ffffff; /* 바탕 */
+  --shelf: #e9f1ee; /* 구역 바탕 */
+  --line: #c9d8d3; /* 테두리 */
+  --tag: #ffd43b; /* 가격표 노랑 */
+  --alert: #c2321f; /* 오류, 삭제 */
+  --good: #17734f; /* 완료, 승인 */
+
+  /* 글꼴 */
+  --font-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-sign: 'Do Hyeon', 'IBM Plex Sans KR', sans-serif;
+
+  /* 글자 크기 */
+  --text-s: 0.8125rem;
+  --text-m: 0.9375rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.625rem;
+  --text-xxl: clamp(2rem, 5vw, 3.25rem);
+
+  /* 간격 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 40px;
+  --s7: 64px;
+
+  /* 모서리 */
+  --round-control: 6px;
+  --round-panel: 10px;
+
+  --page: 1160px;
+}

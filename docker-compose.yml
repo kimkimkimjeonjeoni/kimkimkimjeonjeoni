@@ -1,0 +1,68 @@
+# 로컬 개발용: app + MySQL + Redis를 한 번에 띄운다.
+# 실행: docker compose up -d --build
+# 값은 프로젝트 루트의 .env에서 읽는다. (.env.example 참고)
+# 운영(EC2)은 RDS·ElastiCache를 쓰므로 이 파일의 mysql, redis는 쓰지 않는다.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: kkkjji-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: kimkimkimjeonjeoni
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: kkkjji-redis
+    # REDIS_PASSWORD가 비어 있으면 비밀번호 없이 뜬다.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
+  app:
+    build: .
+    image: kimkimkimjeonjeoni:local
+    container_name: kkkjji-app
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      TZ: Asia/Seoul
+      # .env의 localhost는 컨테이너 자기 자신을 가리키므로 서비스 이름으로 덮어쓴다.
+      DB_URL: jdbc:mysql://mysql:3306/kimkimkimjeonjeoni?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  redis-data:
