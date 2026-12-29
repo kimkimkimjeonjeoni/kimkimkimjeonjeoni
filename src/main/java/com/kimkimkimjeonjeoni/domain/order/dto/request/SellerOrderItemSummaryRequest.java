@@ -10,7 +10,7 @@ import lombok.Getter;
 @Getter
 public class SellerOrderItemSummaryRequest {
 
-	private static final int DEFAULT_PERIOD_MONTHS = 3;   // 목록과 같은 기본 기간
+	private static final int DEFAULT_PERIOD_MONTHS = 3; // 목록과 같은 기본 기간
 
 	@DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
 	private final LocalDate startDate;

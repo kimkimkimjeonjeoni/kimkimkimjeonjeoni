@@ -18,13 +18,13 @@ import lombok.RequiredArgsConstructor;
 	"cancelledCount", "returnedCount"})
 public class SellerOrderItemSummaryResponse {
 
-	private final long orderedCount;      // 주문 접수
-	private final long preparingCount;    // 배송 준비
-	private final long deliveringCount;   // 배송 중
-	private final long deliveredCount;    // 배송 완료
-	private final long confirmedCount;    // 구매 확정
-	private final long cancelledCount;    // 취소
-	private final long returnedCount;     // 반품
+	private final long orderedCount; // 주문 접수
+	private final long preparingCount; // 배송 준비
+	private final long deliveringCount; // 배송 중
+	private final long deliveredCount; // 배송 완료
+	private final long confirmedCount; // 구매 확정
+	private final long cancelledCount; // 취소
+	private final long returnedCount; // 반품
 
 	public static SellerOrderItemSummaryResponse from(List<OrderItemStatusCount> rows) {
 		Map<OrderItemStatus, Long> counts = rows.stream()
@@ -36,7 +36,6 @@ public class SellerOrderItemSummaryResponse {
 			counts.getOrDefault(OrderItemStatus.DELIVERED, 0L),
 			counts.getOrDefault(OrderItemStatus.CONFIRMED, 0L),
 			counts.getOrDefault(OrderItemStatus.CANCELLED, 0L),
-			counts.getOrDefault(OrderItemStatus.RETURNED, 0L)
-		);
+			counts.getOrDefault(OrderItemStatus.RETURNED, 0L));
 	}
 }

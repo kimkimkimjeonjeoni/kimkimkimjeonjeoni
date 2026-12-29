@@ -53,7 +53,6 @@ public class SellerOrderItemDetailResponse {
 			item.getStatus(),
 			OrderDeliveryResponse.from(order.getDeliveryInfo()),
 			item.getDeliveredAt(),
-			item.getConfirmedAt()
-		);
+			item.getConfirmedAt());
 	}
 }

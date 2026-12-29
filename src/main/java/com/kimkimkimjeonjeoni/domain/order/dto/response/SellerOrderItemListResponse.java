@@ -39,7 +39,6 @@ public class SellerOrderItemListResponse {
 			item.getQuantity(),
 			item.getPaymentAmount(),
 			item.getStatus(),
-			order.getDeliveryInfo().getReceiverName()
-		);
+			order.getDeliveryInfo().getReceiverName());
 	}
 }

@@ -71,8 +71,8 @@ public class OrderItemCustomRepositoryImpl implements OrderItemCustomRepository 
 
 	// 주문번호 또는 상품명
 	private BooleanExpression keywordCondition(String keyword) {
-		return keyword == null ? null :
-			order.orderNumber.contains(keyword).or(orderItem.product.productName.contains(keyword));
+		return keyword == null ? null
+			: order.orderNumber.contains(keyword).or(orderItem.product.productName.contains(keyword));
 	}
 
 	private BooleanExpression startDateCondition(LocalDate startDate) {

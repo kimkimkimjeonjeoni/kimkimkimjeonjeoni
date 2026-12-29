@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.order.facade;
 import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -17,7 +18,9 @@ import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemDetailRes
 import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemListResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.order.service.SellerOrderService;
 
@@ -53,6 +56,7 @@ public class SellerOrderFacade {
 	}
 
 	// 기능 : 주문 상태 단계 변경
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public SellerOrderItemStatusUpdateResponse updateOrderItemStatus(Long sellerId, Long orderItemId,
 		SellerOrderItemStatusUpdateRequest request) {
 
@@ -60,8 +64,11 @@ public class SellerOrderFacade {
 		Long brandId = brandService.findBrandId(sellerId);
 		Long orderId = orderService.findOrderIdOfSellerItem(brandId, orderItemId);
 
-		// 2. 주문 잠그기
-		orderService.findOrderForUpdate(orderId);
+		// 2. 주문 잠그기 + 주문 상태가 바뀌었는지 검증
+		Order order = orderService.findOrderForUpdate(orderId);
+		if (!OrderStatus.PAID_STATUSES.contains(order.getStatus())) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
+		}
 
 		// 3. 클레임 검증
 		if (claimService.hasActiveClaim(orderItemId)) {

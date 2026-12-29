@@ -20,7 +20,6 @@ public class SellerOrderItemStatusUpdateResponse {
 		return new SellerOrderItemStatusUpdateResponse(
 			orderItem.getId(),
 			orderItem.getStatus(),
-			orderItem.getDeliveredAt()
-		);
+			orderItem.getDeliveredAt());
 	}
 }
