@@ -18,6 +18,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponDetailResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
@@ -126,6 +127,15 @@ public class CouponService {
 		return PageResponse.from(
 			couponRepository.findAllByIssueTypeAndBrandId(CouponIssueType.SELLER, brandId, pageable),
 			CouponListResponse::from);
+	}
+
+	// 셀러 쿠폰 상세
+	public CouponDetailResponse findSellerCoupon(Long sellerId, Long couponId) {
+		Long brandId = findMyBrandId(sellerId);
+		Coupon coupon = couponRepository.findById(couponId)
+			.filter(found -> found.isSellerCouponOf(brandId))
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		return CouponDetailResponse.from(coupon);
 	}
 
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)

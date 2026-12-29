@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +19,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponDetailResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.service.CouponService;
 
@@ -51,5 +53,14 @@ public class SellerCouponController {
 		@PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC)
 		Pageable pageable) {
 		return ResponseEntity.ok(ApiResponse.ok(couponService.findSellerCouponList(authUser.getId(), pageable)));
+	}
+
+	@GetMapping("/{couponId}")
+	public ResponseEntity<ApiResponse<CouponDetailResponse>> findCoupon(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@PathVariable
+		Long couponId) {
+		return ResponseEntity.ok(ApiResponse.ok(couponService.findSellerCoupon(authUser.getId(), couponId)));
 	}
 }
