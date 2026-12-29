@@ -18,7 +18,8 @@ public enum TimeSaleErrorCode implements ErrorCode {
 	INVALID_QUANTITY("TIMESALE-007", "수량은 1개 이상이어야 합니다.", 400),
 	PRODUCT_NOT_APPROVED("TIMESALE-008", "승인된 상품만 타임세일에 등록할 수 있습니다.", 400),
 	TIME_SALE_NOT_FOUND("TIMESALE-009", "타임세일을 찾을 수 없습니다.", 404),
-	SELLER_SUSPENDED("TIMESALE-010", "정지된 셀러의 상품은 타임세일에 등록할 수 없습니다.", 400);
+	SELLER_SUSPENDED("TIMESALE-010", "정지된 셀러의 상품은 타임세일에 등록할 수 없습니다.", 400),
+	TIME_SALE_PRODUCT_NOT_FOUND("TIMESALE-011", "타임세일 상품을 찾을 수 없습니다.", 404);
 
 	private final String code;
 	private final String message;
