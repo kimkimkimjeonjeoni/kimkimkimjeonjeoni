@@ -34,6 +34,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.OrderCouponOptionResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
@@ -44,6 +45,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
@@ -121,7 +123,8 @@ class OrderFacadeTest {
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
 			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
-			new OrderCouponResolver(couponService), new OrderCalculator());
+			new OrderCouponResolver(couponService), new OrderCalculator(),
+			new OrderCouponOptionLoader(couponService));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
 			"서울시");
@@ -379,6 +382,33 @@ class OrderFacadeTest {
 
 		// then
 		assertNoCouponApplied(response);
+	}
+
+	@Test
+	@DisplayName("미리보기: 고르면 플랫폼 쿠폰의 최소 주문 금액에 못 미치게 되는 셀러 쿠폰은 선택할 수 없다")
+	void preview_sellerCouponBreakingPlatformMinAmount_isUnusable() {
+		// given
+		Long platformCouponId = 12L;
+		addCoupon(COUPON_ID, false, 0);
+		addCoupon(platformCouponId, false, PRICE * 2 - DISCOUNT + 1);
+		ReflectionTestUtils.setField(coupons.get(platformCouponId).getCoupon(), "issueType", CouponIssueType.PLATFORM);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, null);
+		addItem(2L, null);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "platformCouponId", platformCouponId);
+
+		// when
+		OrderPreviewResponse applied = orderFacade.findOrderPreview(CUSTOMER_ID, request);
+		OrderPreviewResponse notApplied = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(applied.getItems()).flatExtracting(OrderPreviewItemResponse::getSellerCouponOptions)
+			.extracting(OrderCouponOptionResponse::getUnusableReason)
+			.containsExactly("플랫폼 쿠폰 최소 금액 미달", "플랫폼 쿠폰 최소 금액 미달");
+		assertThat(notApplied.getItems()).flatExtracting(OrderPreviewItemResponse::getSellerCouponOptions)
+			.allMatch(OrderCouponOptionResponse::isUsable);
 	}
 
 	@Test
