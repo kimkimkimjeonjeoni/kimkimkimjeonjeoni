@@ -140,6 +140,18 @@ public class OrderItem {
 		this.status = OrderItemStatus.CANCELLED;
 	}
 
+	// 배손 단계 변경 (셀러)
+	public void updateShippingStatus(OrderItemStatus target, LocalDateTime now) {
+		if (!target.isShippingStatus()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
+		}
+		validateTransition(target);
+		this.status = target;
+		if (target == OrderItemStatus.DELIVERED) {
+			this.deliveredAt = now;
+		}
+	}
+
 	// ==================================== Helper ================================================
 
 	private void validate() {
