@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -41,6 +45,9 @@ class TimeSaleStockServiceTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
 
 	private final List<Long> createdTimeSaleIds = new ArrayList<>();
 	private final List<Long> createdTimeSaleProductIds = new ArrayList<>();
@@ -133,6 +140,54 @@ class TimeSaleStockServiceTest {
 	void deduct_withoutTransaction() {
 		assertThatThrownBy(() -> timeSaleStockService.deductList(Map.of(1L, 1)))
 			.isInstanceOf(IllegalTransactionStateException.class);
+	}
+
+	@Test
+	@DisplayName("주문 트랜잭션이 먼저 조회해 둔 상품도 차감할 때는 DB의 최신 판매 수량으로 검사한다")
+	void deduct_preloadedEntity_usesLatestSoldQuantity() {
+		LocalDateTime now = LocalDateTime.now();
+		Long id = saveTimeSaleProduct(now.minusHours(1), now.plusHours(1), 1);
+		TransactionTemplate otherOrder = new TransactionTemplate(transactionManager);
+		otherOrder.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+		assertErrorCode(() -> inTransaction(() -> {
+			// 판매 수량 0일 때 상품을 먼저 조회해 둔다
+			timeSaleProductRepository.findById(id).orElseThrow();
+			// 그사이 다른 주문이 마지막 1개를 사서 커밋한다
+			otherOrder.executeWithoutResult(status -> timeSaleStockService.deductList(Map.of(id, 1)));
+			timeSaleStockService.deductList(Map.of(id, 1));
+		}), TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		assertThat(findSoldQuantity(id)).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("락을 기다리는 동안 타임세일이 끝나면 차감할 수 없다")
+	void deduct_endedWhileWaitingLock() throws Exception {
+		LocalDateTime now = LocalDateTime.now();
+		Long id = saveTimeSaleProduct(now.minusHours(1), now.plusSeconds(1), 10);
+		CountDownLatch locked = new CountDownLatch(1);
+
+		// 앞 주문이 락을 잡은 채로 종료 시각이 지날 때까지 트랜잭션을 끝내지 않는다 (락 대기 한도 3초 안)
+		CompletableFuture<Void> firstOrder = CompletableFuture.runAsync(() -> inTransaction(() -> {
+			timeSaleStockService.deductList(Map.of(id, 1));
+			locked.countDown();
+			sleep(2000);
+		}));
+		locked.await();
+
+		// 종료 전에 들어왔지만 락을 얻었을 때는 이미 끝난 상태다
+		assertErrorCode(() -> inTransaction(() -> timeSaleStockService.deductList(Map.of(id, 1))),
+			TimeSaleErrorCode.TIME_SALE_NOT_IN_PROGRESS);
+		firstOrder.get();
+		assertThat(findSoldQuantity(id)).isEqualTo(1);
+	}
+
+	private void sleep(long millis) {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private Long saveTimeSaleProduct(LocalDateTime startAt, LocalDateTime endAt, int limitQuantity) {
