@@ -143,4 +143,9 @@ public class OrderService {
 		return orderItemRepository.findOrderIdOfSellerItem(brandId, orderItemId, OrderStatus.PAID_STATUSES).orElseThrow(
 			() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
 	}
+
+	// 주문에 포함된 상품 ID 목록
+	public List<Long> findProductIdList(Long orderId) {
+		return orderItemRepository.findProductIdListByOrderId(orderId);
+	}
 }

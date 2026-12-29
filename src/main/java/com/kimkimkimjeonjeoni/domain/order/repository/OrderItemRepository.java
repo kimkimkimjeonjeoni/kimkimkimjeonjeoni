@@ -73,4 +73,14 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long>, Ord
 		Long orderItemId,
 		@Param("orderStatuses")
 		Collection<OrderStatus> orderStatuses);
+
+	// 상품 ID List 조회
+	@Query("""
+			SELECT DISTINCT oi.product.productId
+			FROM OrderItem oi
+			WHERE oi.orderId = :orderId
+		""")
+	List<Long> findProductIdListByOrderId(
+		@Param("orderId")
+		Long orderId);
 }

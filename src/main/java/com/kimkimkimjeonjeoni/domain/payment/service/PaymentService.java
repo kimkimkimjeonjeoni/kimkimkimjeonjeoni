@@ -36,4 +36,17 @@ public class PaymentService {
 		return paymentRepository.findByOrderIdForUpdate(orderId).orElseThrow(
 			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
 	}
+
+	// 결제 조회 (확인/웹훅)
+	public Payment findPayment(String portonePaymentId) {
+		return paymentRepository.findByPortonePaymentId(portonePaymentId).orElseThrow(
+			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+	}
+
+	// 결제 조회 (비관적 락)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Payment findPaymentForUpdate(String portonePaymentId) {
+		return paymentRepository.findByPortonePaymentIdForUpdate(portonePaymentId).orElseThrow(
+			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+	}
 }

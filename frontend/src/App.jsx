@@ -11,6 +11,7 @@ import ProductDetail from './pages/customer/ProductDetail'
 import { BrandDetail, Brands } from './pages/customer/Brands'
 import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
+import OrderComplete from './pages/customer/OrderComplete'
 import { OrderDetail, Orders } from './pages/customer/Orders'
 import { CouponEvents, MyCoupons } from './pages/customer/Coupons'
 import { MyLayout, MyProfile, MyReviews } from './pages/customer/My'
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="coupons" element={<CouponEvents />} />
         <Route path="cart" element={mine(<Cart />)} />
         <Route path="checkout" element={mine(<Checkout />)} />
+        <Route path="order/complete" element={mine(<OrderComplete />)} />
         <Route path="my" element={mine(<MyLayout />)}>
           <Route index element={<MyProfile />} />
           <Route path="orders" element={<Orders />} />
