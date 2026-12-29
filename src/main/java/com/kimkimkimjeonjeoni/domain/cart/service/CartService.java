@@ -36,6 +36,9 @@ import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
+import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,6 +51,7 @@ public class CartService {
 	private final CartItemRepository cartItemRepository;
 	private final ProductRepository productRepository;
 	private final CustomerCouponRepository customerCouponRepository;
+	private final SellerRepository sellerRepository;
 
 	// 같은 회원의 주문 생성이 동시에 처리되지 않도록 장바구니를 잠금
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -59,9 +63,9 @@ public class CartService {
 	// 잠금을 기다린 뒤 최신 수량을 읽도록 READ_COMMITTED 사용
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CartItemResponse createCartItem(Long customerId, CartItemCreateRequest request) {
-		// 상품 확인 -> 승인 & 삭제X
+		// 상품 확인 -> 승인 & 삭제X & 셀러 정지X
 		Product product = productRepository
-			.findByIdAndStatusAndDeletedAtIsNull(request.getProductId(), ProductStatus.APPROVED)
+			.findApprovedProduct(request.getProductId())
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
 		// 장바구니 준비 -> 없으면 생성 (동시에 담아도 수량이 누락되지 않도록 행을 잠근다)
@@ -96,10 +100,19 @@ public class CartService {
 		Map<Long, Product> products = productRepository.findAllById(productIds).stream()
 			.collect(Collectors.toMap(Product::getId, Function.identity()));
 
+		List<Long> sellerIds = products.values().stream()
+			.map(Product::getSellerId)
+			.distinct()
+			.toList();
+
+		Map<Long, Seller> sellers = sellerRepository.findAllById(sellerIds).stream()
+			.collect(Collectors.toMap(Seller::getId, Function.identity()));
+
 		List<CartItemDetailResponse> items = cartItems.stream()
 			.map(cartItem -> {
 				Product product = products.get(cartItem.getProductId());
-				return CartItemDetailResponse.of(cartItem, product, isOnSale(product));
+				Seller seller = sellers.get(product.getSellerId());
+				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller));
 			})
 			.toList();
 		return CartResponse.from(items);
@@ -110,7 +123,7 @@ public class CartService {
 	public CartItemResponse updateCartItemQuantity(Long customerId, Long cartItemId, CartItemUpdateRequest request) {
 		CartItem cartItem = findCartItem(customerId, cartItemId);
 		Product product = productRepository
-			.findByIdAndStatusAndDeletedAtIsNull(cartItem.getProductId(), ProductStatus.APPROVED)
+			.findApprovedProduct(cartItem.getProductId())
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
 		validateStock(product, 0, request.getQuantity());
@@ -132,7 +145,7 @@ public class CartService {
 	}
 
 	// 장바구니 상품별 셀러 쿠폰 적용/해제
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public CartItemResponse updateCartItemCoupon(Long customerId, Long cartItemId,
 		CartItemCouponUpdateRequest request) {
 		CartItem cartItem = findCartItem(customerId, cartItemId);
@@ -146,7 +159,7 @@ public class CartService {
 			.filter(coupon -> coupon.getCustomerId().equals(customerId))
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
 		Product product = productRepository
-			.findByIdAndStatusAndDeletedAtIsNull(cartItem.getProductId(), ProductStatus.APPROVED)
+			.findApprovedProduct(cartItem.getProductId())
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
 		validateCoupon(customerCoupon, product, cartItem.getQuantity());
@@ -175,8 +188,11 @@ public class CartService {
 	}
 
 	// 판매 중인 상품인지 (승인됨, 삭제되지 않음)
-	private boolean isOnSale(Product product) {
-		return product.getStatus() == ProductStatus.APPROVED && !product.isDeleted();
+	private boolean isOnSale(Product product, Seller seller) {
+		return product.getStatus() == ProductStatus.APPROVED
+			&& !product.isDeleted()
+			&& seller != null
+			&& seller.getStatus() != SellerStatus.SUSPENDED;
 	}
 
 	// 이 상품에 지금 사용할 수 있는 셀러 쿠폰인지 검증
