@@ -246,11 +246,11 @@ public class CartService {
 
 	// 결제 완료 후 주문한 상품 장바구니에서 제거
 	@Transactional
-	public void removeCartItemList(Long customerId, List<Long> cartItemIds) {
-		if (cartItemIds.isEmpty()) {
+	public void removeOrderedProductList(Long customerId, List<Long> productIds) {
+		if (productIds.isEmpty()) {
 			return;
 		}
 		cartRepository.findByCustomerId(customerId)
-			.ifPresent(cart -> cartItemRepository.deleteAllByCartIdAndIdIn(cart.getId(), cartItemIds));
+			.ifPresent(cart -> cartItemRepository.deleteAllByCartIdAndProductIdIn(cart.getId(), productIds));
 	}
 }
