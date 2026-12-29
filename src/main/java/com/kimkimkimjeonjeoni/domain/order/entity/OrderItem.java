@@ -160,6 +160,18 @@ public class OrderItem {
 		this.status = OrderItemStatus.CANCELLED;
 	}
 
+	// 배손 단계 변경 (셀러)
+	public void updateShippingStatus(OrderItemStatus target, LocalDateTime now) {
+		if (!target.isShippingStatus()) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
+		}
+		validateTransition(target);
+		this.status = target;
+		if (target == OrderItemStatus.DELIVERED) {
+			this.deliveredAt = now;
+		}
+	}
+
 	// 주문 상품 부분 환불 (취소 또는 반품할 수 있는 상태에서만, 반품 기간은 클레임 신청 때 검증)
 	public void refund(int quantity, long amount) {
 		if (!isCancellable() && !status.canTransitionTo(OrderItemStatus.RETURNED)) {
