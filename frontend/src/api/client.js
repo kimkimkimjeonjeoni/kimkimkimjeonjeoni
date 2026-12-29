@@ -68,13 +68,19 @@ function reissue(role) {
   refreshing[role] ??= (async () => {
     const session = getSession(role)
     if (!session?.refreshToken) return null
+    const isCurrent = () => getSession(role)?.refreshToken === session.refreshToken
     try {
       const tokens = await send('POST', `/${role}/auth/reissue`, { refreshToken: session.refreshToken })
+      if (!isCurrent()) {
+        // 재발급 중에 로그아웃했거나 다른 계정으로 바뀌었으면 새 토큰을 저장하지 않고 폐기한다
+        await send('POST', `/${role}/auth/logout`, { refreshToken: tokens.refreshToken }).catch(() => {})
+        return null
+      }
       setSession(role, { ...session, ...tokens })
       return tokens.accessToken
     } catch (e) {
       if (e.status >= 500) throw e
-      setSession(role, null)
+      if (isCurrent()) setSession(role, null)
       return null
     }
   })().finally(() => delete refreshing[role])
