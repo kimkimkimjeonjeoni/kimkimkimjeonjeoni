@@ -42,7 +42,7 @@ public class SecurityConfig {
 		"/customer/v1/products/search", "/customer/v2/products/search",
 		"/customer/search/popular-keywords", "/customer/products", "/customer/products/*",
 		"/customer/products/*/reviews",
-		"/time-sales/current", "/coupon-events",
+		"/time-sales/current", "/coupon-events", "/brands/*/coupons",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
 		"/customer/categories", "/customer/brands", "/customer/brands/*",
 		// 등급 정책 목록
