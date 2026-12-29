@@ -18,6 +18,7 @@ import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationMessageService;
@@ -56,6 +57,21 @@ public class ConversationController {
 		Long conversationId) {
 		return ResponseEntity.ok().body(
 			conversationService.findConversation(authUser.getId(), conversationId, SenderType.CUSTOMER));
+	}
+
+	@GetMapping
+	public ResponseEntity<SliceResponse<ConversationSummaryResponse>> findConversationList(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = BEFORE_POSITIVE)
+		@RequestParam(required = false)
+		Long before,
+		@Positive(message = SIZE_POSITIVE)
+		@Max(value = 100, message = SIZE_MAX)
+		@RequestParam(defaultValue = "20")
+		int size) {
+		return ResponseEntity.ok().body(
+			conversationService.findCustomerConversationList(authUser.getId(), before, size));
 	}
 
 	@GetMapping("/{conversationId}/messages")

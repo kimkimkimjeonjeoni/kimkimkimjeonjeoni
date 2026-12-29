@@ -132,10 +132,15 @@ public class OrderService {
 			.allMatch(item -> item.getStatus().isFinished());
 	}
 
-	// 기능 : 스캐줄러 주문 자동 확정
+	// 기능 : 스캐줄러 자동 확정 가능 주문 조회
 	public List<Long> findAutoConfirmOrderIdList(LocalDateTime deadline, Long lastOrderId, int limit) {
 		return orderRepository.findAutoConfirmOrderIdList(OrderItemStatus.DELIVERED, deadline, lastOrderId,
 			Limit.of(limit));
 	}
 
+	// 기능 : 셀러 주문 상품의 주문 ID
+	public Long findOrderIdOfSellerItem(Long brandId, Long orderItemId) {
+		return orderItemRepository.findOrderIdOfSellerItem(brandId, orderItemId, OrderStatus.PAID_STATUSES).orElseThrow(
+			() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+	}
 }

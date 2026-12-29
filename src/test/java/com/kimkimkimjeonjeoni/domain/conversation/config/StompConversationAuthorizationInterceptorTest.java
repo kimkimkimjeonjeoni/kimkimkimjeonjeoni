@@ -42,8 +42,7 @@ class StompConversationAuthorizationInterceptorTest {
 
 	// 인가 대상 문의 요청 목록
 	private static final List<Arguments> CONVERSATION_AUTHOR_REQUESTS = List.of(
-		argumentSet("채팅방 구독", StompCommand.SUBSCRIBE, "/topic/conversations/" + CONVERSATION_ID),
-		argumentSet("채팅방 전송", StompCommand.SEND, "/app/conversations/" + CONVERSATION_ID + "/messages"));
+		argumentSet("채팅방 구독", StompCommand.SUBSCRIBE, "/topic/conversations/" + CONVERSATION_ID));
 
 	@Mock
 	private ConversationRepository conversationRepository;
@@ -60,6 +59,15 @@ class StompConversationAuthorizationInterceptorTest {
 	@Test
 	void allowNoConversationRequest() {
 		Message<byte[]> message = message(StompCommand.SUBSCRIBE, "/user/queue/ack", CUSTOMER);
+		assertThat(interceptor.preSend(message, null)).isSameAs(message);
+		verifyNoInteractions(conversationRepository);
+	}
+
+	@DisplayName("채팅방 전송(SEND)은 서비스에서 인가하므로 채팅방 조회 없이 통과한다")
+	@Test
+	void allowSendWithoutAuthorization() {
+		Message<byte[]> message = message(StompCommand.SEND, "/app/conversations/" + CONVERSATION_ID + "/messages",
+			OTHER_CUSTOMER);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
 		verifyNoInteractions(conversationRepository);
 	}

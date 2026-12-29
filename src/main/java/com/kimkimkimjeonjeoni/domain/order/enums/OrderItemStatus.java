@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.order.enums;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,6 +31,8 @@ public enum OrderItemStatus {
 
 	private final String description;
 
+	public static final Set<OrderItemStatus> IN_PROGRESS_STATUSES = EnumSet.of(ORDERED, PREPARING, DELIVERING);
+
 	private static final Map<OrderItemStatus, Set<OrderItemStatus>> NEXT = Map.of(
 		ORDERED, Set.of(PREPARING, CANCELLED),
 		PREPARING, Set.of(DELIVERING),
@@ -42,5 +45,9 @@ public enum OrderItemStatus {
 
 	public boolean isFinished() {
 		return this == CONFIRMED || this == CANCELLED || this == RETURNED;
+	}
+
+	public boolean isShippingStatus() {
+		return this == PREPARING || this == DELIVERING || this == DELIVERED;
 	}
 }
