@@ -2,16 +2,15 @@ package com.kimkimkimjeonjeoni.domain.customer.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.DynamicUpdate;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.hibernate.annotations.UpdateTimestamp;
 
+import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -27,7 +26,6 @@ import lombok.NoArgsConstructor;
 @Entity
 @DynamicUpdate
 @Table(name = "customers")
-@EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Customer {
 
@@ -64,11 +62,15 @@ public class Customer {
 	@Column(nullable = false)
 	private long totalPurchaseAmount;
 
-	@CreatedDate
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private CustomerStatus status;
+
+	@CreationTimestamp
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
-	@LastModifiedDate
+	@UpdateTimestamp
 	@Column(nullable = false)
 	private LocalDateTime updatedAt;
 
@@ -76,7 +78,7 @@ public class Customer {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Customer(String loginId, String password, String nickname, String email, String phone, String address,
-		String profileImageUrl, GradeName grade, long totalPurchaseAmount) {
+		String profileImageUrl, GradeName grade, long totalPurchaseAmount, CustomerStatus status) {
 		this.loginId = loginId;
 		this.password = password;
 		this.nickname = nickname;
@@ -86,6 +88,7 @@ public class Customer {
 		this.profileImageUrl = profileImageUrl;
 		this.grade = grade;
 		this.totalPurchaseAmount = totalPurchaseAmount;
+		this.status = status;
 	}
 
 	public static Customer create(String loginId, String password, String nickname, String email, String phone,
@@ -99,6 +102,7 @@ public class Customer {
 			.address(address)
 			.grade(GradeName.WELCOME)
 			.totalPurchaseAmount(0L)
+			.status(CustomerStatus.ACTIVE)
 			.build();
 	}
 
@@ -112,5 +116,9 @@ public class Customer {
 
 	public void remove() {
 		this.deletedAt = LocalDateTime.now();
+	}
+
+	public void updateStatus(CustomerStatus status) {
+		this.status = status;
 	}
 }

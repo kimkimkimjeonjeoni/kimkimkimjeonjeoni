@@ -30,8 +30,9 @@ public class SecurityConfig {
 
 	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
 	public static final String[] AUTH_WHITELIST = {
-		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login",
-		"/customer/auth/signup", "/customer/auth/login", "/admin/auth/login",
+		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/logout",
+		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue", "/customer/auth/logout",
+		"/admin/auth/login", "/admin/auth/reissue", "/admin/auth/logout",
 		"/ws/**", "/error"
 	};
 
@@ -41,7 +42,7 @@ public class SecurityConfig {
 		"/customer/products/*/reviews",
 		"/time-sales/current", "/coupon-events",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
-		"/customer/categories", "/customer/brands", "/customer/brands/*"
+		"/customer/categories", "/customer/categories/popular", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;
@@ -83,6 +84,9 @@ public class SecurityConfig {
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/logs/**", "/admin/accounts/**").hasRole("SUPER")
+				// 회원 조회는 모든 관리자, 상태 변경은 SUPER, OPERATOR만 가능
+				.requestMatchers(HttpMethod.PATCH, "/admin/customers/*/status")
+				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
 					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
 				.hasAnyRole("SUPER", "OPERATOR")
