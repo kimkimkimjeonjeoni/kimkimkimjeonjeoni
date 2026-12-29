@@ -73,4 +73,15 @@ public class AdminConversationController {
 		return ResponseEntity.ok().body(
 			conversationService.assignAdmin(authUser.getId(), conversationId));
 	}
+
+	@PostMapping("/{conversationId}/release")
+	public ResponseEntity<Void> releaseAdmin(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId) {
+		conversationService.releaseAdmin(authUser.getId(), conversationId);
+		return ResponseEntity.noContent().build();
+	}
 }
