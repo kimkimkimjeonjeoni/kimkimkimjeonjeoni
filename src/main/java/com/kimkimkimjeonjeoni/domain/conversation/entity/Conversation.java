@@ -130,6 +130,18 @@ public class Conversation {
 		}
 	}
 
+	public boolean hasUnread(SenderType sender) {
+		return switch (sender) {
+			case ADMIN -> isUnread(adminLastReadMessageId);
+			case CUSTOMER -> isUnread(customerLastReadMessageId);
+			case SYSTEM -> false;
+		};
+	}
+
+	private boolean isUnread(Long lastReadMessageId) {
+		return lastReadMessageId == null || lastReadMessageId < this.lastMessageId;
+	}
+
 	public void assignAdmin(Long adminId) {
 		transitTo(ConversationStatus.IN_PROGRESS);
 		this.adminId = adminId;
