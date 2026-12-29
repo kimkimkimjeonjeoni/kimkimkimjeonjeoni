@@ -40,17 +40,35 @@ export default function Checkout() {
     setApplied({ cartItemIds, platformCouponId: null, sellerCoupons: [] })
   }
 
+  const goComplete = ({ orderId, portonePaymentId }) =>
+    navigate(`${completePath(orderId)}&paymentId=${encodeURIComponent(portonePaymentId)}`, { replace: true })
+
   const order = async (delivery) => {
     const body = { ...applied, expectedPaymentAmount: preview.data.paymentAmount, ...delivery }
     const content = JSON.stringify(body)
     if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID() }
+    const create = () => customerApi.post('/customer/orders', body, { 'Idempotency-Key': attempt.current.id })
     let created
     try {
-      created = await customerApi.post('/customer/orders', body, { 'Idempotency-Key': attempt.current.id })
+      created = await create().catch(async (e) => {
+        // 같은 키로 만든 주문이 이미 결제됐거나 취소된 경우(ORDER-018), 그 주문의 상태를 보고 정한다
+        const previous = attempt.current.order
+        if (e.code !== 'ORDER-018' || !previous) throw e
+        const { status } = await customerApi.get(`/customer/orders/${previous.orderId}`)
+        if (status === 'PAID' || status === 'COMPLETED') {
+          goComplete(previous)
+          return null
+        }
+        if (status !== 'CANCELLED') throw e
+        attempt.current = { content, id: crypto.randomUUID() }
+        return create()
+      })
     } catch (e) {
       if (e.status === 409) preview.reload()
       throw e
     }
+    if (!created) return
+    attempt.current.order = created
 
     // 결제창을 닫거나 실패해도 주문은 결제 대기로 남는다.
     // 같은 내용으로 다시 누르면 같은 키로 같은 주문을 돌려받아 같은 결제를 다시 시도한다
@@ -63,7 +81,7 @@ export default function Checkout() {
       toast('결제가 완료되지 않았어요.')
       throw new Error(result.message || '결제를 완료하지 못했어요. 다시 시도해 주세요.')
     }
-    navigate(`${completePath(created.orderId)}&paymentId=${encodeURIComponent(result.paymentId)}`, { replace: true })
+    goComplete(created)
   }
 
   const dirty = JSON.stringify(selection) !== JSON.stringify(applied)
