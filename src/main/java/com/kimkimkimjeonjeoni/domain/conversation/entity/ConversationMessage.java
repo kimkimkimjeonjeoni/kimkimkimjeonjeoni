@@ -28,8 +28,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-// 복합 uk: 채팅방 내 메시지 멱등성 키. 재전송 시 중복 여부 확인에 인덱스로 사용
-// idx : 채팅방 내 메시지 최신순(id desc) 조회
+// 복합 UK : 채팅방 내 메시지 멱등성 키. 중복 여부 확인에 인덱스로도 사용
+// Idx : 문의(채팅)별 메시지 목록 ID순 조회 (메시지 최신순 커서 조회에 사용)
 @Entity
 @Table(name = "conversation_messages",
 	uniqueConstraints = @UniqueConstraint(name = "uk_conversation_messages_client_message", columnNames = {

@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.conversation.repository;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -10,7 +12,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 
 import jakarta.persistence.LockModeType;
 
-public interface ConversationRepository extends JpaRepository<Conversation, Long> {
+public interface ConversationRepository extends JpaRepository<Conversation, Long>, ConversationRepositoryCustom {
 
 	/**
 	 * 채팅방 수정용 비관적 락 조회
@@ -26,4 +28,19 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT c FROM Conversation c WHERE c.id = :conversationId")
 	Optional<Conversation> findByIdForUpdate(Long conversationId);
+
+	/**
+	 * 고객 문의 목록 조회 (최신 메시지순, 커서 기반, 나가지 않은 방)
+	 *
+	 * <p> 선택 조건이 before 하나라 우선 QueryDSL이 아닌 @Query 사용
+	 * @param before 첫 조회 시 null. 이후엔 이전에 조회한 마지막 채팅방의 lastMessageId
+	 */
+	@Query("""
+			SELECT c FROM Conversation c
+			WHERE c.customerId = :customerId
+				AND c.customerLeftAt IS NULL
+				AND (:before IS NULL OR c.lastMessageId < :before)
+			ORDER BY c.lastMessageId DESC
+		""")
+	Slice<Conversation> findCustomerConversationList(Long customerId, Long before, Pageable pageable);
 }

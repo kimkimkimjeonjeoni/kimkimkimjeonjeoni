@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.order.enums;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,6 +25,8 @@ public enum OrderStatus {
 	CANCELLED("주문 취소");
 
 	private final String description;
+
+	public static final Set<OrderStatus> PAID_STATUSES = EnumSet.of(PAID, COMPLETED);
 
 	private static final Map<OrderStatus, Set<OrderStatus>> NEXT = Map.of(
 		PENDING_PAYMENT, Set.of(PAID, CANCELLED),
