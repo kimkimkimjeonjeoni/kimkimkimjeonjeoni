@@ -34,7 +34,7 @@ public class PaymentProcessor {
 		Order order = orderService.findOrder(payment.getOrderId());
 
 		// 2. 이미 승인된 결제 -> 처리 없이 성공
-		if (payment.isPaid()) {
+		if (payment.isApproved()) {
 			return PaymentConfirmResult.success(PaymentConfirmResponse.of(order, payment));
 		}
 

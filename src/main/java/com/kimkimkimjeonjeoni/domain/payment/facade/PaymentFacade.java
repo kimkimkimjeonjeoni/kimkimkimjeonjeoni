@@ -36,7 +36,7 @@ public class PaymentFacade {
 		}
 
 		// 3. 이미 처리된 결제면 바로 반환
-		if (payment.isPaid()) {
+		if (payment.isApproved()) {
 			return PaymentConfirmResponse.of(order, payment);
 		}
 
