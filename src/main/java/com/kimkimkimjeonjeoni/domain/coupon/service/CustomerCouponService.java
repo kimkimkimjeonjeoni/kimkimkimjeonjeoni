@@ -10,14 +10,18 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.BrandErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.BrandCouponListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponIssueResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CustomerCouponListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
@@ -34,6 +38,7 @@ public class CustomerCouponService {
 	private final CouponRepository couponRepository;
 	private final CouponEventRepository couponEventRepository;
 	private final CustomerCouponRepository customerCouponRepository;
+	private final BrandRepository brandRepository;
 
 	// 선착순 쿠폰 목록: 발급 중지되지 않았고 발급 기간이 끝나지 않은 이벤트 (오픈 예정, 소진 포함)
 	public PageResponse<CustomerCouponEventListResponse> findCouponEventList(Pageable pageable) {
@@ -41,6 +46,17 @@ public class CustomerCouponService {
 			couponEventRepository.findByCouponStatusAndCouponIssueEndAtAfter(CouponStatus.ACTIVE, LocalDateTime.now(),
 				pageable),
 			CustomerCouponEventListResponse::from);
+	}
+
+	// 브랜드 쿠폰 받기 목록: 없거나 삭제된 브랜드는 404, 지금 받을 수 있는 셀러 쿠폰만 (발급 마감이 가까운 순)
+	public List<BrandCouponListResponse> findBrandCouponList(Long brandId) {
+		brandRepository.findByIdAndDeletedAtIsNull(brandId)
+			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
+		return couponRepository.findIssuableList(CouponIssueType.SELLER, brandId, CouponStatus.ACTIVE,
+			LocalDateTime.now())
+			.stream()
+			.map(BrandCouponListResponse::from)
+			.toList();
 	}
 
 	// 내 쿠폰함: 상태를 안 보내면 전체, 보내면 그 상태만
