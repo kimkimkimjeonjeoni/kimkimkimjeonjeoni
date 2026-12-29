@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.payment.processor;
+package com.kimkimkimjeonjeoni.domain.payment.component;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentConfirmResponse;

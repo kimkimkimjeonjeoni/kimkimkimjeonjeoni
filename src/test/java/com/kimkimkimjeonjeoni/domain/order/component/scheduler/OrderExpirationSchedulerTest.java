@@ -14,10 +14,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmResult;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmer;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentConfirmResponse;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
-import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentConfirmResult;
 import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 
 @ExtendWith(MockitoExtension.class)

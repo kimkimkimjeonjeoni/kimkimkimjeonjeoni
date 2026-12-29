@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.payment.processor;
+package com.kimkimkimjeonjeoni.domain.payment.component;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

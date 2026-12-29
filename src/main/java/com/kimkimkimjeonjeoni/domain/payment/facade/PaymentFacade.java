@@ -6,11 +6,11 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmResult;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmer;
 import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentConfirmRequest;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentConfirmResponse;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
-import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentConfirmResult;
 import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 
 import lombok.RequiredArgsConstructor;

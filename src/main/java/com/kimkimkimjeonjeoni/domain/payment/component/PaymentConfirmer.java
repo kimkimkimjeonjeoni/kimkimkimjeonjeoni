@@ -7,8 +7,6 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGateway;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayCancelInfo;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayInfo;
-import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentConfirmResult;
-import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentProcessor;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
