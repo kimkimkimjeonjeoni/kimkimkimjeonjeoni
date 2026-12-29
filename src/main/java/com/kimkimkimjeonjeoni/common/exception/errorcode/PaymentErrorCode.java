@@ -15,7 +15,8 @@ public enum PaymentErrorCode implements ErrorCode {
 	PAYMENT_GATEWAY_ERROR("PAYMENT-005", "결제 서버와 통신에 실패했습니다. 잠시 후 다시 시도해 주세요.", 502),
 	PAYMENT_NOT_PAID("PAYMENT-006", "결제가 완료되지 않았습니다.", 400),
 	ORDER_EXPIRED("PAYMENT-007", "결제 가능 시간이 지난 주문입니다. 결제 금액은 자동으로 취소됩니다.", 409),
-	PAYMENT_AMOUNT_MISMATCH("PAYMENT-008", "결제 금액이 주문 금액과 일치하지 않습니다. 결제 금액은 자동으로 취소됩니다.", 400);
+	PAYMENT_AMOUNT_MISMATCH("PAYMENT-008", "결제 금액이 주문 금액과 일치하지 않습니다. 결제 금액은 자동으로 취소됩니다.", 400),
+	PAYMENT_CANCEL_FAILED("PAYMENT-009", "결제를 승인할 수 없고, 자동 취소도 확인되지 않았습니다. 고객센터로 문의해 주세요.", 502);
 
 	private final String code;
 	private final String message;

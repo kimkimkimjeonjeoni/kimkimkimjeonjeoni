@@ -19,4 +19,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 	Optional<Payment> findByOrderIdForUpdate(
 		@Param("orderId")
 		Long orderId);
+
+	Optional<Payment> findByPortonePaymentId(String portonePaymentId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT p FROM Payment p WHERE p.portonePaymentId = :portonePaymentId")
+	Optional<Payment> findByPortonePaymentIdForUpdate(String portonePaymentId);
 }
