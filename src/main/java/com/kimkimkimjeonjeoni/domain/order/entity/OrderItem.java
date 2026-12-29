@@ -62,6 +62,12 @@ public class OrderItem {
 
 	private Long sellerCustomerCouponId;
 
+	@Column(nullable = false)
+	private int refundedQuantity;
+
+	@Column(nullable = false)
+	private long refundedAmount;
+
 	private LocalDateTime deliveredAt;
 	private LocalDateTime confirmedAt;
 
@@ -83,6 +89,8 @@ public class OrderItem {
 		this.platformDiscountAmount = platformDiscountAmount;
 		this.sellerCustomerCouponId = sellerCustomerCouponId;
 		this.status = OrderItemStatus.ORDERED;
+		this.refundedQuantity = 0;
+		this.refundedAmount = 0L;
 		validate();
 	}
 
@@ -107,6 +115,18 @@ public class OrderItem {
 
 	public long getPaymentAmount() {
 		return getProductAmount() - getDiscountAmount();
+	}
+
+	public int getRemainingQuantity() {
+		return quantity - refundedQuantity;
+	}
+
+	public long getRefundableAmount() {
+		return getPaymentAmount() - refundedAmount;
+	}
+
+	public boolean isFullyRefunded() {
+		return refundedQuantity == quantity;
 	}
 
 	public boolean isCancellable() {
@@ -150,6 +170,22 @@ public class OrderItem {
 		if (target == OrderItemStatus.DELIVERED) {
 			this.deliveredAt = now;
 		}
+	}
+
+	// 주문 상품 부분 환불 (취소 또는 반품할 수 있는 상태에서만, 반품 기간은 클레임 신청 때 검증)
+	public void refund(int quantity, long amount) {
+		if (!isCancellable() && !status.canTransitionTo(OrderItemStatus.RETURNED)) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
+		}
+		if (quantity <= 0 || amount < 0) {
+			throw new BusinessException(OrderErrorCode.INVALID_REFUND);
+		}
+
+		if (quantity > getRemainingQuantity() || amount > getRefundableAmount()) {
+			throw new BusinessException(OrderErrorCode.REFUND_EXCEEDS_ORDER_ITEM);
+		}
+		this.refundedQuantity += quantity;
+		this.refundedAmount += amount;
 	}
 
 	// ==================================== Helper ================================================
