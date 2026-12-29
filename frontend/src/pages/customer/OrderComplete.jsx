@@ -34,10 +34,13 @@ export default function OrderComplete() {
     }
     if (confirm.loading) return <p className="muted" role="status">결제를 확인하고 있어요. 이 화면을 닫지 말아 주세요.</p>
     if (confirm.error) {
+        const temporary = !confirm.error.status || confirm.error.status >= 500
         return (
             <Empty
                 action={<div className="row">{orderLink}<Btn kind="plain" onClick={confirm.reload}>다시 확인하기</Btn></div>}>
-                {confirm.error.message}
+                {temporary
+                    ? '결제 확인이 늦어지고 있어요. 결제가 완료됐다면 잠시 후 주문 상세에서 확인할 수 있어요.'
+                    : confirm.error.message}
             </Empty>
         )
     }
