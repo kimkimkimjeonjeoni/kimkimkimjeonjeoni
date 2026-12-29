@@ -38,12 +38,15 @@ public class PaymentConfirmer {
 	private void cancel(String portonePaymentId, PaymentConfirmResult result) {
 		PaymentGatewayCancelInfo cancelInfo = paymentGateway.cancelPayment(portonePaymentId,
 			result.getCancelAmount(), result.getCancelAmount(), result.getCancelReason(),
-			"confirm-cancel-" + portonePaymentId);
+			"confirm-cancel-" + portonePaymentId + "-" + result.getCancelAmount());
 
-		if (!cancelInfo.isAccepted()) {
+		// 부분 취소된 결제는 남은 금액까지 취소된 것을 확인해야 주문을 만료
+		boolean partial = result.getErrorCode() == PaymentErrorCode.PAYMENT_PARTIALLY_CANCELLED;
+		if (partial ? !cancelInfo.isSucceeded() : !cancelInfo.isAccepted()) {
 			log.error("PortOne 자동 취소 미확인, 수동 확인 필요: portonePaymentId={}, amount={}, status={}, reason={}",
 				portonePaymentId, result.getCancelAmount(), cancelInfo.getStatus(), result.getCancelReason());
-			throw new BusinessException(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+			throw new BusinessException(
+				partial ? PaymentErrorCode.PAYMENT_CHECK_REQUIRED : PaymentErrorCode.PAYMENT_CANCEL_FAILED);
 		}
 		// TODO: refund 기록
 	}

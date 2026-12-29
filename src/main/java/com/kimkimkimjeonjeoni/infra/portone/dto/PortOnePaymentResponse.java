@@ -18,10 +18,15 @@ public class PortOnePaymentResponse {
 		return amount == null ? 0 : amount.getTotal();
 	}
 
+	public long getCancelledAmount() {
+		return amount == null ? 0 : amount.getCancelled();
+	}
+
 	@Getter
 	@NoArgsConstructor
 	public static class Amount {
 		private long total;
+		private long cancelled;
 	}
 
 	@Getter

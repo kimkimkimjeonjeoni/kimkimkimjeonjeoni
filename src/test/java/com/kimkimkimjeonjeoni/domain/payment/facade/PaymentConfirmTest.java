@@ -14,6 +14,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -156,18 +157,47 @@ class PaymentConfirmTest {
 	}
 
 	@Test
-	@DisplayName("PortOne 자동 취소에 실패하면 취소됐다고 안내하지 않는다")
-	void confirmPayment_cancelFailed_throwsCancelFailed() {
+	@DisplayName("PortOne 자동 취소에 실패하면 취소됐다고 안내하지 않고, 주문이 만료된 뒤 재시도해도 같은 내용으로 취소를 요청한다")
+	void confirmPayment_cancelFailed_retriesWithSameRequest() {
 		givenPortOnePaid(1_000L, "KRW");
 		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
 
 		assertThatThrownBy(this::confirm)
 			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+		assertThatThrownBy(this::confirm)
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+
+		orderExpirationProcessor.expire(order.getOrderId());
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		assertThatThrownBy(this::confirm)
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_AMOUNT_MISMATCH);
+
+		ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
+		ArgumentCaptor<String> idempotencyKey = ArgumentCaptor.forClass(String.class);
+		then(paymentGateway).should(times(3)).cancelPayment(any(), eq(1_000L), eq(1_000L), reason.capture(),
+			idempotencyKey.capture());
+		assertThat(reason.getAllValues()).containsOnly(reason.getValue());
+		assertThat(idempotencyKey.getAllValues()).containsOnly(idempotencyKey.getValue());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"SUCCEEDED, PAYMENT_PARTIALLY_CANCELLED", "FAILED, PAYMENT_CHECK_REQUIRED"})
+	@DisplayName("승인 전에 일부 취소된 결제는 남은 금액만 취소하고, 취소를 확인하지 못하면 확인 필요로 응답한다")
+	void confirmPayment_partiallyCancelled_cancelsRemaining(String cancelStatus, PaymentErrorCode expected) {
+		given(paymentGateway.findPayment(order.getPortonePaymentId())).willReturn(PaymentGatewayInfo.of(
+			order.getPortonePaymentId(), "PARTIAL_CANCELLED", PAYMENT_AMOUNT, 3_000L, "KRW", "CARD",
+			LocalDateTime.now()));
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", cancelStatus));
+
+		assertThatThrownBy(this::confirm).extracting("errorCode").isEqualTo(expected);
+
+		then(paymentGateway).should().cancelPayment(eq(order.getPortonePaymentId()), eq(10_000L), eq(10_000L),
+			any(), any());
 	}
 
 	private void givenPortOnePaid(long amount, String currency) {
 		given(paymentGateway.findPayment(order.getPortonePaymentId())).willReturn(PaymentGatewayInfo.of(
-			order.getPortonePaymentId(), "PAID", amount, currency, "CARD", LocalDateTime.now()));
+			order.getPortonePaymentId(), "PAID", amount, 0, currency, "CARD", LocalDateTime.now()));
 	}
 
 	private void givenCancelResult(PaymentGatewayCancelInfo cancelInfo) {

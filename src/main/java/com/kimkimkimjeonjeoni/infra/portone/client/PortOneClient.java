@@ -33,6 +33,8 @@ public class PortOneClient implements PaymentGateway {
 	private static final String CANCEL_STATUS_FAILED = "FAILED";
 	private static final String CANCEL_STATUS_REQUESTED = "REQUESTED";
 	private static final int MAX_CANCEL_ATTEMPTS = 3;
+	private static final long CANCEL_RETRY_DELAY_MILLIS = 2_000;
+	private static final String ERROR_OUTSTANDING_REQUEST = "\"IDEMPOTENCY_OUTSTANDING_REQUEST\"";
 
 	private final RestClient portOneRestClient;
 	private final PortOneProperties portOneProperties;
@@ -62,6 +64,7 @@ public class PortOneClient implements PaymentGateway {
 			response.getId(),
 			response.getStatus(),
 			response.getTotalAmount(),
+			response.getCancelledAmount(),
 			response.getCurrency(),
 			toMethod(response.getMethod()),
 			toServerTime(response.getPaidAt()));
@@ -91,6 +94,17 @@ public class PortOneClient implements PaymentGateway {
 				// 결과를 알 수 없으므로 같은 멱등성 키로 다시 시도한다
 				log.warn("PortOne 결제 취소 통신 실패 (시도 {}/{}): portonePaymentId={}", attempt, MAX_CANCEL_ATTEMPTS,
 					portonePaymentId, e);
+			} catch (HttpClientErrorException.Conflict e) {
+				if (!e.getResponseBodyAsString().contains(ERROR_OUTSTANDING_REQUEST)) {
+					log.warn("PortOne 결제 취소 거절: portonePaymentId={}, amount={}", portonePaymentId, amount, e);
+					return PaymentGatewayCancelInfo.of(null, CANCEL_STATUS_FAILED);
+				}
+				// 앞선 취소 요청이 아직 처리 중 -> 잠시 후 같은 멱등성 키로 결과를 다시 확인
+				log.warn("PortOne 결제 취소 처리 중 (시도 {}/{}): portonePaymentId={}", attempt, MAX_CANCEL_ATTEMPTS,
+					portonePaymentId);
+				if (attempt < MAX_CANCEL_ATTEMPTS && !waitBeforeRetry()) {
+					break;
+				}
 			} catch (RestClientException e) {
 				log.warn("PortOne 결제 취소 거절: portonePaymentId={}, amount={}", portonePaymentId, amount, e);
 				return PaymentGatewayCancelInfo.of(null, CANCEL_STATUS_FAILED);
@@ -98,6 +112,16 @@ public class PortOneClient implements PaymentGateway {
 		}
 		// 재시도 모두 실패 -> 관리자가 확인
 		return PaymentGatewayCancelInfo.of(null, CANCEL_STATUS_REQUESTED);
+	}
+
+	private boolean waitBeforeRetry() {
+		try {
+			Thread.sleep(CANCEL_RETRY_DELAY_MILLIS);
+			return true;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
 	}
 
 	// "PaymentMethodCard" -> "CARD"
