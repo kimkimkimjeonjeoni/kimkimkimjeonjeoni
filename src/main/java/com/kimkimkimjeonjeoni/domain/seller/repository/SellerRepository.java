@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.seller.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -32,4 +34,12 @@ public interface SellerRepository extends JpaRepository<Seller, Long> {
 	Optional<Seller> findByIdForUpdate(
 		@Param("id")
 		Long id);
+
+	// 주어진 셀러 중 해당 상태인 셀러의 ID만 (타임세일에서 정지된 셀러 상품을 거를 때 사용)
+	@Query("select s.id from Seller s where s.id in :ids and s.status = :status")
+	List<Long> findIdsByIdInAndStatus(
+		@Param("ids")
+		Collection<Long> ids,
+		@Param("status")
+		SellerStatus status);
 }
