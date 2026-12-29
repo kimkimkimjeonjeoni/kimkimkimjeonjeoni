@@ -145,7 +145,7 @@ class CartServiceDiscountTest {
 		lenient().when(customerCoupon.getExpiresAt()).thenReturn(expiresAt);
 
 		lenient().when(customerCouponRepository
-				.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(MEMBER_COUPON_ID)))
+			.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(MEMBER_COUPON_ID)))
 			.thenReturn(List.of(customerCoupon));
 	}
 
@@ -192,7 +192,7 @@ class CartServiceDiscountTest {
 		lenient().when(productRepository.findAllById(List.of(100L, 101L))).thenReturn(products);
 		lenient().when(sellerRepository.findAllById(List.of(SELLER_ID))).thenReturn(List.of(seller));
 		lenient().when(customerCouponRepository
-				.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(300L, 301L)))
+			.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(300L, 301L)))
 			.thenReturn(coupons);
 	}
 
