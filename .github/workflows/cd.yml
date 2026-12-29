@@ -1,0 +1,111 @@
+name: CD
+
+# ci.yml의 deploy job이 호출한다. (main에 머지되고 CI가 통과했을 때만)
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write # AWS 임시 권한을 받을 때 필요하다 (OIDC)
+
+# 배포가 겹치지 않도록 한 번에 하나씩 실행한다.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  ECR_REPOSITORY: kkkjji-app
+  ASG_NAME: kkkjji-asg
+  # 새 서버가 켜질 때 읽는 이미지 버전
+  IMAGE_TAG_PARAMETER: /kimkimkimjeonjeoni/staging/IMAGE_TAG
+
+jobs:
+  staging:
+    # 서버(t4g)가 ARM이라 이미지도 ARM에서 빌드한다.
+    runs-on: ubuntu-24.04-arm
+    environment: staging
+    timeout-minutes: 55
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          IMAGE_TAG="${GITHUB_SHA::7}"
+          echo "IMAGE_TAG=$IMAGE_TAG" >> "$GITHUB_ENV"
+
+          # ECR 태그는 덮어쓸 수 없으므로, 이미 올린 이미지면 그대로 쓴다.
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+              --image-ids imageTag="$IMAGE_TAG" > /dev/null 2>&1; then
+            echo "이미 있는 이미지: $IMAGE_TAG"
+            exit 0
+          fi
+
+          docker build -t "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" .
+          docker push "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      # 새 서버를 먼저 켜고, 정상일 때만 기존 서버를 끈다.
+      - name: Deploy to staging
+        run: |
+          PREVIOUS_TAG=$(aws ssm get-parameter --name "$IMAGE_TAG_PARAMETER" \
+            --query Parameter.Value --output text)
+          REFRESH_ID=""
+
+          save_tag() {
+            aws ssm put-parameter --name "$IMAGE_TAG_PARAMETER" --value "$1" \
+              --type String --overwrite > /dev/null
+          }
+
+          # 실패하면 버전을 먼저 되돌려서, 이후에 켜지는 서버는 이전 버전으로 뜨게 한다.
+          restore() {
+            trap - ERR INT TERM
+            echo "::error::배포 실패. $PREVIOUS_TAG 버전으로 되돌립니다."
+            save_tag "$PREVIOUS_TAG" || echo "::error::버전을 되돌리지 못했습니다. 직접 확인하세요."
+            if [ -n "$REFRESH_ID" ]; then
+              aws autoscaling cancel-instance-refresh \
+                --auto-scaling-group-name "$ASG_NAME" || true
+            fi
+            exit 1
+          }
+          trap restore ERR INT TERM
+
+          echo "배포: $PREVIOUS_TAG → $IMAGE_TAG"
+          save_tag "$IMAGE_TAG"
+
+          # InstanceWarmup은 ASG 상태 확인 유예 기간(300초)보다 짧게 하지 않는다.
+          # 새 앱이 죽었는지 확인하기 전에 기존 서버를 끄는 것을 막는다.
+          REFRESH_ID=$(aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --preferences '{"MinHealthyPercentage":100,"MaxHealthyPercentage":200,"InstanceWarmup":300}' \
+            --query InstanceRefreshId --output text)
+
+          # 최대 30분 동안 20초마다 확인한다.
+          for _ in $(seq 90); do
+            STATUS=$(aws autoscaling describe-instance-refreshes \
+              --auto-scaling-group-name "$ASG_NAME" \
+              --instance-refresh-ids "$REFRESH_ID" \
+              --query 'InstanceRefreshes[0].Status' --output text)
+            echo "$(date +%T) $STATUS"
+            case "$STATUS" in
+              Successful) echo "배포 완료: $IMAGE_TAG"; exit 0 ;;
+              Failed|Cancelled|RollbackSuccessful|RollbackFailed) restore ;;
+            esac
+            sleep 20
+          done
+
+          echo "30분 안에 끝나지 않았습니다."
+          restore
