@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,9 @@ import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
 
 @SpringBootTest
 class TimeSaleStockServiceTest {
+
+	@Autowired
+	private TimeSaleService timeSaleService;
 
 	@Autowired
 	private TimeSaleStockService timeSaleStockService;
@@ -74,6 +78,24 @@ class TimeSaleStockServiceTest {
 		assertErrorCode(() -> inTransaction(() -> timeSaleStockService.deductList(Map.of(id, 3))),
 			TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
 		assertThat(findSoldQuantity(id)).isZero();
+	}
+
+	@Test
+	@DisplayName("주문이 타임세일 상품을 조회한 뒤 다른 주문이 먼저 차감해도 최신 판매 수량에서 차감한다")
+	void deduct_afterStaleRead_usesLatestSoldQuantity() {
+		LocalDateTime now = LocalDateTime.now();
+		Long id = saveTimeSaleProduct(now.minusHours(1), now.plusHours(1), 10);
+		Long productId = timeSaleProductRepository.findById(id).orElseThrow().getProductId();
+
+		inTransaction(() -> {
+			assertThat(timeSaleService.findInProgressTimeSaleMap(List.of(productId), now)).containsKey(productId);
+			// 다른 스레드 = 다른 주문의 트랜잭션
+			CompletableFuture.runAsync(() -> inTransaction(() -> timeSaleStockService.deductList(Map.of(id, 3))))
+				.join();
+			timeSaleStockService.deductList(Map.of(id, 1));
+		});
+
+		assertThat(findSoldQuantity(id)).isEqualTo(4);
 	}
 
 	@Test

@@ -65,6 +65,9 @@ import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleStockService;
 
 import jakarta.persistence.EntityManager;
 
@@ -107,6 +110,10 @@ class OrderFacadeTest {
 	private ApplicationEventPublisher eventPublisher;
 	@Mock
 	private EntityManager entityManager;
+	@Mock
+	private TimeSaleService timeSaleService;
+	@Mock
+	private TimeSaleStockService timeSaleStockService;
 
 	private final List<CartItemInfo> cartItems = new ArrayList<>();
 	private final Map<Long, ProductOrderInfo> products = new HashMap<>();
@@ -120,7 +127,8 @@ class OrderFacadeTest {
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
-			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
+			couponService, cartService, customerService, timeSaleStockService,
+			new OrderTargetLoader(cartService, productService, timeSaleService),
 			new OrderCouponResolver(couponService), new OrderCalculator());
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
@@ -379,6 +387,25 @@ class OrderFacadeTest {
 
 		// then
 		assertNoCouponApplied(response);
+	}
+
+	@Test
+	@DisplayName("미리보기: 타임세일 가격은 상품 가격보다 낮을 때만 적용한다")
+	void preview_timeSalePrice_isAppliedOnlyWhenCheaper() {
+		// given
+		addItem(1L, null);
+		addItem(2L, null);
+		long salePrice = PRICE - 5_000;
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, salePrice, 10),
+			2L, new TimeSaleOrderInfo(12L, 2L, PRICE + 5_000, 10)));
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getProductAmount)
+			.containsExactly(salePrice, PRICE);
 	}
 
 	@Test
