@@ -3,8 +3,11 @@ package com.kimkimkimjeonjeoni.infra.portone.webhook;
 import java.util.Optional;
 import java.util.function.Function;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentWebhookResult;
 import com.kimkimkimjeonjeoni.domain.payment.facade.PaymentWebhookFacade;
 import com.kimkimkimjeonjeoni.infra.portone.config.PortOneProperties;
@@ -35,7 +38,7 @@ public class PortOneWebhookHandler {
 		String type = webhook.getClass().getSimpleName();
 
 		// 2. 이벤트 기록
-		Optional<Long> received = webhookEventService.receive(webhookId, type, findPaymentId(webhook), body);
+		Optional<Long> received = receive(webhookId, type, findPaymentId(webhook), body);
 		if (received.isEmpty()) {
 			log.info("이미 처리한 웹훅: type={}, webhookId={}", type, webhookId);
 			return;
@@ -48,12 +51,21 @@ public class PortOneWebhookHandler {
 		} catch (RuntimeException e) {
 			log.error("웹훅 처리 실패: eventId={}, type={}, webhookId={}", eventId, type, webhookId, e);
 			webhookEventService.markFailed(eventId, e.getMessage());
-			throw e;
+			throw new BusinessException(PaymentErrorCode.WEBHOOK_PROCESSING_FAILED);
 		}
 
 	}
 
 	// ======================= Helper =============================
+
+	private Optional<Long> receive(String webhookId, String type, String paymentId, String body) {
+		try {
+			return webhookEventService.receive(webhookId, type, paymentId, body);
+		} catch (DataIntegrityViolationException e) {
+			// 같은 웹훅이 동시에 와서 먼저 저장된 경우 -> 새 트랜잭션에서 저장된 이벤트를 다시 조회한다
+			return webhookEventService.receive(webhookId, type, paymentId, body);
+		}
+	}
 
 	private String findPaymentId(Webhook webhook) {
 		return webhook instanceof WebhookTransaction transaction ? transaction.getData().getPaymentId() : null;

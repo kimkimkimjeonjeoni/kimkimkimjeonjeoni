@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.infra.portone.webhook.service;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
@@ -52,7 +53,7 @@ public class WebhookEventService {
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public void markFailed(Long eventId, String reason) {
-		findEvent(eventId).markFailed(reason);
+		webhookEventRepository.markFailedIfNotDone(eventId, WebhookEvent.truncateReason(reason), LocalDateTime.now());
 	}
 
 	private WebhookEvent findEvent(Long eventId) {

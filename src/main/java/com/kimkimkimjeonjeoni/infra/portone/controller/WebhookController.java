@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.infra.portone.webhook.PortOneWebhookHandler;
 
 import lombok.RequiredArgsConstructor;
@@ -19,7 +20,7 @@ public class WebhookController {
 	private final PortOneWebhookHandler webhookHandler;
 
 	@PostMapping
-	public ResponseEntity<Void> receiveWebhook(
+	public ResponseEntity<ApiResponse<Void>> receiveWebhook(
 		@RequestBody(required = false)
 		String body,
 		@RequestHeader(value = "webhook-id", required = false)
@@ -29,6 +30,6 @@ public class WebhookController {
 		@RequestHeader(value = "webhook-signature", required = false)
 		String webhookSignature) {
 		webhookHandler.handle(body, webhookId, webhookTimestamp, webhookSignature);
-		return ResponseEntity.ok().build();
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

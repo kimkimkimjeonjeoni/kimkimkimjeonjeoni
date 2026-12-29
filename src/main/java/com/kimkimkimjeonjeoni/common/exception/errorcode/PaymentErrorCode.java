@@ -20,7 +20,8 @@ public enum PaymentErrorCode implements ErrorCode {
 	PAYMENT_ALREADY_CANCELLED("PAYMENT-010", "이미 취소(환불)된 결제입니다.", 409),
 	PAYMENT_PARTIALLY_CANCELLED("PAYMENT-011", "일부 취소된 결제라 승인할 수 없습니다. 남은 금액은 자동으로 취소됩니다.", 409),
 	PAYMENT_CHECK_REQUIRED("PAYMENT-012", "결제 취소 결과를 확인하지 못했습니다. 고객센터로 문의해 주세요.", 502),
-	INVALID_WEBHOOK("PAYMENT-013", "웹훅 서명 또는 본문이 올바르지 않습니다.", 400);
+	INVALID_WEBHOOK("PAYMENT-013", "웹훅 서명 또는 본문이 올바르지 않습니다.", 400),
+	WEBHOOK_PROCESSING_FAILED("PAYMENT-014", "웹훅 처리에 실패했습니다.", 500);
 
 	private final String code;
 	private final String message;

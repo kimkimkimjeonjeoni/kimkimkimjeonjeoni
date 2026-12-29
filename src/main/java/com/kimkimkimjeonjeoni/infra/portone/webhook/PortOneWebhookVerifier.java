@@ -25,6 +25,9 @@ public class PortOneWebhookVerifier {
 
 	// 서명/시각 검증
 	public Webhook verify(String body, String webhookId, String webhookTimestamp, String webhookSignature) {
+		if (body == null) {
+			throw new BusinessException(PaymentErrorCode.INVALID_WEBHOOK);
+		}
 		try {
 			return webhookVerifier.verify(body, webhookId, webhookSignature, webhookTimestamp);
 		} catch (WebhookVerificationException e) {

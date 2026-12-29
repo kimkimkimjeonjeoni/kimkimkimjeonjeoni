@@ -90,16 +90,16 @@ public class WebhookEvent {
 		update(WebhookStatus.CHECK_REQUIRED, reason);
 	}
 
-	public void markFailed(String reason) {
-		update(WebhookStatus.FAILED, reason);
+	public static String truncateReason(String reason) {
+		return (reason != null && reason.length() > MAX_REASON_LENGTH)
+			? reason.substring(0, MAX_REASON_LENGTH) : reason;
 	}
 
 	// ============================ Helper ===============================
 
 	private void update(WebhookStatus status, String reason) {
 		this.status = status;
-		this.reason = (reason != null && reason.length() > MAX_REASON_LENGTH)
-			? reason.substring(0, MAX_REASON_LENGTH) : reason;
+		this.reason = truncateReason(reason);
 	}
 
 }
