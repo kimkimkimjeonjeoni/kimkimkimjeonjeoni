@@ -1,7 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.category.controller;
 
 import static org.hamcrest.Matchers.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -25,8 +25,10 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.category.dto.response.CategoryTreeResponse;
+import com.kimkimkimjeonjeoni.domain.category.dto.response.PopularCategoryResponse;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.service.CategoryService;
+import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
 
 // 실제 SecurityConfig 와 GlobalExceptionHandler 를 함께 띄워 상태 코드와 공통 응답 형식을 확인한다
 @WebMvcTest(controllers = {CategoryController.class, AdminCategoryController.class})
@@ -48,6 +50,9 @@ class CategoryControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private PopularCategoryService popularCategoryService;
 
 	@Test
 	@DisplayName("카테고리 트리를 공통 응답 형식으로 반환한다")
@@ -165,5 +170,19 @@ class CategoryControllerTest {
 		mockMvc.perform(get("/admin/categories/1/unknown").with(user("admin").roles("ADMIN", "SUPER")))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value("COMMON-002"));
+	}
+
+	@Test
+	@DisplayName("비로그인 사용자도 인기 카테고리를 순위대로 조회할 수 있다")
+	void findPopularCategoryList_withoutLogin_returnsRanking() throws Exception {
+		given(popularCategoryService.findPopularCategoryList()).willReturn(
+			List.of(PopularCategoryResponse.of(1, Category.create("반소매 티셔츠", null, 0)),
+				PopularCategoryResponse.of(2, Category.create("데님 팬츠", null, 0))));
+
+		mockMvc.perform(get("/customer/categories/popular"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.data[0].rank").value(1))
+			.andExpect(jsonPath("$.data[0].name").value("반소매 티셔츠"))
+			.andExpect(jsonPath("$.data[1].name").value("데님 팬츠"));
 	}
 }
