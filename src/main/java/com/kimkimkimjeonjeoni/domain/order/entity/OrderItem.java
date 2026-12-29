@@ -29,12 +29,13 @@ import lombok.NoArgsConstructor;
 @Getter
 @Table(name = "order_items", indexes = {
 	@Index(name = "idx_oi_order_id", columnList = "order_id"),
-	@Index(name = "idx_oi_brand_id", columnList = "brand_id")
+	@Index(name = "idx_oi_brand_id", columnList = "brand_id"),
+	@Index(name = "idx_oi_status_delivered", columnList = "status, delivered_at")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OrderItem {
 
-	private static final int RETURN_PERIOD_DAYS = 7;
+	public static final int RETURN_PERIOD_DAYS = 7;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -116,17 +117,26 @@ public class OrderItem {
 		return status.canTransitionTo(OrderItemStatus.CONFIRMED);
 	}
 
+	public boolean isAutoConfirmable(LocalDateTime deadline) {
+		return isConfirmable() && deliveredAt != null && deliveredAt.isBefore(deadline);
+	}
+
 	public boolean isReturnable() {
 		return status.canTransitionTo(OrderItemStatus.RETURNED)
 			&& deliveredAt != null
 			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
 	}
 
+	// 주문 상품 구매 확정 (배송 완료, 이후 반품 불가)
+	public void confirm(LocalDateTime now) {
+		validateTransition(OrderItemStatus.CONFIRMED);
+		this.status = OrderItemStatus.CONFIRMED;
+		this.confirmedAt = now;
+	}
+
 	// 주문 상품 취소
 	public void markCancelled() {
-		if (!isCancellable()) {
-			throw new BusinessException(OrderErrorCode.INVALID_ORDER_STATUS);
-		}
+		validateTransition(OrderItemStatus.CANCELLED);
 		this.status = OrderItemStatus.CANCELLED;
 	}
 
@@ -141,6 +151,12 @@ public class OrderItem {
 		}
 		if (sellerDiscountAmount < 0 || platformDiscountAmount < 0 || getDiscountAmount() > getProductAmount()) {
 			throw new BusinessException(OrderErrorCode.INVALID_ORDER_AMOUNT);
+		}
+	}
+
+	private void validateTransition(OrderItemStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
 		}
 	}
 }
