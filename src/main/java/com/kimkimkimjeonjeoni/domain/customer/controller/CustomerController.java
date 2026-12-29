@@ -15,8 +15,10 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGradeGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.customer.service.GradeService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class CustomerController {
 
 	// 속성
 	private final CustomerService customerService;
+	private final GradeService gradeService;
 
 	// 생성자
 
@@ -80,6 +83,16 @@ public class CustomerController {
 		customerService.removeCustomer(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
+	// 내 등급, 구매 실적, 이번 달 등급 쿠폰
+	@GetMapping("/grade")
+	public ResponseEntity<ApiResponse<CustomerGradeGetResponse>> findCustomerGrade(
+		@AuthenticationPrincipal
+		AuthUser authUser) {
+		CustomerGradeGetResponse response = gradeService.findCustomerGrade(authUser);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
 }

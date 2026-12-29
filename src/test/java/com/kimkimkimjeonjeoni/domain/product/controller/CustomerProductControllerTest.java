@@ -35,6 +35,7 @@ import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = CustomerProductController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -55,6 +56,7 @@ class CustomerProductControllerTest {
 	private AdminRepository adminRepository;
 
 	@MockitoBean
+	private SellerRepository sellerRepository;
 	private PopularCategoryService popularCategoryService;
 
 	@Test

@@ -17,6 +17,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtAuthFilter;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +31,8 @@ public class SecurityConfig {
 
 	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
 	public static final String[] AUTH_WHITELIST = {
-		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/logout",
+		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/reissue",
+		"/seller/auth/logout",
 		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue", "/customer/auth/logout",
 		"/admin/auth/login", "/admin/auth/reissue", "/admin/auth/logout",
 		"/ws/**", "/error"
@@ -42,12 +44,16 @@ public class SecurityConfig {
 		"/customer/products/*/reviews",
 		"/time-sales/current", "/coupon-events",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
+		"/customer/categories", "/customer/brands", "/customer/brands/*",
+		// 등급 정책 목록
+		"/customer/grades",
 		"/customer/categories", "/customer/categories/popular", "/customer/brands", "/customer/brands/*"
 	};
 
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
 	private final AdminRepository adminRepository;
+	private final SellerRepository sellerRepository;
 
 	@Bean
 	public PasswordEncoder passwordEncoder() {
@@ -61,7 +67,7 @@ public class SecurityConfig {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository),
+			.addFilterBefore(new JwtAuthFilter(jwtUtil, securityErrorResponder, adminRepository, sellerRepository),
 				SecurityContextHolderAwareRequestFilter.class)
 			.exceptionHandling(exception -> exception
 				// 토큰 없이 보호된 URL에 접근: 401
@@ -78,7 +84,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(AUTH_WHITELIST)
 				.permitAll()
-				// 검색, 상품, 카테고리, 브랜드, 리뷰 조회는 비로그인도 가능 (GET만 허용)
+				// 검색, 상품, 카테고리, 브랜드, 리뷰, 등급 정책 조회는 비로그인도 가능 (GET만 허용)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
