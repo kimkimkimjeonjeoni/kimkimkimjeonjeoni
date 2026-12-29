@@ -33,9 +33,8 @@ import lombok.RequiredArgsConstructor;
  * <p> 2. 해당 채팅방에 소속된 인원인지
  * <br> - CUSTOMER: 본인의 문의 방 / ADMIN : 배정된 문의 방
  *
- * <p> 도메인 규칙이므로 도메인 패키지에 따로 배치
- * <br> common -> domain 의존성도 제거
- * <br> 종료된 방이라 메시지를 보낼 수 없다 등의 비즈니스 규칙은 서비스에서 검증
+ * <p> 도메인 규칙이므로 도메인 패키지에 따로 배치 (common -> domain 의존성 제거)
+ * <p> 인가 인터셉터의 경우 현재 SUBSCRIBE만 검증. SEND의 경우 서비스에서 검증 (불필요한 조회 쿼리 2번 방지)
  */
 @Component
 @RequiredArgsConstructor
@@ -43,7 +42,7 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 
 	// STOMP 허용 목록 중 문의 인가에 사용되는 목록 추출
 	private static final Set<StompAllowedRequest> CONVERSATION_REQUESTS = EnumSet
-		.of(StompAllowedRequest.SUBSCRIBE_CONVERSATION, StompAllowedRequest.SEND_CONVERSATION_MESSAGE);
+		.of(StompAllowedRequest.SUBSCRIBE_CONVERSATION);
 
 	private final ConversationRepository conversationRepository;
 
@@ -73,7 +72,7 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 		return message;
 	}
 
-	// 인가가 필요한 문의 요청 찾기 (채팅방 Sub, Send)
+	// 인가가 필요한 문의 요청 찾기 (채팅방 SUB)
 	private Optional<StompAllowedRequest> findConversationRequest(StompHeaderAccessor accessor) {
 		return CONVERSATION_REQUESTS.stream()
 			.filter(
