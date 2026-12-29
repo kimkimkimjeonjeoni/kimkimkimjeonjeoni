@@ -5,6 +5,7 @@ import { Btn, Empty, Form, Loaded, Photo, useToast } from '../../components/ui'
 import { phone } from '../../lib/fields'
 import { discount, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
+import { completePath, requestPayment } from '../../lib/payment'
 
 export default function Checkout() {
   const [params] = useSearchParams()
@@ -43,14 +44,26 @@ export default function Checkout() {
     const body = { ...applied, expectedPaymentAmount: preview.data.paymentAmount, ...delivery }
     const content = JSON.stringify(body)
     if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID() }
+    let created
     try {
-      const created = await customerApi.post('/customer/orders', body, { 'Idempotency-Key': attempt.current.id })
-      toast('주문을 접수했어요.')
-      navigate(`/my/orders/${created.orderId}`, { replace: true })
+      created = await customerApi.post('/customer/orders', body, { 'Idempotency-Key': attempt.current.id })
     } catch (e) {
       if (e.status === 409) preview.reload()
       throw e
     }
+
+    // 결제창을 닫거나 실패해도 주문은 결제 대기로 남는다.
+    // 같은 내용으로 다시 누르면 같은 키로 같은 주문을 돌려받아 같은 결제를 다시 시도한다
+    const result = await requestPayment(created, {
+      fullName: delivery.receiverName || preview.data.delivery?.receiverName,
+      phoneNumber: (delivery.receiverPhone || preview.data.delivery?.receiverPhone || '').replaceAll('-', ''),
+      email: preview.data.email,
+    })
+    if (result?.code) {
+      toast('결제가 완료되지 않았어요.')
+      throw new Error(result.message || '결제를 완료하지 못했어요. 다시 시도해 주세요.')
+    }
+    navigate(`${completePath(created.orderId)}&paymentId=${encodeURIComponent(result.paymentId)}`, { replace: true })
   }
 
   const dirty = JSON.stringify(selection) !== JSON.stringify(applied)
