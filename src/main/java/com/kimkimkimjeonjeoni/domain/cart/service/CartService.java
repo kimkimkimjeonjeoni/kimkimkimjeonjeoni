@@ -126,7 +126,7 @@ public class CartService {
 				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller), discountAmount);
 			})
 			.toList();
-		return CartResponse.from(items);
+		return CartResponse.from(items, hasCouponConflict(items, customerCoupons));
 	}
 
 	// 수량 변경
@@ -281,5 +281,13 @@ public class CartService {
 		}
 		cartRepository.findByCustomerId(customerId)
 			.ifPresent(cart -> cartItemRepository.deleteAllByCartIdAndIdIn(cart.getId(), cartItemIds));
+	}
+
+	private boolean hasCouponConflict(List<CartItemDetailResponse> items, Map<Long, CustomerCoupon> customerCoupons) {
+		List<Coupon> coupons = items.stream()
+			.filter(item -> item.getDiscountAmount() > 0)
+			.map(item -> customerCoupons.get(item.getMemberCouponId()).getCoupon())
+			.toList();
+		return coupons.size() > 1 && coupons.stream().anyMatch(coupon -> !coupon.isStackable());
 	}
 }
