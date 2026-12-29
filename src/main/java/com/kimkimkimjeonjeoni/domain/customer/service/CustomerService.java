@@ -10,9 +10,11 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerAddressUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerAddressUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
@@ -108,11 +110,29 @@ public class CustomerService {
 
 	}
 
+	// 회원 배송지 변경
+	@Transactional
+	public CustomerAddressUpdateResponse updateAddress(AuthUser authUser, CustomerAddressUpdateRequest request) {
+
+		// 1. 존재하는 id인지
+		Customer customer = findActiveCustomer(authUser.getId());
+
+		// 2. 배송지 변경 및 저장
+		customer.updateAddress(request.getAddress());
+
+		// 3. dto 변환
+		CustomerAddressUpdateResponse response = CustomerAddressUpdateResponse.from(customer);
+
+		return response;
+
+	}
+
 	// 주문용 회원 정보 조회
 	public CustomerOrderInfo findCustomerOrderInfo(Long customerId) {
 		return CustomerOrderInfo.from(findActiveCustomer(customerId));
 	}
 
+	// 회원 검증
 	private Customer findActiveCustomer(Long customerId) {
 		return customerRepository.findByIdAndDeletedAtIsNull(customerId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));

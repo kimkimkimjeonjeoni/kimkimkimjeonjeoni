@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerAddressUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerAddressUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGradeGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
@@ -83,6 +85,20 @@ public class CustomerController {
 		customerService.removeCustomer(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok());
+	}
+
+	// 배송지 변경
+	@PatchMapping("/address")
+	public ResponseEntity<ApiResponse<CustomerAddressUpdateResponse>> updateAddress(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CustomerAddressUpdateRequest request) {
+
+		CustomerAddressUpdateResponse response = customerService.updateAddress(authUser, request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
 
 	// 내 등급, 구매 실적, 이번 달 등급 쿠폰
