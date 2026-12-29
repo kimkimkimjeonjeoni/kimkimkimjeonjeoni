@@ -1,14 +1,14 @@
 package com.kimkimkimjeonjeoni.domain.order.facade;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,7 +129,7 @@ class SellerOrderItemStatusUpdateTest {
 			orderService.findOrderForUpdate(orderId);
 			CompletableFuture<SellerOrderItemStatusUpdateResponse> future = CompletableFuture.supplyAsync(
 				() -> update(OrderItemStatus.DELIVERED), executor);
-			assertThatThrownBy(() -> future.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+			awaitOrderLockWaiting();
 			setItemStatus(OrderItemStatus.CONFIRMED);
 			return future;
 		});
@@ -137,6 +137,14 @@ class SellerOrderItemStatusUpdateTest {
 		assertThatThrownBy(waiting::join).cause()
 			.extracting("errorCode").isEqualTo(OrderErrorCode.INVALID_ORDER_ITEM_STATUS);
 		assertThat(findItemStatus()).isEqualTo(OrderItemStatus.CONFIRMED.name());
+	}
+
+	private void awaitOrderLockWaiting() {
+		await().atMost(Duration.ofSeconds(5)).until(() -> jdbcTemplate.queryForObject("""
+			select count(*) from information_schema.processlist
+			where id <> connection_id() and db = database() and command <> 'Sleep' and time >= 1
+				and info like '%from orders %for update%'
+			""", Integer.class) == 1);
 	}
 
 	private SellerOrderItemStatusUpdateResponse update(OrderItemStatus status) {

@@ -60,7 +60,7 @@ public class SellerOrderFacade {
 	public SellerOrderItemStatusUpdateResponse updateOrderItemStatus(Long sellerId, Long orderItemId,
 		SellerOrderItemStatusUpdateRequest request) {
 
-		// 1. 브랸드 + 주문 조회
+		// 1. 브랜드 + 주문 조회
 		Long brandId = brandService.findBrandId(sellerId);
 		Long orderId = orderService.findOrderIdOfSellerItem(brandId, orderItemId);
 
