@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -82,14 +83,19 @@ public class CustomerCouponService {
 	public CouponIssueResponse issueCoupon(Long customerId, Long couponId) {
 		LocalDateTime now = LocalDateTime.now();
 
-		CouponEvent couponEvent = couponEventRepository.findByCouponId(couponId)
-			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_EVENT_NOT_FOUND));
-		if (now.isBefore(couponEvent.getOpenAt())) {
+		// 선착순 이벤트가 있으면 오픈 시각을 먼저 본다 (오픈 전 요청은 락을 잡지 않고 바로 돌려보낸다)
+		Optional<CouponEvent> couponEvent = couponEventRepository.findByCouponId(couponId);
+		if (couponEvent.isPresent() && now.isBefore(couponEvent.get().getOpenAt())) {
 			throw new BusinessException(CouponErrorCode.COUPON_EVENT_NOT_OPENED);
 		}
 
 		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+
+		// 플랫폼 쿠폰은 선착순 이벤트로만 받을 수 있고, 셀러 쿠폰은 이벤트 없이 브랜드 쿠폰 목록에서 받는다
+		if (coupon.isPlatformCoupon() && couponEvent.isEmpty()) {
+			throw new BusinessException(CouponErrorCode.COUPON_EVENT_NOT_FOUND);
+		}
 
 		// 락을 기다리는 동안 시간이 지났을 수 있어서 락을 얻은 뒤 시각으로 다시 검증한다
 		LocalDateTime issuedAt = LocalDateTime.now();

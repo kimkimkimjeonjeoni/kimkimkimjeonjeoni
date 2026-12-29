@@ -103,6 +103,36 @@ class CustomerCouponServiceTest {
 			CouponErrorCode.COUPON_ALREADY_ISSUED);
 	}
 
+	@Test
+	@DisplayName("셀러 쿠폰은 선착순 이벤트 없이 발급된다")
+	void issueCoupon_sellerCouponWithoutEvent() {
+		LocalDateTime now = LocalDateTime.now();
+		Long couponId = saveCoupon(CouponIssueType.SELLER, 1L, null, now.minusDays(1), now.plusDays(1));
+
+		customerCouponService.issueCoupon(1L, couponId);
+
+		assertThat(couponRepository.findById(couponId).orElseThrow().getIssuedQuantity()).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("플랫폼 쿠폰은 선착순 이벤트가 없으면 발급할 수 없다")
+	void issueCoupon_platformCouponWithoutEvent() {
+		LocalDateTime now = LocalDateTime.now();
+		Long couponId = saveCoupon(CouponIssueType.PLATFORM, null, 1L, now.minusDays(1), now.plusDays(1));
+
+		assertErrorCode(() -> customerCouponService.issueCoupon(1L, couponId),
+			CouponErrorCode.COUPON_EVENT_NOT_FOUND);
+	}
+
+	private Long saveCoupon(CouponIssueType issueType, Long brandId, Long adminId, LocalDateTime issueStartAt,
+		LocalDateTime issueEndAt) {
+		Coupon coupon = couponRepository.save(Coupon.create(issueType, brandId, adminId, "이벤트 없는 테스트 쿠폰",
+			CouponDiscountType.AMOUNT, BigDecimal.valueOf(1000), null, null, 10, issueStartAt, issueEndAt,
+			issueStartAt, issueEndAt.plusDays(7), false));
+		createdCouponIds.add(coupon.getId());
+		return coupon.getId();
+	}
+
 	private Long saveCouponWithEvent(int totalQuantity, LocalDateTime issueStartAt, LocalDateTime issueEndAt,
 		LocalDateTime openAt) {
 		Coupon coupon = couponRepository.save(Coupon.create(CouponIssueType.PLATFORM, null, 1L, "경계값 테스트 쿠폰",
