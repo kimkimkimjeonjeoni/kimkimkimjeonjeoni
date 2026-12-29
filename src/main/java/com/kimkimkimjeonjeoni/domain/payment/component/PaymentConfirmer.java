@@ -1,0 +1,50 @@
+package com.kimkimkimjeonjeoni.domain.payment.component;
+
+import org.springframework.stereotype.Component;
+
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
+import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGateway;
+import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayCancelInfo;
+import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayInfo;
+import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentConfirmResult;
+import com.kimkimkimjeonjeoni.domain.payment.processor.PaymentProcessor;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class PaymentConfirmer {
+	private final PaymentGateway paymentGateway;
+	private final PaymentProcessor paymentProcessor;
+
+	public PaymentConfirmResult confirm(String portonePaymentId) {
+
+		// 1. PortOne 결제 조회
+		PaymentGatewayInfo portonePayment = paymentGateway.findPayment(portonePaymentId);
+
+		// 2.  결제 처리 (잠금 + 검증 + 승인)
+		PaymentConfirmResult result = paymentProcessor.confirm(portonePaymentId, portonePayment);
+
+		// 3. 돈이 나갔는데 승인할 수 없는 경우 -> PortOne 전액 취소
+		if (result.isCancelRequired()) {
+			cancel(portonePaymentId, result);
+		}
+		return result;
+	}
+
+	private void cancel(String portonePaymentId, PaymentConfirmResult result) {
+		PaymentGatewayCancelInfo cancelInfo = paymentGateway.cancelPayment(portonePaymentId,
+			result.getCancelAmount(), result.getCancelAmount(), result.getCancelReason(),
+			"confirm-cancel-" + portonePaymentId);
+
+		if (!cancelInfo.isAccepted()) {
+			log.error("PortOne 자동 취소 미확인, 수동 확인 필요: portonePaymentId={}, amount={}, status={}, reason={}",
+				portonePaymentId, result.getCancelAmount(), cancelInfo.getStatus(), result.getCancelReason());
+			throw new BusinessException(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+		}
+		// TODO: refund 기록
+	}
+}
