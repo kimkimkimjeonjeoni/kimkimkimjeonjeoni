@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -65,6 +66,18 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 		Long customerId,
 		@Param("customerCouponIds")
 		Collection<Long> customerCouponIds);
+
+	// 유효기간이 지난 미사용 쿠폰을 한 번에 만료 처리 (영속성 컨텍스트와 어긋나지 않게 실행 후 비운다)
+	@Modifying(clearAutomatically = true)
+	@Query("update CustomerCoupon cc set cc.status = :expired where cc.status = :unused and cc.expiresAt < :now")
+
+	int expireAll(
+		@Param("unused")
+		CustomerCouponStatus unused,
+		@Param("expired")
+		CustomerCouponStatus expired,
+		@Param("now")
+		LocalDateTime now);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("""

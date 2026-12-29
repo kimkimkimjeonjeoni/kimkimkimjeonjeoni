@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.coupon.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -11,14 +12,19 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponCreateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponEventCreateRequest;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponStatusUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.request.CouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventCreateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponEventListResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponListResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponStatusUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.coupon.dto.response.CouponUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CouponEvent;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponEventRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CouponRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
@@ -56,10 +62,50 @@ public class CouponService {
 			CouponListResponse::from);
 	}
 
+	// 플랫폼 쿠폰 수정 (보낸 필드만 바꾼다)
+	// 선착순 발급과 같은 쿠폰 행을 바꾸므로 발급과 같은 락으로 잠근다. 잠그지 않으면 발급 중에 읽은
+	// 발급 수량으로 덮어써서 발급 수량이 줄어들 수 있다
+	@Transactional
+	public CouponUpdateResponse updatePlatformCoupon(Long couponId, CouponUpdateRequest request) {
+		Coupon coupon = findPlatformCouponForUpdate(couponId);
+
+		CouponDiscountType discountType = valueOrDefault(request.getDiscountType(), coupon.getDiscountType());
+		BigDecimal discountValue = valueOrDefault(request.getDiscountValue(), coupon.getDiscountValue());
+		LocalDateTime issueStartAt = valueOrDefault(request.getIssueStartAt(), coupon.getIssueStartAt());
+		LocalDateTime issueEndAt = valueOrDefault(request.getIssueEndAt(), coupon.getIssueEndAt());
+		LocalDateTime validStartAt = valueOrDefault(request.getValidStartAt(), coupon.getValidStartAt());
+		LocalDateTime validEndAt = valueOrDefault(request.getValidEndAt(), coupon.getValidEndAt());
+		validateDiscountValue(discountType, discountValue);
+		validateCouponPeriod(issueStartAt, issueEndAt, validStartAt, validEndAt);
+		// 등록된 선착순 이벤트가 있으면, 오픈 시각이 바뀐 발급 기간 안에 있어야 한다
+		couponEventRepository.findByCouponId(couponId)
+			.ifPresent(event -> validateOpenAt(event.getOpenAt(), issueStartAt, issueEndAt));
+
+		coupon.update(valueOrDefault(request.getName(), coupon.getName()), discountType, discountValue,
+			valueOrDefault(request.getMaxDiscountAmount(), coupon.getMaxDiscountAmount()),
+			valueOrDefault(request.getMinOrderAmount(), coupon.getMinOrderAmount()),
+			valueOrDefault(request.getTotalQuantity(), coupon.getTotalQuantity()), issueStartAt, issueEndAt,
+			validStartAt, validEndAt, valueOrDefault(request.getStackable(), coupon.isStackable()));
+		return CouponUpdateResponse.from(coupon);
+	}
+
+	// 플랫폼 쿠폰 발급 중지 (이미 받은 쿠폰은 유효기간까지 쓸 수 있다)
+	// 발급과 동시에 들어올 수 있어서 같은 락으로 잠근다. 중지 뒤 발급 요청은 COUPON-001
+	@Transactional
+	public CouponStatusUpdateResponse updatePlatformCouponStatus(Long couponId, CouponStatusUpdateRequest request) {
+		if (request.getStatus() != CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_STATUS);
+		}
+		Coupon coupon = findPlatformCouponForUpdate(couponId);
+		coupon.stop();
+		return CouponStatusUpdateResponse.from(coupon);
+	}
+
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)
 	@Transactional
 	public CouponEventCreateResponse createCouponEvent(Long adminId, CouponEventCreateRequest request) {
-		Coupon coupon = couponRepository.findById(request.getCouponId())
+		// 쿠폰 수정과 같은 락으로 잠가서, 발급 기간을 확인하는 사이에 기간이 바뀌지 않게 한다
+		Coupon coupon = couponRepository.findByIdForUpdate(request.getCouponId())
 			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
 
 		if (coupon.getIssueType() != CouponIssueType.PLATFORM) {
@@ -68,10 +114,7 @@ public class CouponService {
 		if (couponEventRepository.existsByCouponId(coupon.getId())) {
 			throw new BusinessException(CouponErrorCode.COUPON_EVENT_ALREADY_EXISTS);
 		}
-		if (request.getOpenAt().isBefore(coupon.getIssueStartAt())
-			|| request.getOpenAt().isAfter(coupon.getIssueEndAt())) {
-			throw new BusinessException(CouponErrorCode.INVALID_COUPON_EVENT_OPEN_AT);
-		}
+		validateOpenAt(request.getOpenAt(), coupon.getIssueStartAt(), coupon.getIssueEndAt());
 
 		CouponEvent couponEvent = CouponEvent.create(coupon, request.getName(), request.getOpenAt(), adminId);
 		return CouponEventCreateResponse.from(couponEventRepository.save(couponEvent));
@@ -91,11 +134,37 @@ public class CouponService {
 
 	// 시작 < 종료, 발급 종료 ≤ 유효 종료
 	private void validateCouponPeriod(CouponCreateRequest request) {
-		if (!request.getIssueStartAt().isBefore(request.getIssueEndAt())
-			|| !request.getValidStartAt().isBefore(request.getValidEndAt())
-			|| request.getIssueEndAt().isAfter(request.getValidEndAt())) {
+		validateCouponPeriod(request.getIssueStartAt(), request.getIssueEndAt(), request.getValidStartAt(),
+			request.getValidEndAt());
+	}
+
+	private void validateCouponPeriod(LocalDateTime issueStartAt, LocalDateTime issueEndAt,
+		LocalDateTime validStartAt, LocalDateTime validEndAt) {
+		if (!issueStartAt.isBefore(issueEndAt) || !validStartAt.isBefore(validEndAt)
+			|| issueEndAt.isAfter(validEndAt)) {
 			throw new BusinessException(CouponErrorCode.INVALID_COUPON_PERIOD);
 		}
+	}
+
+	// 선착순 이벤트 오픈 시각은 쿠폰 발급 기간 안이어야 한다
+	private void validateOpenAt(LocalDateTime openAt, LocalDateTime issueStartAt, LocalDateTime issueEndAt) {
+		if (openAt.isBefore(issueStartAt) || openAt.isAfter(issueEndAt)) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_EVENT_OPEN_AT);
+		}
+	}
+
+	// 셀러 쿠폰은 관리자 API에서 없는 쿠폰으로 본다
+	private Coupon findPlatformCouponForUpdate(Long couponId) {
+		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		if (!coupon.isPlatformCoupon()) {
+			throw new BusinessException(CouponErrorCode.COUPON_NOT_FOUND);
+		}
+		return coupon;
+	}
+
+	private <T> T valueOrDefault(T value, T defaultValue) {
+		return value == null ? defaultValue : value;
 	}
 
 }

@@ -31,6 +31,9 @@ import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
+import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
@@ -54,6 +57,7 @@ class CustomerProductControllerTest {
 
 	@MockitoBean
 	private SellerRepository sellerRepository;
+	private PopularCategoryService popularCategoryService;
 
 	@Test
 	@DisplayName("정렬을 지정하지 않으면 최신순(id 내림차순)으로 조회한다")
@@ -89,15 +93,36 @@ class CustomerProductControllerTest {
 		mockMvc.perform(get("/customer/products/100").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
 			.andExpect(status().isNotFound())
 			.andExpect(jsonPath("$.code").value("PRODUCT-001"));
+		then(popularCategoryService).shouldHaveNoInteractions();
 	}
 
 	@Test
 	@DisplayName("상품 목록과 상세는 비로그인 사용자도 조회할 수 있다")
 	void findProductListAndDetail_withoutLogin_returns200() throws Exception {
+		given(customerProductService.findProduct(100L)).willReturn(createProductResponse());
 		mockMvc.perform(get("/customer/products"))
 			.andExpect(status().isOk());
 		mockMvc.perform(get("/customer/products/100"))
 			.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("상품 상세를 보면 그 상품의 카테고리를 세고, 비로그인은 IP 로, 로그인은 역할과 id 로 구분한다")
+	void findProduct_recordsCategoryView() throws Exception {
+		given(customerProductService.findProduct(100L)).willReturn(createProductResponse());
+
+		mockMvc.perform(get("/customer/products/100")).andExpect(status().isOk());
+		mockMvc.perform(get("/customer/products/100").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isOk());
+
+		then(popularCategoryService).should().createViewRecord(2L, "GUEST:127.0.0.1");
+		then(popularCategoryService).should().createViewRecord(2L, "CUSTOMER:1");
+	}
+
+	// 카테고리 id 가 2인 상품
+	private CustomerProductResponse createProductResponse() {
+		return CustomerProductResponse.from(
+			Product.create(1L, 10L, 2L, "반소매 티셔츠", 10_000L, "설명", 5, "thumb.png"));
 	}
 
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다

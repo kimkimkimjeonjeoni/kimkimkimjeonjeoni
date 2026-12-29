@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.common.util.VisitorKeyUtil;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.PopularKeywordResponse;
@@ -81,15 +82,8 @@ public class ProductSearchController {
 	private void createSearchRecord(ProductSearchRequest request, PageResponse<CustomerProductResponse> response,
 		AuthUser authUser, HttpServletRequest httpRequest) {
 		if (response.getTotalElements() > 0) {
-			popularKeywordService.createSearchRecord(request.getKeyword(), createSearcher(authUser, httpRequest));
+			popularKeywordService.createSearchRecord(request.getKeyword(),
+				VisitorKeyUtil.createVisitorKey(authUser, httpRequest));
 		}
-	}
-
-	// 로그인한 사용자는 역할과 id 로, 비로그인 사용자는 IP 로 구분한다 (id 는 역할마다 따로 매겨져 겹칠 수 있다)
-	private String createSearcher(AuthUser authUser, HttpServletRequest httpRequest) {
-		if (authUser == null) {
-			return "GUEST:" + httpRequest.getRemoteAddr();
-		}
-		return authUser.getUserRole() + ":" + authUser.getId();
 	}
 }
