@@ -1,12 +1,16 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
+import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
@@ -52,6 +56,16 @@ public class ConversationService {
 
 		validateParticipant(conversation, userId, sender);
 		return ConversationDetailResponse.from(conversation);
+	}
+
+	/** 고객 문의 목록 조회 (커서 기반) */
+	public SliceResponse<ConversationSummaryResponse> findCustomerConversationList(Long customerId, Long before,
+		int size) {
+		Slice<Conversation> slice = conversationRepository.findCustomerConversationList(
+			customerId, before, PageRequest.of(0, size));
+
+		return SliceResponse.from(slice.map((conversation) -> ConversationSummaryResponse.of(conversation,
+			conversation.hasUnread(SenderType.CUSTOMER))));
 	}
 
 	/**
