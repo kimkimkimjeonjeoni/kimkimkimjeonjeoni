@@ -2,12 +2,17 @@ package com.kimkimkimjeonjeoni.infra.portone.webhook.service;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.infra.portone.dto.WebhookEventListResponse;
 import com.kimkimkimjeonjeoni.infra.portone.webhook.entity.WebhookEvent;
+import com.kimkimkimjeonjeoni.infra.portone.webhook.entity.WebhookStatus;
 import com.kimkimkimjeonjeoni.infra.portone.webhook.repository.WebhookEventRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -18,6 +23,7 @@ import lombok.RequiredArgsConstructor;
  */
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class WebhookEventService {
 
 	private final WebhookEventRepository webhookEventRepository;
@@ -34,6 +40,13 @@ public class WebhookEventService {
 		WebhookEvent saved = webhookEventRepository.saveAndFlush(
 			WebhookEvent.create(webhookId, type, portonePaymentId, payload));
 		return Optional.of(saved.getId());
+	}
+
+	// 기능 : 확인 필요한 이벤트 조회 (관리자)
+	public PageResponse<WebhookEventListResponse> findWebhookEventList(WebhookStatus status, Pageable pageable) {
+		Set<WebhookStatus> statuses = (status == null) ? WebhookStatus.NEEDS_ATTENTION : Set.of(status);
+		return PageResponse.from(webhookEventRepository.findByStatusIn(statuses, pageable),
+			WebhookEventListResponse::from);
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)

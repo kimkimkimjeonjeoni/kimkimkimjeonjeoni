@@ -98,7 +98,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PATCH, "/admin/customers/*/status")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**",
+					"/admin/webhook-events/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.infra.portone.controller;
+package com.kimkimkimjeonjeoni.infra.portone.webhook.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
