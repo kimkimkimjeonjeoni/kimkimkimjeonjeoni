@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { Btn, Form, Loaded, Modal, Pager, Photo, Status, Tabs, useAction, useToast } from '../../components/ui'
+import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, Status, Tabs, useToast } from '../../components/ui'
 import { dateTime, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 import { Amounts } from './Checkout'
@@ -49,11 +49,39 @@ export function Orders() {
   )
 }
 
+// 주문 상품 배송 단계 (취소·반품은 단계 대신 상태 표시만)
+const STEPS = [['ORDERED', '주문 접수'], ['PREPARING', '배송 준비'], ['DELIVERING', '배송 중'], ['DELIVERED', '배송 완료'], ['CONFIRMED', '구매 확정']]
+
+function ItemSteps({ status }) {
+  const found = STEPS.findIndex(([value]) => value === status)
+  if (found < 0) return null
+  // 구매 확정은 마지막 단계까지 끝난 상태라 모두 완료로 보여 준다
+  const current = status === 'CONFIRMED' ? STEPS.length : found
+  return (
+    <ol className="steps" aria-label={`배송 단계: ${STEPS[Math.min(found, STEPS.length - 1)][1]}`}>
+      {STEPS.map(([value, label], index) => (
+        <li key={value} className={index < current ? 'done' : index === current ? 'current' : ''} aria-current={index === current ? 'step' : undefined}>
+          <span className="seg" aria-hidden="true" />
+          <span>{label}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+// 결제 대기 주문이 자동으로 취소되는 시각 (주문 후 30분, 서버의 만료 시간과 같음)
+const PAYMENT_DEADLINE_MINUTES = 30
+const paymentDeadline = (orderedAt) => {
+  const deadline = new Date(orderedAt)
+  deadline.setMinutes(deadline.getMinutes() + PAYMENT_DEADLINE_MINUTES)
+  return deadline.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 export function OrderDetail() {
   const { id } = useParams()
   const order = useLoad(() => customerApi.get(`/customer/orders/${id}`), [id])
   const [reviewing, setReviewing] = useState(null)
-  const [run, busy] = useAction()
+  const [confirming, setConfirming] = useState(null)
   const toast = useToast()
   return (
     <Loaded state={order}>
@@ -62,7 +90,8 @@ export function OrderDetail() {
           <div className="stack">
             <div className="row"><h1>주문 상세</h1><Status value={o.status} /></div>
             <p className="muted">{o.orderNumber}, {dateTime(o.orderedAt)}</p>
-            {o.status === 'PENDING_PAYMENT' && <p className="note">주문이 접수됐어요. 온라인 결제는 준비 중이라 결제 대기 상태로 남아 있어요.</p>}
+            {o.status === 'PENDING_PAYMENT' && <p className="note">결제가 완료되지 않은 주문이에요. {paymentDeadline(o.orderedAt)}까지 결제하지 않으면 자동으로 취소돼요.</p>}
+            {o.status === 'CANCELLED' && <p className="note">결제 시간이 지나 자동으로 취소된 주문이에요.</p>}
           </div>
           <section>
             <h2>주문 상품</h2>
@@ -73,9 +102,11 @@ export function OrderDetail() {
                   <p className="small muted">{i.product.brandName}</p>
                   <Link to={`/products/${i.product.productId}`}>{i.product.productName}</Link>
                   <p>{won(i.paymentAmount)} <span className="muted">({i.quantity}개)</span></p>
+                  {/* 결제 전 주문은 아직 배송 단계가 없다 */}
+                  {o.paidAt && <ItemSteps status={i.status} />}
                 </div>
                 <Status value={i.status} />
-                {i.confirmable && <Btn kind="mini" disabled={busy} onClick={async () => (await run(() => customerApi.patch(`/customer/orders/${id}/items/${i.orderItemId}/confirm`), '구매를 확정했어요.')) && order.reload()}>구매 확정</Btn>}
+                {i.confirmable && <Btn kind="mini" onClick={() => setConfirming(i)}>구매 확정</Btn>}
                 {i.status === 'CONFIRMED' && <Btn kind="plain mini" onClick={() => setReviewing(i)}>리뷰 쓰기</Btn>}
               </div>
             ))}
@@ -100,6 +131,20 @@ export function OrderDetail() {
             </div>
           </section>
           <Link to={`/my/inquiry?orderId=${id}`}>이 주문 문의하기</Link>
+          {confirming && (
+            <Confirm
+              title="구매 확정"
+              action="구매 확정"
+              onClose={() => setConfirming(null)}
+              onConfirm={async () => {
+                await customerApi.patch(`/customer/orders/${id}/items/${confirming.orderItemId}/confirm`)
+                toast('구매를 확정했어요.')
+                order.reload()
+              }}
+            >
+              {confirming.product.productName} 구매를 확정할까요? 확정한 뒤에는 반품할 수 없어요.
+            </Confirm>
+          )}
           {reviewing && (
             <Modal title={`${reviewing.product.productName} 리뷰`} onClose={() => setReviewing(null)}>
               <Form
