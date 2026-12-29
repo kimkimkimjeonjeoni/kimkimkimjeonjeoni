@@ -105,6 +105,18 @@ public class Payment {
 		this.status = PaymentStatus.FAILED;
 	}
 
+	// 결제 환불
+	public void cancel(long amount) {
+		if (amount <= 0 || cancelledAmount + amount > this.amount) {
+			throw new BusinessException(PaymentErrorCode.INVALID_PAYMENT_AMOUNT);
+		}
+		PaymentStatus next = (cancelledAmount + amount == this.amount)
+			? PaymentStatus.CANCELLED : PaymentStatus.PARTIALLY_CANCELLED;
+		validateTransition(next);
+		this.cancelledAmount += amount;
+		this.status = next;
+	}
+
 	// ================================== Helper ====================================
 
 	private void validate() {
