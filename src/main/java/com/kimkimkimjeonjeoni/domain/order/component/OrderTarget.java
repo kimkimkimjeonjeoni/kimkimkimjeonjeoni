@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -18,9 +19,22 @@ public class OrderTarget {
 	private final List<CartItemInfo> cartItems;
 	private final Map<Long, ProductOrderInfo> products;
 	private final List<Long> excludedCartItemIds;
+	private final Map<Long, TimeSaleOrderInfo> timeSales;
+
+	public static OrderTarget of(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
+		List<Long> excludedCartItemIds, Map<Long, TimeSaleOrderInfo> timeSales) {
+		return new OrderTarget(cartItems, products, excludedCartItemIds, Map.copyOf(timeSales));
+	}
 
 	public static OrderTarget of(List<CartItemInfo> cartItems, Map<Long, ProductOrderInfo> products,
 		List<Long> excludedCartItemIds) {
-		return new OrderTarget(cartItems, products, excludedCartItemIds);
+		return of(cartItems, products, excludedCartItemIds, Map.of());
 	}
+
+	// 상품이 타임세일 중이면 타임세일 상품 ID, 아니면 null
+	public Long getTimeSaleProductId(Long productId) {
+		TimeSaleOrderInfo timeSale = timeSales.get(productId);
+		return timeSale == null ? null : timeSale.getTimeSaleProductId();
+	}
+
 }

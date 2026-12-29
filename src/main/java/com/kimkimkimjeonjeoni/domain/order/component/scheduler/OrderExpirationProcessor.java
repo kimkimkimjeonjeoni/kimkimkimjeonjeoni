@@ -9,6 +9,7 @@ import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
 import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleStockService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,6 +20,7 @@ public class OrderExpirationProcessor {
 	private final OrderService orderService;
 	private final ProductStockService productStockService;
 	private final OrderCouponService couponService;
+	private final TimeSaleStockService timeSaleStockService;
 
 	@Transactional
 	public void expire(Long orderId) {
@@ -38,7 +40,10 @@ public class OrderExpirationProcessor {
 		// 3. 재고 복구
 		productStockService.restoreStockList(orderService.findStockQuantities(orderId));
 
-		// 4. 쿠폰 복구
+		// 4. 타임세일 한정 수량 복구
+		timeSaleStockService.restoreList(orderService.findTimeSaleQuantities(orderId));
+
+		// 5. 쿠폰 복구
 		couponService.restoreCouponList(order.getCustomerId(), orderId);
 	}
 }

@@ -42,6 +42,7 @@ import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
 import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleStockService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -57,6 +58,7 @@ public class OrderFacade {
 	private final OrderCouponService couponService;
 	private final CartService cartService;
 	private final CustomerService customerService;
+	private final TimeSaleStockService timeSaleStockService;
 	private final OrderTargetLoader orderTargetLoader;
 	private final OrderCouponResolver orderCouponResolver;
 	private final OrderCalculator orderCalculator;
@@ -100,10 +102,13 @@ public class OrderFacade {
 		// 7. 재고 차감
 		productStockService.decreaseStockList(toStockQuantities(calculation.getItems()));
 
-		// 8. 쿠폰 사용 처리
+		// 8. 타임세일 한정 수량 차감
+		timeSaleStockService.deductList(toTimeSaleQuantities(calculation.getItems()));
+
+		// 9. 쿠폰 사용 처리
 		couponService.useCouponList(customerId, coupons.getCouponIds(), order.getId());
 
-		// 9. 결제 생성
+		// 10. 결제 생성
 		Payment payment = paymentService.createPayment(order.getId(), order.getPaymentAmount());
 
 		return OrderCreateResponse.of(order, payment);
@@ -216,5 +221,13 @@ public class OrderFacade {
 		}
 
 		return DeliveryInfoSnapshot.of(receiverName, receiverPhone, deliveryAddress, request.getDeliveryRequest());
+	}
+
+	// 타임세일 상품별 수량 : Map<타임세일 상품 ID, 수량>
+	private Map<Long, Integer> toTimeSaleQuantities(List<OrderItemCalculation> items) {
+		return items.stream()
+			.filter(item -> item.getTimeSaleProductId() != null)
+			.collect(Collectors.toMap(OrderItemCalculation::getTimeSaleProductId, OrderItemCalculation::getQuantity,
+				Math::addExact));
 	}
 }
