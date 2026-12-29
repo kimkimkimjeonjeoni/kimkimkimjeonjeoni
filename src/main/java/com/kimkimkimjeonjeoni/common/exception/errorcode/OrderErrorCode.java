@@ -23,7 +23,9 @@ public enum OrderErrorCode implements ErrorCode {
 	IDEMPOTENCY_KEY_REUSED("ORDER-015", "이미 다른 주문에 사용한 멱등성 키입니다. 새로운 키로 다시 주문해주세요.", 409),
 	ORDER_NOT_FOUND("ORDER-016", "주문을 찾을 수 없습니다", 404),
 	INVALID_ORDER_STATUS("ORDER-017", "처리할 수 없는 주문 상태입니다.", 409),
-	ORDER_ALREADY_PROCESSED("ORDER-018", "이미 결제되었거나 취소된 주문입니다. 주문 내역을 확인한 뒤 새로 주문해주세요.", 409);
+	ORDER_ALREADY_PROCESSED("ORDER-018", "이미 결제되었거나 취소된 주문입니다. 주문 내역을 확인한 뒤 새로 주문해주세요.", 409),
+	INVALID_ORDER_ITEM_STATUS("ORDER-019", "처리할 수 없는 주문 상품 상태입니다.", 409),
+	ORDER_ITEM_HAS_ACTIVE_CLAIM("ORDER-020", "반품 · 교환이 진행 중인 상품은 구매 확정할 수 없습니다.", 409);
 
 	private final String code;
 	private final String message;

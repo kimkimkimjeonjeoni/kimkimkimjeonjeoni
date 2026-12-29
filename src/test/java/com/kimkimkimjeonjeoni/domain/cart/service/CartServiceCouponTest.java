@@ -32,8 +32,8 @@ import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
-import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceCouponTest {
@@ -56,6 +56,9 @@ class CartServiceCouponTest {
 
 	@Mock
 	private CustomerCouponRepository customerCouponRepository;
+
+	@Mock
+	private SellerRepository sellerRepository;
 
 	@InjectMocks
 	private CartService cartService;
@@ -166,8 +169,7 @@ class CartServiceCouponTest {
 		Product product = mock(Product.class);
 		lenient().when(product.getBrandId()).thenReturn(BRAND_ID);
 		lenient().when(product.getPrice()).thenReturn(50000L);
-		given(productRepository.findByIdAndStatusAndDeletedAtIsNull(PRODUCT_ID, ProductStatus.APPROVED))
-			.willReturn(Optional.of(product));
+		given(productRepository.findApprovedProduct(PRODUCT_ID)).willReturn(Optional.of(product));
 	}
 
 	// 어제부터 내일까지 사용할 수 있는 셀러 쿠폰

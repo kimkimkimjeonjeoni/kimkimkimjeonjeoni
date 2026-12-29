@@ -29,6 +29,7 @@ import com.kimkimkimjeonjeoni.domain.category.dto.response.PopularCategoryRespon
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.service.CategoryService;
 import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 // 실제 SecurityConfig 와 GlobalExceptionHandler 를 함께 띄워 상태 코드와 공통 응답 형식을 확인한다
 @WebMvcTest(controllers = {CategoryController.class, AdminCategoryController.class})
@@ -50,6 +51,9 @@ class CategoryControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@MockitoBean
 	private PopularCategoryService popularCategoryService;

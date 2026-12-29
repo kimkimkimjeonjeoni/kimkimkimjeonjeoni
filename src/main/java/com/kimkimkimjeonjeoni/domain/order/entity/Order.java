@@ -139,6 +139,10 @@ public class Order {
 		return requestHash.equals(this.requestHash);
 	}
 
+	public boolean isPaid() {
+		return status == OrderStatus.PAID;
+	}
+
 	public boolean isPendingPayment() {
 		return status == OrderStatus.PENDING_PAYMENT;
 	}
@@ -147,6 +151,12 @@ public class Order {
 	public void markPaid() {
 		validateTransition(OrderStatus.PAID);
 		this.status = OrderStatus.PAID;
+	}
+
+	// 주문 완료
+	public void markCompleted() {
+		validateTransition(OrderStatus.COMPLETED);
+		this.status = OrderStatus.COMPLETED;
 	}
 
 	// 주문 취소

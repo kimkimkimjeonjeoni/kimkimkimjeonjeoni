@@ -28,6 +28,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.order.facade.OrderFacade;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = OrderController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -46,6 +47,9 @@ class OrderControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	private static final String BODY = "{\"cartItemIds\": [1], \"expectedPaymentAmount\": 1000}";
 
@@ -83,6 +87,29 @@ class OrderControllerTest {
 		mockMvc.perform(post("/customer/orders").with(loginAs(1L, UserRole.SELLER))
 			.header("Idempotency-Key", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON).content(BODY))
 			.andExpect(status().isForbidden());
+
+		then(orderFacade).shouldHaveNoInteractions();
+	}
+
+	@Test
+	@DisplayName("주문 목록의 페이지는 0부터 시작하고, 생략하면 첫 페이지를 조회한다")
+	void findOrderList_pageStartsFromZero() throws Exception {
+		mockMvc.perform(get("/customer/orders").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isOk());
+		mockMvc.perform(get("/customer/orders").param("page", "1").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isOk());
+
+		then(orderFacade).should()
+			.findOrderList(eq(CUSTOMER_ID), argThat(request -> request.toPageable().getOffset() == 0));
+		then(orderFacade).should()
+			.findOrderList(eq(CUSTOMER_ID), argThat(request -> request.toPageable().getOffset() == 10));
+	}
+
+	@Test
+	@DisplayName("주문 목록의 페이지가 음수이면 400을 반환한다")
+	void findOrderList_negativePage_returns400() throws Exception {
+		mockMvc.perform(get("/customer/orders").param("page", "-1").with(loginAs(CUSTOMER_ID, UserRole.CUSTOMER)))
+			.andExpect(status().isBadRequest());
 
 		then(orderFacade).shouldHaveNoInteractions();
 	}

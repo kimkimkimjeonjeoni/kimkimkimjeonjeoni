@@ -1,8 +1,10 @@
 package com.kimkimkimjeonjeoni.domain.order.facade;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -12,7 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
+import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
@@ -25,10 +29,15 @@ import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSearchRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderDetailResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderItemConfirmResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderListResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
 import com.kimkimkimjeonjeoni.domain.order.entity.DeliveryInfoSnapshot;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
+import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
 import com.kimkimkimjeonjeoni.domain.payment.service.PaymentService;
@@ -41,6 +50,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class OrderFacade {
 
+	private final ClaimService claimService;
 	private final OrderService orderService;
 	private final PaymentService paymentService;
 	private final ProductStockService productStockService;
@@ -115,6 +125,50 @@ public class OrderFacade {
 		OrderCalculation calculation = orderCalculator.calculate(target, coupons);
 
 		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds());
+	}
+
+	// 기능 : 주문 목록 조회
+	public PageResponse<OrderListResponse> findOrderList(Long customerId, OrderSearchRequest request) {
+		return PageResponse.from(orderService.findOrderList(customerId, request));
+	}
+
+	// 기능 : 주문 상세 조회
+	public OrderDetailResponse findOrder(Long customerId, Long orderId) {
+		Order order = orderService.findMyOrder(customerId, orderId);
+		List<OrderItem> orderItems = orderService.findOrderItemList(order.getId());
+		Payment payment = paymentService.findPaymentByOrderId(order.getId());
+
+		// 진행 중인 클레임이 있는 상품
+		Set<Long> activeClaimOrderItemIds = claimService.findActiveClaimOrderItemIds(
+			orderItems.stream().map(OrderItem::getId).toList());
+
+		return OrderDetailResponse.of(order, orderItems, payment, activeClaimOrderItemIds);
+	}
+
+	// 기능 : 주문 상품 확정
+	@Transactional
+	public OrderItemConfirmResponse confirmOrderItem(Long customerId, Long orderId, Long orderItemId) {
+
+		// 1. 본인 주문 잠금
+		Order order = orderService.findMyOrderForUpdate(customerId, orderId);
+
+		// 2. 주문 상품 조회
+		OrderItem orderItem = orderService.findOrderItem(order.getId(), orderItemId);
+
+		// 3. 클레임 검증
+		if (claimService.hasActiveClaim(orderItem.getId())) {
+			throw new BusinessException(OrderErrorCode.ORDER_ITEM_HAS_ACTIVE_CLAIM);
+		}
+
+		// 4. 주문 상품 확정
+		orderItem.confirm(LocalDateTime.now());
+
+		// 5. 모든 주문 상품이 COMPLETED ->주문 완료
+		if (orderService.allOrderItemFinished(order.getId())) {
+			order.markCompleted();
+		}
+
+		return OrderItemConfirmResponse.from(orderItem);
 	}
 
 	// ================================= Helper =========================================

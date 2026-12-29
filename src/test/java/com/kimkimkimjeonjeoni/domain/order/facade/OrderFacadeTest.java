@@ -33,6 +33,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
+import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
@@ -85,6 +86,8 @@ class OrderFacadeTest {
 	private static final UUID IDEMPOTENCY_KEY = UUID.randomUUID();
 
 	@Mock
+	private ClaimService claimService;
+	@Mock
 	private CustomerService customerService;
 	@Mock
 	private CartService cartService;
@@ -115,7 +118,7 @@ class OrderFacadeTest {
 	void setUp() {
 		OrderCouponService couponService = new OrderCouponService(customerCouponRepository);
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
-		orderFacade = new OrderFacade(new OrderService(orderRepository, orderItemRepository),
+		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
 			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
 			new OrderCouponResolver(couponService), new OrderCalculator());

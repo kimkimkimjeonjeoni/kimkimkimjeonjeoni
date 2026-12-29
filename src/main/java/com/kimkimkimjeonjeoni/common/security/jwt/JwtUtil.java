@@ -37,13 +37,13 @@ public class JwtUtil {
 	private String secretKey;
 	private SecretKey key;
 
-	// 설정이 없으면 고객 30분, 관리자 15분 (로컬은 application-local.yml에서 길게 설정)
+	// 설정이 없으면 고객, 셀러, 관리자 모두 10분 (로컬은 application-local.yml에서 길게 설정)
 	// 필드 초기값은 Spring 없이 생성하는 단위 테스트에서 사용
-	@Value("${jwt.access-token-time:30m}")
-	private Duration accessTokenTime = Duration.ofMinutes(30);
+	@Value("${jwt.access-token-time:10m}")
+	private Duration accessTokenTime = Duration.ofMinutes(10);
 
-	@Value("${jwt.admin-access-token-time:15m}")
-	private Duration adminAccessTokenTime = Duration.ofMinutes(15);
+	@Value("${jwt.admin-access-token-time:10m}")
+	private Duration adminAccessTokenTime = Duration.ofMinutes(10);
 
 	@PostConstruct
 	public void init() {

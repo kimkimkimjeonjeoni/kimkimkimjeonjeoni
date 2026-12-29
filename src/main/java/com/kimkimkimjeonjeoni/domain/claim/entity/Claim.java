@@ -3,9 +3,11 @@ package com.kimkimkimjeonjeoni.domain.claim.entity;
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
+import com.kimkimkimjeonjeoni.common.util.NumberGenUtil;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimReasonType;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
@@ -33,6 +35,9 @@ import lombok.NoArgsConstructor;
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
+
+	private static final long RETURN_SHIPPING_FEE = 3_000L;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -78,7 +83,11 @@ public class Claim {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
-	@Builder
+	@UpdateTimestamp
+	@Column(name = "updated_at", nullable = false)
+	private LocalDateTime updatedAt;
+
+	@Builder(access = AccessLevel.PRIVATE)
 	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
 		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
 		this.claimNumber = claimNumber;
@@ -94,10 +103,10 @@ public class Claim {
 		this.shippingFee = calculateShippingFee();
 	}
 
-	public static Claim create(String claimNumber, Long orderId, Long customerId, Long brandId,
+	public static Claim create(Long orderId, Long customerId, Long brandId,
 		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
 		return Claim.builder()
-			.claimNumber(claimNumber)
+			.claimNumber(NumberGenUtil.generateClaimNumber())
 			.orderId(orderId)
 			.customerId(customerId)
 			.brandId(brandId)
@@ -108,18 +117,17 @@ public class Claim {
 			.build();
 	}
 
-	public void complete() {
+	// 클레임 완료 처리 (
+	public void complete(LocalDateTime now) {
 		ClaimStatus required = claimType == ClaimType.CANCEL ? ClaimStatus.REQUESTED : ClaimStatus.INSPECTING;
-		if (status != required || !status.canTransitionTo(ClaimStatus.COMPLETED)) {
+		if (status != required) {
 			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
 		}
 		this.status = ClaimStatus.COMPLETED;
-		this.completedAt = LocalDateTime.now();
+		this.completedAt = now;
 	}
 
 	// ================================== Helper =========================================
-
-	private static final long RETURN_SHIPPING_FEE = 3_000L;
 
 	private long calculateShippingFee() {
 		if (claimType == ClaimType.CANCEL || !claimReasonType.isBuyerFault()) {
@@ -135,6 +143,10 @@ public class Claim {
 		}
 		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.PICKUP_ADDRESS_REQUIRED);
+		}
+
+		if (claimReasonType.isReasonRequired() && (reason == null || reason.isBlank())) {
+			throw new BusinessException(ClaimErrorCode.CLAIM_REASON_REQUIRED);
 		}
 	}
 }

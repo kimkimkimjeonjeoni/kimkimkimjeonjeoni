@@ -43,7 +43,7 @@ public class ClaimItem {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
-	@Builder
+	@Builder(access = AccessLevel.PRIVATE)
 	private ClaimItem(Long claimId, Long orderItemId, int quantity) {
 		this.claimId = claimId;
 		this.orderItemId = orderItemId;

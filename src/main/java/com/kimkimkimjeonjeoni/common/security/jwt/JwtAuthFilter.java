@@ -17,12 +17,16 @@ import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.security.SecurityConfig;
 import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.domain.admin.entity.Admin;
 import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
+import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -42,13 +46,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 	private final JwtUtil jwtUtil;
 	private final SecurityErrorResponder securityErrorResponder;
 	private final AdminRepository adminRepository;
+	private final SellerRepository sellerRepository;
 
 	// 생성자
 	public JwtAuthFilter(JwtUtil jwtUtil, SecurityErrorResponder securityErrorResponder,
-		AdminRepository adminRepository) {
+		AdminRepository adminRepository, SellerRepository sellerRepository) {
 		this.jwtUtil = jwtUtil;
 		this.securityErrorResponder = securityErrorResponder;
 		this.adminRepository = adminRepository;
+		this.sellerRepository = sellerRepository;
 	}
 
 	// 화이트리스트(로그인/ 회원가입: 토큰 상태와 상관없이 항상 열려 있어야 함) URL은 토큰 검사를 하지 않음
@@ -153,6 +159,23 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 			// 세부 역할(SUPER, OPERATOR, CS)도 권한으로 등록
 			authorities.add(new SimpleGrantedAuthority("ROLE_" + admin.getRole().name()));
+		}
+
+		// 셀러는 정지되면 이미 발급된 access token도 바로 막히도록 DB에서 현재 상태를 확인
+		if (authUser.getUserRole() == UserRole.SELLER) {
+			Seller seller = sellerRepository.findById(authUser.getId()).orElse(null);
+
+			// 셀러 x
+			if (seller == null) {
+				handleInvalidToken(request, response, filterChain, AuthErrorCode.INVALID_TOKEN);
+				return;
+			}
+
+			// 셀러 o -> 승인된 상태인지 확인
+			if (seller.getStatus() != SellerStatus.APPROVED) {
+				handleInvalidToken(request, response, filterChain, SellerErrorCode.INACTIVE_SELLER);
+				return;
+			}
 		}
 
 		// spring Security에 등록하기

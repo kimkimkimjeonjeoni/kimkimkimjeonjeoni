@@ -29,6 +29,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.SellerProductService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 @WebMvcTest(controllers = SellerProductController.class)
 @Import({SecurityConfig.class, SecurityErrorResponder.class})
@@ -52,6 +53,9 @@ class SellerProductControllerTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@Test
 	@DisplayName("상품 등록은 요청 바디가 아니라 토큰의 셀러 ID로 처리한다")

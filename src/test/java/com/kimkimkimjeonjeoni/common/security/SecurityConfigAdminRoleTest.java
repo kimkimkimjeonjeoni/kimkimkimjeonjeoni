@@ -23,6 +23,7 @@ import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.product.controller.AdminProductController;
 import com.kimkimkimjeonjeoni.domain.product.service.AdminProductService;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 // 여러 PR 이 SecurityConfig 의 같은 줄을 수정하므로, 충돌을 풀다가 권한 규칙이 빠지면 이 테스트가 실패한다
 @WebMvcTest(controllers = AdminProductController.class)
@@ -40,6 +41,9 @@ class SecurityConfigAdminRoleTest {
 
 	@MockitoBean
 	private AdminRepository adminRepository;
+
+	@MockitoBean
+	private SellerRepository sellerRepository;
 
 	@ParameterizedTest
 	@ValueSource(strings = {"/admin/products", "/admin/categories", "/admin/coupons", "/admin/coupon-events",

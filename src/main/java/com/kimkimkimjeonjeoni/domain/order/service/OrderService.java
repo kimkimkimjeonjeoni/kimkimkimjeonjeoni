@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +16,12 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSearchRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderListResponse;
 import com.kimkimkimjeonjeoni.domain.order.entity.DeliveryInfoSnapshot;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
@@ -32,7 +36,7 @@ public class OrderService {
 	private final OrderRepository orderRepository;
 	private final OrderItemRepository orderItemRepository;
 
-	// 기능 : 같은 멱등성 키로 이미 만든 주문 조회 (결제 대기 중이 아니면 다시 결제하지 못하도록 예외)
+	// 기능 : 같은 멱등성 키로 이미 만든 주문 조회
 	public Optional<Order> findDuplicateOrder(Long customerId, String idempotencyKey, String requestHash) {
 		Optional<Order> order = orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
 		if (order.isPresent() && !order.get().isCreatedBy(requestHash)) {
@@ -63,12 +67,31 @@ public class OrderService {
 	// 기능 : 주문 상품 전체 취소
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void cancelOrderItemList(Long orderId) {
-		orderItemRepository.findAllByOrderId(orderId).forEach(OrderItem::markCancelled);
+		findOrderItemList(orderId).forEach(OrderItem::markCancelled);
 	}
 
 	// 기능 : 결제 시간 지난 주문 ID 목록 조회
 	public List<Long> findExpiredOrderIdList(LocalDateTime deadline, int limit) {
 		return orderRepository.findExpiredOrderIdList(OrderStatus.PENDING_PAYMENT, deadline, Limit.of(limit));
+	}
+
+	// 기능 : 주문 상품별 수량 ( Map<상품 ID, 수량> )
+	public Map<Long, Integer> findStockQuantities(Long orderId) {
+		return findOrderItemList(orderId).stream()
+			.collect(Collectors.toMap(
+				item -> item.getProduct().getProductId(),
+				OrderItem::getQuantity,
+				Integer::sum));
+	}
+
+	// 기능 : 주문 상품 목록 페이지 조회
+	public Page<OrderListResponse> findOrderList(Long customerId, OrderSearchRequest request) {
+		return orderRepository.findOrderList(customerId, request).map(OrderListResponse::from);
+	}
+
+	// 기능 : 주문 상품 목록 조회
+	public List<OrderItem> findOrderItemList(Long orderId) {
+		return orderItemRepository.findAllByOrderIdOrderByIdAsc(orderId);
 	}
 
 	// 기능 : 주문 조회
@@ -77,12 +100,42 @@ public class OrderService {
 			() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
 	}
 
-	// 기능 : 주문 상품별 수량 ( Map<상품 ID, 수량> )
-	public Map<Long, Integer> findStockQuantities(Long orderId) {
-		return orderItemRepository.findAllByOrderId(orderId).stream()
-			.collect(Collectors.toMap(
-				item -> item.getProduct().getProductId(),
-				OrderItem::getQuantity,
-				Integer::sum));
+	// 기능 : 주문 조회 (비관적 락)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Order findOrderForUpdate(Long orderId) {
+		return orderRepository.findByIdForUpdate(orderId).orElseThrow(
+			() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
 	}
+
+	// 기능 : 본인 주문 조회
+	public Order findMyOrder(Long customerId, Long orderId) {
+		return orderRepository.findByIdAndCustomerId(orderId, customerId).orElseThrow(
+			() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+	}
+
+	// 기능 : 본인 주문 조회 (비관적 락)
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Order findMyOrderForUpdate(Long customerId, Long orderId) {
+		return orderRepository.findByIdAndCustomerIdForUpdate(orderId, customerId).orElseThrow(
+			() -> new BusinessException(OrderErrorCode.ORDER_NOT_FOUND));
+	}
+
+	// 기능 : 주문의 상품 조회
+	public OrderItem findOrderItem(Long orderId, Long orderItemId) {
+		return orderItemRepository.findByIdAndOrderId(orderItemId, orderId).orElseThrow(
+			() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+	}
+
+	// 기능 : 주문의 모든 상품이 끝났는지 검증
+	public boolean allOrderItemFinished(Long orderId) {
+		return findOrderItemList(orderId).stream()
+			.allMatch(item -> item.getStatus().isFinished());
+	}
+
+	// 기능 : 스캐줄러 주문 자동 확정
+	public List<Long> findAutoConfirmOrderIdList(LocalDateTime deadline, Long lastOrderId, int limit) {
+		return orderRepository.findAutoConfirmOrderIdList(OrderItemStatus.DELIVERED, deadline, lastOrderId,
+			Limit.of(limit));
+	}
+
 }
