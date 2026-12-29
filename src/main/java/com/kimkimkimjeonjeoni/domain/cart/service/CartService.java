@@ -1,10 +1,10 @@
 package com.kimkimkimjeonjeoni.domain.cart.service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -30,7 +30,6 @@ import com.kimkimkimjeonjeoni.domain.cart.repository.CartItemRepository;
 import com.kimkimkimjeonjeoni.domain.cart.repository.CartRepository;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
-import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponIssueType;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -108,11 +107,23 @@ public class CartService {
 		Map<Long, Seller> sellers = sellerRepository.findAllById(sellerIds).stream()
 			.collect(Collectors.toMap(Seller::getId, Function.identity()));
 
+		List<Long> memberCouponIds = cartItems.stream()
+			.map(CartItem::getMemberCouponId)
+			.filter(Objects::nonNull)
+			.toList();
+
+		Map<Long, CustomerCoupon> customerCoupons = customerCouponRepository
+			.findAllByCustomerIdAndCustomerCouponIds(customerId, memberCouponIds).stream()
+			.collect(Collectors.toMap(CustomerCoupon::getId, Function.identity()));
+
 		List<CartItemDetailResponse> items = cartItems.stream()
 			.map(cartItem -> {
 				Product product = products.get(cartItem.getProductId());
 				Seller seller = sellers.get(product.getSellerId());
-				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller));
+				CustomerCoupon customerCoupon = customerCoupons.get(cartItem.getMemberCouponId());
+				long amount = product.getPrice() * cartItem.getQuantity();
+				long discountAmount = calculateDiscount(customerCoupon, amount);
+				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller), discountAmount);
 			})
 			.toList();
 		return CartResponse.from(items);
@@ -195,6 +206,24 @@ public class CartService {
 			&& seller.getStatus() != SellerStatus.SUSPENDED;
 	}
 
+	// 적용한 쿠폰의 할인 금액, 지금 쓸 수 없는 쿠폰이면 에러 대신 0원
+	private long calculateDiscount(CustomerCoupon customerCoupon, long amount) {
+		if (customerCoupon == null) {
+			return 0;
+		}
+
+		Coupon coupon = customerCoupon.getCoupon();
+		LocalDateTime now = LocalDateTime.now();
+
+		if (customerCoupon.getStatus() != CustomerCouponStatus.UNUSED
+			|| now.isBefore(coupon.getValidStartAt())
+			|| now.isAfter(customerCoupon.getExpiresAt())
+			|| !coupon.isMinOrderAmountMet(amount)) {
+			return 0;
+		}
+		return coupon.calculateDiscount(amount);
+	}
+
 	// 이 상품에 지금 사용할 수 있는 셀러 쿠폰인지 검증
 	private void validateCoupon(CustomerCoupon customerCoupon, Product product, int quantity) {
 		Coupon coupon = customerCoupon.getCoupon();
@@ -209,13 +238,13 @@ public class CartService {
 		if (now.isBefore(coupon.getValidStartAt())) {
 			throw new BusinessException(CouponErrorCode.COUPON_NOT_YET_VALID);
 		}
-		if (coupon.getIssueType() != CouponIssueType.SELLER || !product.getBrandId().equals(coupon.getBrandId())) {
+		if (!coupon.isSellerCouponOf(product.getBrandId())) {
 			throw new BusinessException(CartErrorCode.CART_COUPON_NOT_APPLICABLE);
 		}
 
-		BigDecimal amount = BigDecimal.valueOf(product.getPrice()).multiply(BigDecimal.valueOf(quantity));
-		if (amount.compareTo(coupon.getMinOrderAmount()) < 0) {
-			throw new BusinessException(CartErrorCode.CART_COUPON_MIN_AMOUNT_NOT_MET);
+		long amount = product.getPrice() * quantity;
+		if (!coupon.isMinOrderAmountMet(amount)) {
+			throw new BusinessException(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
 		}
 	}
 
