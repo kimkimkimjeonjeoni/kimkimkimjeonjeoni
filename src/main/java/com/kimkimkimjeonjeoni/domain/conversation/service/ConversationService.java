@@ -54,7 +54,26 @@ public class ConversationService {
 		return ConversationDetailResponse.from(conversation);
 	}
 
+	/**
+	 * 관리자 할당
+	 *
+	 * <p> 동시 배정은 비관적 락 조회로 방지
+	 */
+	@Transactional
+	public ConversationDetailResponse assignAdmin(Long adminId, Long conversationId) {
+		Conversation conversation = findConversationOrThrow(conversationId);
+		conversation.assignAdmin(adminId);
+		appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
+		return ConversationDetailResponse.from(conversation);
+	}
+
 	// ----- 헬퍼 -----
+
+	/** 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
+	private Conversation findConversationOrThrow(Long conversationId) {
+		return conversationRepository.findByIdForUpdate(conversationId)
+			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
+	}
 
 	// 참여자 확인 검증
 	private void validateParticipant(Conversation conversation, Long userId, SenderType sender) {

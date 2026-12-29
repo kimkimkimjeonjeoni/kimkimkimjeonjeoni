@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -60,5 +61,16 @@ public class AdminConversationController {
 		return ResponseEntity.ok().body(
 			messageService.findConversationMessageList(conversationId, authUser.getId(), SenderType.ADMIN, before,
 				size));
+	}
+
+	@PostMapping("/{conversationId}/assign")
+	public ResponseEntity<ConversationDetailResponse> assignAdmin(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId) {
+		return ResponseEntity.ok().body(
+			conversationService.assignAdmin(authUser.getId(), conversationId));
 	}
 }
