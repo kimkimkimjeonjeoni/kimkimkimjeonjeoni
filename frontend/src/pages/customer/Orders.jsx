@@ -1,0 +1,120 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { customerApi } from '../../api/client'
+import { Btn, Form, Loaded, Modal, Pager, Photo, Status, Tabs, useAction, useToast } from '../../components/ui'
+import { dateTime, won } from '../../lib/format'
+import { useLoad } from '../../lib/hooks'
+import { Amounts } from './Checkout'
+
+const FILTER = [['', '전체'], ['PENDING_PAYMENT', '결제 대기'], ['PAID', '결제 완료'], ['COMPLETED', '주문 완료'], ['CANCELLED', '취소']]
+
+export const ratingField = { name: 'rating', label: '별점', type: 'select', asNumber: true, required: true, options: [5, 4, 3, 2, 1].map((n) => [n, `${'★'.repeat(n)} ${n}점`]) }
+export const reviewField = { name: 'content', label: '내용', type: 'textarea', required: true, maxLength: 1000 }
+
+export function Orders() {
+  const [query, setQuery] = useState({ page: 0, status: '', keyword: '' })
+  const orders = useLoad(() => customerApi.get('/customer/orders', query), [JSON.stringify(query)])
+  return (
+    <div className="stack">
+      <h1>주문 내역</h1>
+      <p className="muted">최근 6개월 주문을 보여드려요.</p>
+      <div className="row between">
+        <Tabs options={FILTER} value={query.status} onChange={(status) => setQuery({ ...query, status, page: 0 })} />
+        <form className="search" onSubmit={(e) => { e.preventDefault(); setQuery({ ...query, page: 0, keyword: new FormData(e.target).get('keyword') }) }}>
+          <input className="input" name="keyword" type="search" aria-label="주문 검색" placeholder="상품 이름" maxLength={100} />
+          <button className="btn">검색</button>
+        </form>
+      </div>
+      <Loaded state={orders} empty="해당하는 주문이 없어요.">
+        {(d) => (
+          <>
+            <div>
+              {d.content.map((o) => (
+                <div key={o.orderId} className="line">
+                  <Photo src={o.thumbnailUrl} name={o.orderName} thumb />
+                  <div className="grow">
+                    <p className="small muted">{dateTime(o.orderedAt)}</p>
+                    <Link to={`/my/orders/${o.orderId}`}>{o.orderName}</Link>
+                    <p>{won(o.paymentAmount)}</p>
+                  </div>
+                  <Status value={o.status} />
+                </div>
+              ))}
+            </div>
+            <Pager data={d} onPage={(page) => setQuery({ ...query, page })} />
+          </>
+        )}
+      </Loaded>
+    </div>
+  )
+}
+
+export function OrderDetail() {
+  const { id } = useParams()
+  const order = useLoad(() => customerApi.get(`/customer/orders/${id}`), [id])
+  const [reviewing, setReviewing] = useState(null)
+  const [run, busy] = useAction()
+  const toast = useToast()
+  return (
+    <Loaded state={order}>
+      {(o) => (
+        <div className="stack-l">
+          <div className="stack">
+            <div className="row"><h1>주문 상세</h1><Status value={o.status} /></div>
+            <p className="muted">{o.orderNumber}, {dateTime(o.orderedAt)}</p>
+            {o.status === 'PENDING_PAYMENT' && <p className="note">주문이 접수됐어요. 온라인 결제는 준비 중이라 결제 대기 상태로 남아 있어요.</p>}
+          </div>
+          <section>
+            <h2>주문 상품</h2>
+            {o.items.map((i) => (
+              <div key={i.orderItemId} className="line">
+                <Photo src={i.product.thumbnailUrl} name={i.product.productName} thumb />
+                <div className="grow">
+                  <p className="small muted">{i.product.brandName}</p>
+                  <Link to={`/products/${i.product.productId}`}>{i.product.productName}</Link>
+                  <p>{won(i.paymentAmount)} <span className="muted">({i.quantity}개)</span></p>
+                </div>
+                <Status value={i.status} />
+                {i.confirmable && <Btn kind="mini" disabled={busy} onClick={async () => (await run(() => customerApi.patch(`/customer/orders/${id}/items/${i.orderItemId}/confirm`), '구매를 확정했어요.')) && order.reload()}>구매 확정</Btn>}
+                {i.status === 'CONFIRMED' && <Btn kind="plain mini" onClick={() => setReviewing(i)}>리뷰 쓰기</Btn>}
+              </div>
+            ))}
+          </section>
+          <section className="form-grid">
+            <div className="panel stack">
+              <h2>배송지</h2>
+              <dl className="facts">
+                <dt>받는 분</dt><dd>{o.delivery.receiverName}</dd>
+                <dt>전화번호</dt><dd>{o.delivery.receiverPhone}</dd>
+                <dt>주소</dt><dd>{o.delivery.deliveryAddress}</dd>
+                <dt>요청 사항</dt><dd>{o.delivery.deliveryRequest || '없음'}</dd>
+              </dl>
+            </div>
+            <div className="panel stack">
+              <h2>결제</h2>
+              <Amounts data={o} />
+              <p className="small">
+                <Status value={o.paymentStatus} /> {o.paidAt && dateTime(o.paidAt)}
+                {o.refundedAmount > 0 && ` 환불 ${won(o.refundedAmount)}`}
+              </p>
+            </div>
+          </section>
+          <Link to={`/my/inquiry?orderId=${id}`}>이 주문 문의하기</Link>
+          {reviewing && (
+            <Modal title={`${reviewing.product.productName} 리뷰`} onClose={() => setReviewing(null)}>
+              <Form
+                submit="리뷰 올리기"
+                fields={[ratingField, reviewField]}
+                onSubmit={async (v) => {
+                  await customerApi.post('/customer/reviews', { orderItemId: reviewing.orderItemId, ...v })
+                  setReviewing(null)
+                  toast('리뷰를 올렸어요.')
+                }}
+              />
+            </Modal>
+          )}
+        </div>
+      )}
+    </Loaded>
+  )
+}
