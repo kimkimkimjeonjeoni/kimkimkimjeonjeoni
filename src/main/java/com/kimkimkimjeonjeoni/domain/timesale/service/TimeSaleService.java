@@ -1,10 +1,13 @@
 package com.kimkimkimjeonjeoni.domain.timesale.service;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -21,6 +24,7 @@ import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.request.TimeSaleProductCreateRequest;
 import com.kimkimkimjeonjeoni.domain.timesale.dto.response.TimeSaleCreateResponse;
@@ -99,6 +103,16 @@ public class TimeSaleService {
 			.map(timeSale -> TimeSaleCurrentResponse.of(timeSale,
 				productsByTimeSaleId.getOrDefault(timeSale.getId(), List.of())))
 			.toList();
+	}
+
+	// 주문용: 상품별 진행 중인 타임세일 (Map<상품 ID, 타임세일 상품 정보>)
+	public Map<Long, TimeSaleOrderInfo> findInProgressTimeSaleMap(Collection<Long> productIds, LocalDateTime now) {
+		if (productIds.isEmpty()) {
+			return Map.of();
+		}
+		return timeSaleProductRepository.findInProgressListByProductIds(productIds, now).stream()
+			.collect(Collectors.toMap(TimeSaleOrderInfo::getProductId, Function.identity(),
+				BinaryOperator.minBy(Comparator.comparingLong(TimeSaleOrderInfo::getSalePrice))));
 	}
 
 	// 고객에게 보여줄 수 있는 상품(승인됨, 삭제 안 됨, 셀러가 정지되지 않음)만 고른다 (상품·셀러 각각 IN 한 번으로 조회)
