@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
@@ -103,6 +104,8 @@ class OrderFacadeTest {
 	@Mock
 	private ProductRepository productRepository;
 	@Mock
+	private ApplicationEventPublisher eventPublisher;
+	@Mock
 	private EntityManager entityManager;
 
 	private final List<CartItemInfo> cartItems = new ArrayList<>();
@@ -116,8 +119,8 @@ class OrderFacadeTest {
 		OrderCouponService couponService = new OrderCouponService(customerCouponRepository);
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
-			new PaymentService(paymentRepository), new ProductStockService(productRepository), couponService,
-			cartService, customerService, new OrderTargetLoader(cartService, productService),
+			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
+			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
 			new OrderCouponResolver(couponService), new OrderCalculator());
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
@@ -398,7 +401,7 @@ class OrderFacadeTest {
 		assertThat(response.getPaymentAmount()).isEqualTo(paymentAmount);
 		then(productRepository).should().decreaseStock(1L, 2);
 		then(productRepository).should().decreaseStock(2L, 1);
-		then(productRepository).shouldHaveNoMoreInteractions();
+		then(productRepository).should(times(2)).decreaseStock(anyLong(), anyInt());
 	}
 
 	@Test

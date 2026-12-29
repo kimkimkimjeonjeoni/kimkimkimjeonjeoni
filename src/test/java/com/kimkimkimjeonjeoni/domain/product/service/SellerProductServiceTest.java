@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -27,6 +28,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.SellerBrandRepository;
 
@@ -46,6 +48,9 @@ class SellerProductServiceTest {
 
 	@Mock
 	private SellerBrandRepository sellerBrandRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private SellerProductService sellerProductService;
@@ -247,6 +252,34 @@ class SellerProductServiceTest {
 
 		assertThat(response.getTotalElements()).isEqualTo(1);
 		then(productRepository).should(never()).findAllBySellerIdAndDeletedAtIsNull(any(), any());
+	}
+
+	@Test
+	@DisplayName("상품 내용을 수정하거나 상품을 삭제하면 검색 캐시를 지우는 이벤트를 발행한다")
+	void updateAndRemoveProduct_publishEvent() {
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, SELLER_ID)));
+		given(categoryRepository.findById(LEAF_CATEGORY_ID)).willReturn(Optional.of(leafCategory()));
+
+		sellerProductService.updateProduct(SELLER_ID, 100L, updateRequest());
+		then(eventPublisher).should(times(1)).publishEvent(new ProductChangedEvent());
+
+		sellerProductService.removeProduct(SELLER_ID, 100L);
+		then(eventPublisher).should(times(2)).publishEvent(new ProductChangedEvent());
+	}
+
+	@Test
+	@DisplayName("재고 수정은 품절 여부가 바뀔 때만 검색 캐시를 지우는 이벤트를 발행한다")
+	void updateProductStock_publishesEventOnlyWhenSoldOutChanges() {
+		given(productRepository.findByIdForUpdate(100L)).willReturn(Optional.of(product(100L, SELLER_ID)));
+
+		sellerProductService.updateProductStock(SELLER_ID, 100L, stockUpdateRequest(10, 5));
+		then(eventPublisher).should(never()).publishEvent(new ProductChangedEvent());
+
+		sellerProductService.updateProductStock(SELLER_ID, 100L, stockUpdateRequest(5, 0));
+		then(eventPublisher).should(times(1)).publishEvent(new ProductChangedEvent());
+
+		sellerProductService.updateProductStock(SELLER_ID, 100L, stockUpdateRequest(0, 5));
+		then(eventPublisher).should(times(2)).publishEvent(new ProductChangedEvent());
 	}
 
 	private Category leafCategory() {

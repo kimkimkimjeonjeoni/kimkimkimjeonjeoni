@@ -13,8 +13,10 @@ import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -22,6 +24,9 @@ class ProductStockServiceTest {
 
 	@Mock
 	private ProductRepository productRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private ProductStockService productStockService;
@@ -58,5 +63,31 @@ class ProductStockServiceTest {
 
 		assertThatThrownBy(() -> productStockService.restoreStockList(Map.of(1L, 1)))
 			.extracting("errorCode").isEqualTo(ProductErrorCode.PRODUCT_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("차감은 재고가 0이 됐을 때만 검색 캐시를 지우는 이벤트를 발행한다")
+	void decreaseStockList_publishesEventOnlyWhenSoldOut() {
+		given(productRepository.decreaseStock(1L, 2)).willReturn(1);
+		given(productRepository.findStockById(1L)).willReturn(2, 0);
+
+		productStockService.decreaseStockList(Map.of(1L, 2));
+		then(eventPublisher).should(never()).publishEvent(new ProductChangedEvent());
+
+		productStockService.decreaseStockList(Map.of(1L, 2));
+		then(eventPublisher).should(times(1)).publishEvent(new ProductChangedEvent());
+	}
+
+	@Test
+	@DisplayName("복구는 품절이 풀렸을 때만 검색 캐시를 지우는 이벤트를 발행한다")
+	void restoreStockList_publishesEventOnlyWhenBackInStock() {
+		given(productRepository.restoreStock(1L, 2)).willReturn(1);
+		given(productRepository.findStockById(1L)).willReturn(5, 2);
+
+		productStockService.restoreStockList(Map.of(1L, 2));
+		then(eventPublisher).should(never()).publishEvent(new ProductChangedEvent());
+
+		productStockService.restoreStockList(Map.of(1L, 2));
+		then(eventPublisher).should(times(1)).publishEvent(new ProductChangedEvent());
 	}
 }

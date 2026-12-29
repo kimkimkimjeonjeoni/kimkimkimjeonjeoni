@@ -94,6 +94,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, Product
 		@Param("productId")
 		Long productId);
 
+	// 삭제된 상품도 주문을 취소하면 재고를 복구하므로, 삭제 여부와 상관없이 조회한다
+	@Query("select p.stock from Product p where p.id = :productId")
+	int findStockById(
+		@Param("productId")
+		Long productId);
+
 	// 조회한 뒤 계산하지 않고 DB의 최신 재고에서 바로 뺀다.
 	//  재고가 부족하거나, 판매 중이 아니거나, 셀러가 정지되었거나, 브랜드가 삭제되었으면 0을 반환한다
 	@Modifying

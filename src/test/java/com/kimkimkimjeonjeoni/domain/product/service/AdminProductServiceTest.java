@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,6 +27,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.response.AdminProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.entity.ProductReviewHistory;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductReviewHistoryRepository;
 
@@ -40,6 +42,9 @@ class AdminProductServiceTest {
 
 	@Mock
 	private ProductReviewHistoryRepository productReviewHistoryRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private AdminProductService adminProductService;
@@ -58,6 +63,7 @@ class AdminProductServiceTest {
 		assertThat(history.getAdminId()).isEqualTo(ADMIN_ID);
 		assertThat(history.getResult()).isEqualTo(ProductStatus.APPROVED);
 		assertThat(history.getRejectReason()).isNull();
+		then(eventPublisher).should().publishEvent(new ProductChangedEvent());
 	}
 
 	@Test
@@ -74,6 +80,7 @@ class AdminProductServiceTest {
 		assertThat(history.getAdminId()).isEqualTo(ADMIN_ID);
 		assertThat(history.getResult()).isEqualTo(ProductStatus.REJECTED);
 		assertThat(history.getRejectReason()).isEqualTo("이미지 불량");
+		then(eventPublisher).shouldHaveNoInteractions();
 	}
 
 	@Test

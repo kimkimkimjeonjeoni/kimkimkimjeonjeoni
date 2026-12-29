@@ -29,7 +29,7 @@ public class CacheConfig implements CachingConfigurer {
 
 	public static final String PRODUCT_SEARCH = "productSearch";
 
-	// 상품이 바뀌어도 캐시를 지우지 않으므로, 검색 결과가 늦게 반영되는 시간을 최대 1분으로 제한한다
+	// 상품이 바뀌면 캐시를 지우지만, 삭제에 실패하거나 좋아요 수처럼 지우지 않는 변경도 있으므로 최대 1분만 저장한다
 	private static final Duration PRODUCT_SEARCH_TTL = Duration.ofMinutes(1);
 
 	// 검색 조건이 다양해도 서버 메모리를 계속 차지하지 않도록 로컬 캐시의 개수를 제한한다

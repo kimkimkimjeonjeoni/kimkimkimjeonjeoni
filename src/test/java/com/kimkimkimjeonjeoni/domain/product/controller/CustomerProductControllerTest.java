@@ -57,6 +57,8 @@ class CustomerProductControllerTest {
 
 	@MockitoBean
 	private SellerRepository sellerRepository;
+
+	@MockitoBean
 	private PopularCategoryService popularCategoryService;
 
 	@Test

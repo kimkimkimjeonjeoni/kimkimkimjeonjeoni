@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.SellerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.repository.SellerBrandRepository;
 
@@ -31,6 +33,7 @@ public class SellerProductService {
 	private final ProductRepository productRepository;
 	private final CategoryRepository categoryRepository;
 	private final SellerBrandRepository sellerBrandRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// status 가 null 이면 전체 상태를 조회한다
 	public PageResponse<SellerProductResponse> findMyProductList(Long sellerId, ProductStatus status,
@@ -60,6 +63,7 @@ public class SellerProductService {
 
 		product.update(request.getName(), request.getDescription(), request.getCategoryId(),
 			request.getThumbnailUrl());
+		eventPublisher.publishEvent(new ProductChangedEvent());
 		return SellerProductResponse.from(product);
 	}
 
@@ -69,6 +73,7 @@ public class SellerProductService {
 		ProductPriceUpdateRequest request) {
 		Product product = findMyProductForUpdate(sellerId, productId);
 		product.updatePrice(request.getPrice());
+		eventPublisher.publishEvent(new ProductChangedEvent());
 		return SellerProductResponse.from(product);
 	}
 
@@ -81,7 +86,12 @@ public class SellerProductService {
 			throw new BusinessException(ProductErrorCode.PRODUCT_STOCK_CHANGED);
 		}
 
+		boolean wasSoldOut = product.isSoldOut();
 		product.updateStock(request.getStock());
+		// 검색 결과에는 재고 수량이 아니라 품절 여부만 보이므로, 품절 여부가 바뀔 때만 캐시를 지운다
+		if (wasSoldOut != product.isSoldOut()) {
+			eventPublisher.publishEvent(new ProductChangedEvent());
+		}
 		return SellerProductResponse.from(product);
 	}
 
@@ -89,6 +99,7 @@ public class SellerProductService {
 	public void removeProduct(Long sellerId, Long productId) {
 		Product product = findMyProductForUpdate(sellerId, productId);
 		product.remove();
+		eventPublisher.publishEvent(new ProductChangedEvent());
 	}
 
 	// 다른 셀러의 상품은 존재 여부를 숨기기 위해 없는 상품과 같은 404로 응답한다
