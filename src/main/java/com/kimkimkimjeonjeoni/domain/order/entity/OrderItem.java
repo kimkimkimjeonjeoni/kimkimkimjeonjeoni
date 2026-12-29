@@ -188,11 +188,6 @@ public class OrderItem {
 		this.refundedAmount += amount;
 	}
 
-	// 셀러 매출 계산용
-	public long getSellerSalesAmount() {
-		return (getProductAmount() - sellerDiscountAmount) * getRemainingQuantity() / quantity;
-	}
-
 	// ==================================== Helper ================================================
 
 	private void validate() {
