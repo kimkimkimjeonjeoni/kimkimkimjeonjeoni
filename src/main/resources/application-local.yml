@@ -11,11 +11,11 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  # JPA
+   # JPA
   jpa:
     hibernate:
-      # 앱을 켤 때마다 테이블을 지우고 엔티티에 맞춰 새로 만든다. (로컬 전용, 기존 데이터 삭제됨)
-      ddl-auto: create
+      # 테이블은 Flyway가 만들고, 엔티티와 맞는지만 검사한다.
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
