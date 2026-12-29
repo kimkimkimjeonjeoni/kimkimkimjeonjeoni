@@ -138,6 +138,21 @@ public class CouponService {
 		return CouponDetailResponse.from(coupon);
 	}
 
+	// 셀러 쿠폰 발급 중지 (플랫폼 쿠폰 중지와 같은 락, 같은 엔티티 메서드)
+	@Transactional
+	public CouponStatusUpdateResponse updateSellerCouponStatus(Long sellerId, Long couponId,
+		CouponStatusUpdateRequest request) {
+		if (request.getStatus() != CouponStatus.STOPPED) {
+			throw new BusinessException(CouponErrorCode.INVALID_COUPON_STATUS);
+		}
+		Long brandId = findMyBrandId(sellerId);
+		Coupon coupon = couponRepository.findByIdForUpdate(couponId)
+			.filter(found -> found.isSellerCouponOf(brandId))
+			.orElseThrow(() -> new BusinessException(CouponErrorCode.COUPON_NOT_FOUND));
+		coupon.stop();
+		return CouponStatusUpdateResponse.from(coupon);
+	}
+
 	// 선착순 이벤트 등록 (쿠폰 1개당 이벤트 1개)
 	@Transactional
 	public CouponEventCreateResponse createCouponEvent(Long adminId, CouponEventCreateRequest request) {
