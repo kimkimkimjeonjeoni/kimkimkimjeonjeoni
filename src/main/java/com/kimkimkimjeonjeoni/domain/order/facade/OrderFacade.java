@@ -20,6 +20,8 @@ import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptions;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCoupons;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTarget;
@@ -60,6 +62,7 @@ public class OrderFacade {
 	private final OrderTargetLoader orderTargetLoader;
 	private final OrderCouponResolver orderCouponResolver;
 	private final OrderCalculator orderCalculator;
+	private final OrderCouponOptionLoader orderCouponOptionLoader;
 
 	// 기능 : 주문 생성
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -124,7 +127,10 @@ public class OrderFacade {
 		// 4. 금액 계산
 		OrderCalculation calculation = orderCalculator.calculate(target, coupons);
 
-		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds());
+		// 5. 쿠폰 선택지
+		OrderCouponOptions couponOptions = orderCouponOptionLoader.load(customerId, calculation);
+
+		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds(), couponOptions);
 	}
 
 	// 기능 : 주문 목록 조회
