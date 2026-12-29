@@ -135,7 +135,7 @@ class CartServiceCouponTest {
 		givenProduct();
 		givenCoupon(CUSTOMER_ID, BRAND_ID, 100000);
 
-		assertCouponError(CartErrorCode.CART_COUPON_MIN_AMOUNT_NOT_MET);
+		assertCouponError(CouponErrorCode.COUPON_MIN_ORDER_AMOUNT_NOT_MET);
 	}
 
 	@Test

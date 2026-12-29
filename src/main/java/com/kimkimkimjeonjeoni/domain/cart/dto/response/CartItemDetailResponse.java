@@ -18,12 +18,16 @@ public class CartItemDetailResponse {
 	private final long price;
 	private final int quantity;
 	private final Long memberCouponId;
+	private final long discountAmount;
 	private final boolean onSale;
 	private final boolean soldOut;
 	private final boolean available;
 
 	// 판매 중이 아니면 심사 전 이름과 썸네일이 보이지 않게 비운다
-	public static CartItemDetailResponse of(CartItem cartItem, Product product, boolean onSale) {
+	public static CartItemDetailResponse of(CartItem cartItem, Product product, boolean onSale, long discountAmount) {
+
+		boolean available = onSale && product.getStock() >= cartItem.getQuantity();
+
 		return new CartItemDetailResponse(
 			cartItem.getId(),
 			product.getId(),
@@ -32,6 +36,7 @@ public class CartItemDetailResponse {
 			product.getPrice(),
 			cartItem.getQuantity(),
 			cartItem.getMemberCouponId(),
+			available ? discountAmount : 0,
 			onSale,
 			product.isSoldOut(),
 			onSale && product.getStock() >= cartItem.getQuantity());
