@@ -12,7 +12,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 
 import jakarta.persistence.LockModeType;
 
-public interface ConversationRepository extends JpaRepository<Conversation, Long> {
+public interface ConversationRepository extends JpaRepository<Conversation, Long>, ConversationRepositoryCustom {
 
 	/**
 	 * 채팅방 수정용 비관적 락 조회
