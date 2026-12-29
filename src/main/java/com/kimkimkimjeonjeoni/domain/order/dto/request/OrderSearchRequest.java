@@ -19,7 +19,7 @@ public class OrderSearchRequest {
 
 	private static final int DEFAULT_PAGE = 0;
 	private static final int DEFAULT_SIZE = 10;
-	private static final int DEFAULT_PERIOD_MONTHS = 6;
+	private static final int DEFAULT_PERIOD_MONTHS = 3;
 
 	@Min(value = 0, message = "페이지는 {value} 이상이어야 합니다.")
 	private final Integer page;
