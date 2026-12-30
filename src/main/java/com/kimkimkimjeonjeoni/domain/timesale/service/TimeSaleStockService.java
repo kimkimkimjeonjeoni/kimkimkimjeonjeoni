@@ -52,6 +52,8 @@ public class TimeSaleStockService {
 	private TimeSaleProduct findForUpdate(Long timeSaleProductId) {
 		TimeSaleProduct timeSaleProduct = timeSaleProductRepository.findById(timeSaleProductId)
 			.orElseThrow(() -> new BusinessException(TimeSaleErrorCode.TIME_SALE_PRODUCT_NOT_FOUND));
+		// refresh는 아직 DB에 반영 안 된 변경을 덮어쓰므로, 같은 트랜잭션에서 앞서 차감한 값을 먼저 반영한다
+		entityManager.flush();
 		entityManager.refresh(timeSaleProduct, LockModeType.PESSIMISTIC_WRITE);
 		return timeSaleProduct;
 	}
