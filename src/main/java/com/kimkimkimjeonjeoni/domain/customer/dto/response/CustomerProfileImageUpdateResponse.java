@@ -11,7 +11,6 @@ public class CustomerProfileImageUpdateResponse {
 
 	public static CustomerProfileImageUpdateResponse from(String newUrl) {
 		return new CustomerProfileImageUpdateResponse(
-			newUrl
-		);
+			newUrl);
 	}
 }

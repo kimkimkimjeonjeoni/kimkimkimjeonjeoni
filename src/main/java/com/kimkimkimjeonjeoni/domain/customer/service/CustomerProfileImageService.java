@@ -35,7 +35,8 @@ public class CustomerProfileImageService {
 		return response;
 	}
 
-	public CustomerProfileImageUpdateResponse updateProfileImage(AuthUser authUser, CustomerProfileImageUpdateRequest request) {
+	public CustomerProfileImageUpdateResponse updateProfileImage(AuthUser authUser,
+		CustomerProfileImageUpdateRequest request) {
 
 		// 1. 키 값 검증
 		String newUrl = s3ImageClient.confirmUpload("customer/" + authUser.getId(), request.getKey());

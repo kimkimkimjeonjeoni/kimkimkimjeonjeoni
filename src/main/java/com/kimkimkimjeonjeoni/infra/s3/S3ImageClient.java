@@ -25,8 +25,8 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 public class S3ImageClient {
 
 	// 속성
-	private static final Map<String, String> EXTENSIONS =
-		Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp", "webp");
+	private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp",
+		"webp");
 	private static final long MAX_SIZE = 10 * 1024 * 1024;
 
 	private final S3Template s3Template;
@@ -35,8 +35,11 @@ public class S3ImageClient {
 	private final S3Presigner s3Presigner;
 
 	// 생성자
-	public S3ImageClient(S3Template s3Template, @Value("${aws.s3.bucket}") String bucket,
-		@Value("${aws.cloudfront.domain}") String domain, S3Presigner s3Presigner) {
+	public S3ImageClient(S3Template s3Template,
+		@Value("${aws.s3.bucket}")
+		String bucket,
+		@Value("${aws.cloudfront.domain}")
+		String domain, S3Presigner s3Presigner) {
 		this.s3Template = s3Template;
 		this.bucket = bucket;
 		this.baseUrl = "https://" + domain + "/";
@@ -79,8 +82,8 @@ public class S3ImageClient {
 
 		// 4. 서명된 URL 생성 (서명 이유 -> 클라이언트에게 AWS 비밀키를 주지 않고도 정해진 파일 하나만 올리게 하기 위함)
 		URL url = s3Presigner.presignPutObject(presign -> presign // 서버의 AWS 권한으로 업로드 요청에 미리 서명
-				.signatureDuration(Duration.ofMinutes(5)) // 서명 5분간 유효
-				.putObjectRequest(putRequest)) // 1에서 만든 요청서에 서명
+			.signatureDuration(Duration.ofMinutes(5)) // 서명 5분간 유효
+			.putObjectRequest(putRequest)) // 1에서 만든 요청서에 서명
 			.url(); // 서명 결과에서 url만 꺼냄
 
 		// 5. 결과 반환

@@ -113,8 +113,11 @@ public class CustomerController {
 	// - 1. 프로필 사진 업로드 url 발급
 	@PostMapping("/profile-image/upload-url")
 	public ResponseEntity<ApiResponse<PresignedUpload>> createProfileImageUploadUrl(
-		@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody CustomerProfileImageUploadUrlRequest request
-	) {
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
+		CustomerProfileImageUploadUrlRequest request) {
 		PresignedUpload response = customerProfileImageService.createProfileImageUploadUrl(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
@@ -122,8 +125,11 @@ public class CustomerController {
 
 	// - 2. 프로필 사진 조회용 url 저장 및 발급
 	@PatchMapping("/profile-image")
-	public ResponseEntity<ApiResponse<CustomerProfileImageUpdateResponse>> updateProfileImage(@AuthenticationPrincipal AuthUser authUser,
-		@Valid @RequestBody
+	public ResponseEntity<ApiResponse<CustomerProfileImageUpdateResponse>> updateProfileImage(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Valid
+		@RequestBody
 		CustomerProfileImageUpdateRequest request) {
 
 		CustomerProfileImageUpdateResponse response = customerProfileImageService.updateProfileImage(authUser, request);
