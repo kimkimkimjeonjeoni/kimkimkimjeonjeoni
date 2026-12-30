@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation;
 
+import static com.kimkimkimjeonjeoni.domain.conversation.dto.ValidationMessage.*;
+
 import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
 
 import jakarta.validation.constraints.NotBlank;
@@ -19,7 +21,7 @@ public class ConversationCreateRequest {
 	@NotNull(message = "inquiryType은 필수입니다.")
 	private InquiryType inquiryType;
 
-	@NotBlank(message = "content는 필수입니다.")
-	@Size(max = 1000, message = "content는 1000자 이하여야 합니다.")
+	@NotBlank(message = CONTENT_NOT_BLANK)
+	@Size(max = 1000, message = CONTENT_MAX)
 	private String content; // 첫 메시지
 }

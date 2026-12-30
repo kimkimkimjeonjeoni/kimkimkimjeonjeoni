@@ -9,7 +9,7 @@ import org.springframework.stereotype.Controller;
 import com.kimkimkimjeonjeoni.common.websocket.payload.StompAck;
 import com.kimkimkimjeonjeoni.common.websocket.payload.StompMessagePayload;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageSendRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationMessageService;
 
@@ -41,7 +41,7 @@ public class StompConversationMessageController {
 		Long conversationId,
 		@Valid
 		@Payload
-		ConversationMessageSendRequest request,
+		ConversationMessageRequest request,
 		WebSocketAuthUser authUser) {
 		messageService.createMessage(
 			conversationId, authUser.getId(), SenderType.from(authUser.getType()), request);

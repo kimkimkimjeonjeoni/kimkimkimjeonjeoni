@@ -12,13 +12,10 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
-import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompAllowedRequest;
-import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
-import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
+import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationFinder;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,7 +27,7 @@ import lombok.RequiredArgsConstructor;
  * <p> 1. WebSocketAuthUser의 type이 CUSTOMER, ADMIN 인지
  * <br> - SELLER 등은 웹 소켓을 통한 문의 기능을 이용할 수 없다
  *
- * <p> 2. 해당 채팅방에 소속된 인원인지
+ * <p> 2. 해당 채팅방에 소속된 인원인지 판단을 ConversationFinder에게 위임
  * <br> - CUSTOMER: 본인의 문의 방 / ADMIN : 배정된 문의 방
  *
  * <p> 도메인 규칙이므로 도메인 패키지에 따로 배치 (common -> domain 의존성 제거)
@@ -44,7 +41,7 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 	private static final Set<StompAllowedRequest> CONVERSATION_REQUESTS = EnumSet
 		.of(StompAllowedRequest.SUBSCRIBE_CONVERSATION);
 
-	private final ConversationRepository conversationRepository;
+	private final ConversationFinder conversationFinder;
 
 	@Override
 	public @Nullable Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -81,15 +78,10 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 	}
 
 	private void authorize(Long conversationId, WebSocketAuthUser user) {
-		Conversation conversation = conversationRepository.findById(conversationId)
-			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
-
 		// WebSocketAuthUser의 type이 문의를 사용할 수 있는지 검사 후 변환
-		SenderType senderType = SenderType.from(user.getType());
+		SenderType sender = SenderType.from(user.getType());
 
 		// 채팅방 소속 인원인지 인가
-		if (!conversation.isParticipant(user.getId(), senderType)) {
-			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
-		}
+		conversationFinder.findParticipating(conversationId, user.getId(), sender);
 	}
 }

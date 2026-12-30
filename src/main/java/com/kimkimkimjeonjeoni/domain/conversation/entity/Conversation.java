@@ -95,12 +95,16 @@ public class Conversation {
 			.build();
 	}
 
-	public boolean isParticipant(Long userId, SenderType sender) {
-		return switch (sender) {
+	public void validateParticipant(Long userId, SenderType sender) {
+		boolean isParticipant = switch (sender) {
 			case ADMIN -> isAssignedTo(userId);
-			case CUSTOMER -> isOwnedBy(userId) && customerLeftAt == null;
+			case CUSTOMER -> isOwnedBy(userId) && this.customerLeftAt == null;
 			case SYSTEM -> false;
 		};
+
+		if (!isParticipant) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
+		}
 	}
 
 	private boolean isAssignedTo(Long adminId) {
@@ -111,9 +115,10 @@ public class Conversation {
 		return this.customerId.equals(customerId);
 	}
 
-	public boolean canSendMessage() {
-		return (this.status != ConversationStatus.CLOSED)
-			&& (this.customerLeftAt == null);
+	public void validateSendMessage() {
+		if ((this.status == ConversationStatus.CLOSED) || (this.customerLeftAt != null)) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
+		}
 	}
 
 	// 목록 조회를 위한 반정규화
@@ -123,7 +128,8 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
-	public void updateUserLastReadMessageId(SenderType sender) {
+	// 마지막 메시지까지 읽음 처리
+	public void read(SenderType sender) {
 		switch (sender) {
 			case ADMIN -> adminLastReadMessageId = lastMessageId;
 			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
@@ -139,7 +145,7 @@ public class Conversation {
 	}
 
 	private boolean isUnread(Long lastReadMessageId) {
-		return lastReadMessageId == null || lastReadMessageId < this.lastMessageId;
+		return (lastReadMessageId == null) || (lastReadMessageId < this.lastMessageId);
 	}
 
 	public void assignAdmin(Long adminId) {
