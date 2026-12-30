@@ -44,12 +44,14 @@ import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCouponOptionResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
@@ -127,6 +129,9 @@ class OrderFacadeTest {
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
+			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
+			new OrderCouponResolver(couponService), new OrderCalculator(),
+			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 			couponService, cartService, customerService, timeSaleStockService,
 			new OrderTargetLoader(cartService, productService, timeSaleService),
 			new OrderCouponResolver(couponService), new OrderCalculator());
@@ -240,18 +245,20 @@ class OrderFacadeTest {
 	}
 
 	@Test
-	@DisplayName("미리보기: 중복 사용이 불가능한 쿠폰을 다른 쿠폰과 함께 쓰면 예외가 발생한다")
+	@DisplayName("미리보기: 중복 사용이 불가능한 쿠폰을 다른 쿠폰과 함께 직접 고르면 예외가 발생한다")
 	void preview_nonStackableCouponWithAnotherCoupon_throws() {
 		// given
 		Long nonStackableCouponId = 11L;
 		addCoupon(COUPON_ID, false, 0);
 		addCoupon(nonStackableCouponId, false, 0);
 		ReflectionTestUtils.setField(coupons.get(nonStackableCouponId).getCoupon(), "stackable", false);
-		addItem(1L, COUPON_ID);
-		addItem(2L, nonStackableCouponId);
+		addItem(1L, null);
+		addItem(2L, null);
 
 		// when & then
-		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest()),
+		OrderPreviewRequest request = previewRequest(chooseCoupon(1L, COUPON_ID),
+			chooseCoupon(2L, nonStackableCouponId));
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, request),
 			OrderErrorCode.COUPON_NOT_STACKABLE);
 	}
 
@@ -390,6 +397,87 @@ class OrderFacadeTest {
 	}
 
 	@Test
+	@DisplayName("미리보기: 고르면 플랫폼 쿠폰의 최소 주문 금액에 못 미치게 되는 셀러 쿠폰은 선택할 수 없다")
+	void preview_sellerCouponBreakingPlatformMinAmount_isUnusable() {
+		// given
+		Long platformCouponId = 12L;
+		addCoupon(COUPON_ID, false, 0);
+		addCoupon(platformCouponId, false, PRICE * 2 - DISCOUNT + 1);
+		ReflectionTestUtils.setField(coupons.get(platformCouponId).getCoupon(), "issueType", CouponIssueType.PLATFORM);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, null);
+		addItem(2L, null);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "platformCouponId", platformCouponId);
+
+		// when
+		OrderPreviewResponse applied = orderFacade.findOrderPreview(CUSTOMER_ID, request);
+		OrderPreviewResponse notApplied = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(applied.getItems()).flatExtracting(OrderPreviewItemResponse::getSellerCouponOptions)
+			.extracting(OrderCouponOptionResponse::getUnusableReason)
+			.containsExactly("플랫폼 쿠폰 최소 금액 미달", "플랫폼 쿠폰 최소 금액 미달");
+		assertThat(notApplied.getItems()).flatExtracting(OrderPreviewItemResponse::getSellerCouponOptions)
+			.allMatch(OrderCouponOptionResponse::isUsable);
+	}
+
+	@Test
+	@DisplayName("미리보기: 셀러 쿠폰 선택지는 고른 뒤 다시 적용되는 저장 쿠폰까지 반영한다")
+	void preview_sellerCouponOptions_considerSavedCoupons() {
+		// given : 중복 불가 쿠폰이 1번 상품에 저장돼 있음
+		Long otherCouponId = 11L;
+		addCoupon(COUPON_ID, false, 0);
+		ReflectionTestUtils.setField(coupons.get(COUPON_ID).getCoupon(), "stackable", false);
+		addCoupon(otherCouponId, false, 0);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, COUPON_ID);
+		addItem(2L, null);
+
+		// when
+		OrderPreviewResponse saved = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+		OrderPreviewResponse moved = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(2L, COUPON_ID)));
+		OrderPreviewResponse cleared = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(1L, null)));
+
+		// then : 저장된 쿠폰은 2번 상품으로 옮길 수 있고, 다른 쿠폰을 고르면 저장된 쿠폰이 빠짐
+		assertThat(findUsableCouponIds(saved)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+		assertThat(findUsableCouponIds(moved)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+		// 1번 상품의 쿠폰을 직접 해제했으면 저장된 쿠폰은 다시 적용되지 않음
+		assertThat(findUsableCouponIds(cleared)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+	}
+
+	@Test
+	@DisplayName("미리보기: 저장된 쿠폰과 함께 쓸 수 없는 플랫폼 쿠폰도 고를 수 있고, 고르면 저장된 쿠폰이 빠진다")
+	void preview_platformCouponWithNonStackableSavedCoupon_dropsSavedCoupon() {
+		// given
+		Long platformCouponId = 12L;
+		addCoupon(COUPON_ID, false, 0);
+		ReflectionTestUtils.setField(coupons.get(COUPON_ID).getCoupon(), "stackable", false);
+		addCoupon(platformCouponId, false, 0);
+		ReflectionTestUtils.setField(coupons.get(platformCouponId).getCoupon(), "issueType", CouponIssueType.PLATFORM);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, COUPON_ID);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "platformCouponId", platformCouponId);
+
+		// when
+		OrderPreviewResponse before = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+		OrderPreviewResponse after = orderFacade.findOrderPreview(CUSTOMER_ID, request);
+
+		// then
+		assertThat(before.getItems().get(0).getSellerCouponId()).isEqualTo(COUPON_ID);
+		assertThat(before.getPlatformCouponOptions()).singleElement()
+			.matches(OrderCouponOptionResponse::isUsable);
+		assertThat(after.getPlatformCouponId()).isEqualTo(platformCouponId);
+		assertThat(after.getItems().get(0).getSellerCouponId()).isNull();
+	}
+
+	@Test
 	@DisplayName("미리보기: 타임세일 가격은 상품 가격보다 낮을 때만 적용한다")
 	void preview_timeSalePrice_isAppliedOnlyWhenCheaper() {
 		// given
@@ -521,6 +609,14 @@ class OrderFacadeTest {
 	}
 
 	// ================================= Helper =======================================
+
+	// 2번 상품에 고를 수 있는 셀러 쿠폰
+	private List<Long> findUsableCouponIds(OrderPreviewResponse response) {
+		return response.getItems().get(1).getSellerCouponOptions().stream()
+			.filter(OrderCouponOptionResponse::isUsable)
+			.map(OrderCouponOptionResponse::getCustomerCouponId)
+			.toList();
+	}
 
 	private void givenOrderSaved() {
 		given(orderRepository.save(any(Order.class))).willAnswer(invocation -> {

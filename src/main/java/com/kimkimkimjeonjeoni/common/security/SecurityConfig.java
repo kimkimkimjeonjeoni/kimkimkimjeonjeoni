@@ -89,6 +89,8 @@ public class SecurityConfig {
 				// 검색, 상품, 카테고리, 브랜드, 리뷰, 등급 정책 조회는 비로그인도 가능 (GET만 허용)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
+				.requestMatchers(HttpMethod.POST, "/webhooks/portone")
+				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/logs/**", "/admin/accounts/**").hasRole("SUPER")
@@ -96,7 +98,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PATCH, "/admin/customers/*/status")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**",
+					"/admin/webhook-events/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

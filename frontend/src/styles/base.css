@@ -177,3 +177,12 @@ dialog::backdrop { background: rgb(23 58 52 / 0.55); }
   .stall-goods { gap: var(--s2); }
   .stall-goods .tag { font-size: 0.875rem; padding: 6px 20px 6px 7px; margin-left: 0; }
 }
+
+/* 주문 상품 배송 단계: 5칸 막대 (지난 단계·지금 단계는 채움, 남은 단계는 회색) */
+.steps { list-style: none; padding: 0; margin: var(--s3) 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 520px; font-size: var(--text-s); color: var(--ink-soft); }
+.steps li { display: grid; gap: 6px; }
+.steps .seg { display: block; height: 8px; border-radius: 999px; background: var(--line); opacity: 0.6; }
+.steps li.done .seg { background: var(--good); opacity: 1; }
+.steps li.done { color: var(--ink); }
+.steps li.current .seg { background: linear-gradient(90deg, var(--good), var(--tag)); opacity: 1; box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.25); }
+.steps li.current { color: var(--ink); font-weight: 600; }
