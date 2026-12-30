@@ -5,6 +5,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptions;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderTarget;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculation;
 
 import lombok.AccessLevel;
@@ -35,11 +36,14 @@ public class OrderPreviewResponse {
 	private final List<Long> excludedCartItemIds;
 
 	public static OrderPreviewResponse of(OrderCalculation calculation, CustomerOrderInfo customer,
-		List<Long> excludedCartItemIds, OrderCouponOptions couponOptions) {
+		OrderTarget target, OrderCouponOptions couponOptions) {
 		return new OrderPreviewResponse(
 			customer.getEmail(),
 			OrderDeliveryResponse.from(customer),
-			calculation.getItems().stream().map(item -> OrderPreviewItemResponse.of(item, couponOptions)).toList(),
+			calculation.getItems()
+				.stream()
+				.map(item -> OrderPreviewItemResponse.of(item, target, couponOptions))
+				.toList(),
 			calculation.getPlatformCouponId(),
 			couponOptions.getPlatformOptions(),
 			calculation.getTotalProductAmount(),
@@ -47,6 +51,6 @@ public class OrderPreviewResponse {
 			calculation.getTotalPlatformDiscountAmount(),
 			calculation.getDeliveryFee(),
 			calculation.getPaymentAmount(),
-			excludedCartItemIds);
+			target.getExcludedCartItemIds());
 	}
 }

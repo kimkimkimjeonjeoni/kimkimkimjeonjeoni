@@ -62,6 +62,8 @@ public class OrderItem {
 
 	private Long sellerCustomerCouponId;
 
+	private Long timeSaleProductId;
+
 	@Column(nullable = false)
 	private int refundedQuantity;
 
@@ -81,13 +83,14 @@ public class OrderItem {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private OrderItem(Long orderId, ProductSnapshot product, int quantity, long sellerDiscountAmount,
-		long platformDiscountAmount, Long sellerCustomerCouponId) {
+		long platformDiscountAmount, Long sellerCustomerCouponId, Long timeSaleProductId) {
 		this.orderId = orderId;
 		this.product = product;
 		this.quantity = quantity;
 		this.sellerDiscountAmount = sellerDiscountAmount;
 		this.platformDiscountAmount = platformDiscountAmount;
 		this.sellerCustomerCouponId = sellerCustomerCouponId;
+		this.timeSaleProductId = timeSaleProductId;
 		this.status = OrderItemStatus.ORDERED;
 		this.refundedQuantity = 0;
 		this.refundedAmount = 0L;
@@ -102,6 +105,7 @@ public class OrderItem {
 			.sellerDiscountAmount(item.getSellerDiscountAmount())
 			.platformDiscountAmount(item.getPlatformDiscountAmount())
 			.sellerCustomerCouponId(item.getSellerCouponId())
+			.timeSaleProductId(item.getTimeSaleProductId())
 			.build();
 	}
 
