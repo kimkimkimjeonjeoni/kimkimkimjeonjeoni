@@ -15,22 +15,22 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class ClaimCreateRequest {
-	@NotNull
+	@NotNull(message = "주문 ID는 필수입니다.")
 	private Long orderId;
 
-	@NotNull
+	@NotNull(message = "클레임 유형은 필수입니다.")
 	private ClaimType claimType;
 
-	@NotNull
+	@NotNull(message = "클레임 사유는 필수입니다.")
 	private ClaimReasonType claimReasonType;
 
-	@Size(max = 500)
+	@Size(max = 500, message = "상세 사유는 500자 이하로 입력해주세요.")
 	private String reason;
 
-	@Size(max = 255)
+	@Size(max = 255, message = "수거지 주소는 255자 이하로 입력해주세요.")
 	private String pickupAddress;
 
-	@NotEmpty
+	@NotEmpty(message = "요청할 상품을 1개 이상 선택해주세요.")
 	@Valid
-	private List<ClaimItemRequest> items;
+	private List<@NotNull(message = "요청 상품은 null일 수 없습니다.") ClaimItemRequest> items;
 }

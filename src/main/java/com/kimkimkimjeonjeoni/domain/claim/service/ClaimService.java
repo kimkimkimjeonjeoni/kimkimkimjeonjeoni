@@ -27,7 +27,6 @@ import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimItemRepository;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimRepository;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
-import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 
 import lombok.RequiredArgsConstructor;
@@ -37,7 +36,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class ClaimService {
 
-	private final OrderRepository orderRepository;
+	private final OrderService orderService;
 	private final ClaimRepository claimRepository;
 	private final ClaimItemRepository claimItemRepository;
 
@@ -45,7 +44,6 @@ public class ClaimService {
 	private static final Set<ClaimStatus> ACTIVE_STATUSES = Arrays.stream(ClaimStatus.values())
 		.filter(ClaimStatus::isActive)
 		.collect(Collectors.toUnmodifiableSet());
-	private final OrderService orderService;
 
 	// 기능 : 주문 상품에 진행 중인 클레임 있는지
 	public boolean hasActiveClaim(Long orderItemId) {
@@ -90,8 +88,8 @@ public class ClaimService {
 			.map(item -> ClaimItem.create(
 				claim.getId(),
 				item.getOrderItemId(),
-				item.getQuantity()
-			)).toList());
+				item.getQuantity()))
+			.toList());
 
 		return ClaimCreateResponse.from(claim);
 	}

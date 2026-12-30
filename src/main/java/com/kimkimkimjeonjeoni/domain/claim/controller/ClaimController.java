@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/customer/claims")
 public class ClaimController {
 
-	private ClaimService claimService;
+	private final ClaimService claimService;
 
 	// 클레임 요청
 	@PostMapping

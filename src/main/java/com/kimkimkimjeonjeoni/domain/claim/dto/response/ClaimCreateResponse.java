@@ -27,7 +27,6 @@ public class ClaimCreateResponse {
 			claim.getClaimNumber(),
 			claim.getClaimType(),
 			claim.getClaimReasonType(),
-			claim.getStatus()
-		);
+			claim.getStatus());
 	}
 }
