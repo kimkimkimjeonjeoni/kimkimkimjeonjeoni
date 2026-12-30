@@ -152,9 +152,14 @@ class TimeSaleStockConcurrencyTest {
 			});
 		}
 
-		startLatch.countDown();
-		doneLatch.await(60, TimeUnit.SECONDS);
-		executorService.shutdown();
+		try {
+			startLatch.countDown();
+			assertThat(doneLatch.await(60, TimeUnit.SECONDS)).as("60초 안에 모든 요청이 끝나야 한다").isTrue();
+		} finally {
+			// 시간 초과, 인터럽트로 끝나도 남은 작업을 멈추고 스레드가 정리될 때까지 기다린다
+			executorService.shutdownNow();
+			executorService.awaitTermination(10, TimeUnit.SECONDS);
+		}
 	}
 
 	@FunctionalInterface
