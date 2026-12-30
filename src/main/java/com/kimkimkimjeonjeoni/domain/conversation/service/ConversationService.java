@@ -121,4 +121,12 @@ public class ConversationService {
 		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId);
 		eventPublisher.publishEvent(ConversationReadEvent.of(conversationId, response));
 	}
+
+	@Transactional
+	public void leaveConversation(Long conversationId, Long customerId) {
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, customerId,
+			SenderType.CUSTOMER);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CUSTOMER_LEFT);
+		conversation.leave();
+	}
 }

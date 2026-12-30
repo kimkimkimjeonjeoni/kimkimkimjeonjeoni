@@ -99,4 +99,15 @@ public class ConversationController {
 		conversationService.readConversation(conversationId, authUser.getId(), SenderType.CUSTOMER, request);
 		return ResponseEntity.noContent().build();
 	}
+
+	@PostMapping("/{conversationId}/leave")
+	public ResponseEntity<Void> leaveConversation(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId) {
+		conversationService.leaveConversation(conversationId, authUser.getId());
+		return ResponseEntity.noContent().build();
+	}
 }
