@@ -84,7 +84,6 @@ function TimeSales() {
         <h2>{sale.name || '타임세일'}</h2>
         <span className="muted">{dateTime(sale.endAt)}까지</span>
       </div>
-      <p className="note">세일 가격은 미리 보기예요. 아직 주문 금액에는 적용되지 않아요.</p>
       <div className="goods">
         {sale.products.map((p) => (
           <Link key={p.timeSaleProductId} to={`/products/${p.productId}`} className={`card ${p.remainingQuantity === 0 ? 'soldout' : ''}`}>
