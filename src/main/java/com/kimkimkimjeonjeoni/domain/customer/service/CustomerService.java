@@ -127,6 +127,24 @@ public class CustomerService {
 
 	}
 
+	// 프로필 사진 변경
+	@Transactional
+	public String updateProfileImageUrl(Long customerId, String newUrl) {
+
+		// 1. 존재하는 회원인지 (락 걸고 조회 -> 동시 프로필 사진 변경 시 s3에 안 지워지는 파일이 남을 수 있음)
+		Customer customer = customerRepository.findActiveByIdForUpdate(customerId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+
+		// 2. 기존 프로필 사진 url
+		String oldUrl = customer.getProfileImageUrl();
+
+		// 3. 프로필 사진 url 변경
+		customer.updateProfileImageUrl(newUrl);
+
+		// 4. 기존 프로필 사진 url 반환
+		return oldUrl;
+	}
+
 	// 주문용 회원 정보 조회
 	public CustomerOrderInfo findCustomerOrderInfo(Long customerId) {
 		return CustomerOrderInfo.from(findActiveCustomer(customerId));

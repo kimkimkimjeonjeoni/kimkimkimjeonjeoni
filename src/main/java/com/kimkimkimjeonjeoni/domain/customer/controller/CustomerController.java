@@ -16,11 +16,13 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerAddressUpdateR
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUploadUrlRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerAddressUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGradeGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerProfileImageService;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.customer.service.GradeService;
@@ -114,6 +116,17 @@ public class CustomerController {
 		@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody CustomerProfileImageUploadUrlRequest request
 	) {
 		PresignedUpload response = customerProfileImageService.createProfileImageUploadUrl(authUser, request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// - 2. 프로필 사진 조회용 url 저장 및 발급
+	@PatchMapping("/profile-image")
+	public ResponseEntity<ApiResponse<CustomerProfileImageUpdateResponse>> updateProfileImage(@AuthenticationPrincipal AuthUser authUser,
+		@Valid @RequestBody
+		CustomerProfileImageUpdateRequest request) {
+
+		CustomerProfileImageUpdateResponse response = customerProfileImageService.updateProfileImage(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

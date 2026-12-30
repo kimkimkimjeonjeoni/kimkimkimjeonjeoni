@@ -3,8 +3,9 @@ package com.kimkimkimjeonjeoni.domain.customer.service;
 import org.springframework.stereotype.Service;
 
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUploadUrlRequest;
-import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.infra.s3.PresignedUpload;
 import com.kimkimkimjeonjeoni.infra.s3.S3ImageClient;
@@ -32,5 +33,22 @@ public class CustomerProfileImageService {
 			request.getContentType());
 
 		return response;
+	}
+
+	public CustomerProfileImageUpdateResponse updateProfileImage(AuthUser authUser, CustomerProfileImageUpdateRequest request) {
+
+		// 1. 키 값 검증
+		String newUrl = s3ImageClient.confirmUpload("customer/" + authUser.getId(), request.getKey());
+
+		// 2. 프로필 사진 변경 메서드 수행 (트랜잭션)
+		String oldUrl = customerService.updateProfileImageUrl(authUser.getId(), newUrl);
+
+		// 3. 기존 프로필 사진 url 제거(같은 key 2번 보내면 프로필 사진 삭제되는 것을 방지)
+		if (!newUrl.equals(oldUrl)) {
+			s3ImageClient.remove(oldUrl);
+		}
+
+		// 4. dto 반환
+		return CustomerProfileImageUpdateResponse.from(newUrl);
 	}
 }
