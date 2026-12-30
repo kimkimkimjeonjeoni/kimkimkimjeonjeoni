@@ -296,7 +296,7 @@ export function ClaimDetail() {
             <p className="muted">{c.claimNumber} · 요청일 {date(c.requestedAt)}</p>
             <ClaimSteps type={c.claimType} status={c.status} />
             {c.status === 'REJECTED' && <p className="note">판매자가 요청을 거절했어요. 사유: {c.rejectReason}</p>}
-            {c.status === 'WITHDRAWN' && <p className="note">철회한 요청이에요. 같은 상품으로 다시 요청할 수 있어요.</p>}
+            {c.status === 'WITHDRAWN' && <p className="note">철회한 요청이에요.</p>}
           </div>
           <div className="two">
             <section className="panel stack">
@@ -358,7 +358,10 @@ export function ClaimDetail() {
                 claim.reload()
               }}
             >
-              이 {CLAIM_TYPE[c.claimType]} 요청을 철회할까요? 철회한 뒤에도 같은 상품으로 다시 요청할 수 있어요.
+              이 {CLAIM_TYPE[c.claimType]} 요청을 철회할까요? 철회한 요청은 되돌릴 수 없어요.
+              {c.claimType === 'CANCEL'
+                ? ' 배송 준비가 시작되면 다시 취소할 수 없어요.'
+                : ' 다시 요청하려면 반품 기간(배송 완료 후 7일) 안이어야 해서, 기간이 지났으면 다시 요청할 수 없어요.'}
             </Confirm>
           )}
         </div>
