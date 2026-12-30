@@ -21,9 +21,13 @@ export default function Checkout() {
   const [run, busy] = useAction()
   const preview = useLoad(() => (cartItemIds.length ? customerApi.post('/customer/orders/preview', applied) : null), [JSON.stringify(applied), params.get('items')])
 
-  if (cartItemIds.length === 0) return <Empty action={<Link className="btn" to="/cart">장바구니로 가기</Link>}>주문할 상품을 먼저 골라 주세요.</Empty>
+  if (cartItemIds.length === 0) {
+    return <Empty action={<Link className="btn" to="/cart">장바구니로 가기</Link>}>주문할 상품을 먼저 골라 주세요.</Empty>
+  }
 
-  // 쿠폰을 고르면 바로 다시 계산한다. 계산이 안 되는 조합이면(예: 셀러 쿠폰 때문에 플랫폼 쿠폰 최소 금액 미달) 이유를 알리고 그대로 둔다
+  // ================================ 쿠폰 ================================
+
+  // 쿠폰을 고르면 바로 다시 계산한다. 계산이 안 되는 조합이면 이유를 알리고 그대로 둔다
   const changeCoupons = (next) =>
     run(async () => {
       await customerApi.post('/customer/orders/preview', next)
@@ -39,16 +43,21 @@ export default function Checkout() {
     })
   const pickPlatform = (value) => changeCoupons({ ...applied, platformCouponId: value ? Number(value) : null })
 
+  // 쿠폰을 모두 해제한다. 상품마다 null 을 보내야 장바구니에 저장된 셀러 쿠폰도 다시 적용되지 않는다
   const clearCoupons = () =>
     setApplied({
       cartItemIds,
       platformCouponId: null,
       sellerCoupons: cartItemIds.map((cartItemId) => ({ cartItemId, customerCouponId: null })),
     })
+
+  // 모든 쿠폰을 해제한 상태인지 (상품마다 null 을 보냈을 때만, 빈 목록은 "저장된 쿠폰 그대로"라서 아님)
   const couponsCleared =
     applied.platformCouponId === null &&
     applied.sellerCoupons.length === cartItemIds.length &&
     applied.sellerCoupons.every((c) => c.customerCouponId === null)
+
+  // ================================ 주문 · 결제 ================================
 
   const goComplete = ({ orderId, portonePaymentId }) =>
     navigate(`${completePath(orderId)}&paymentId=${encodeURIComponent(portonePaymentId)}`, { replace: true })
@@ -76,7 +85,7 @@ export default function Checkout() {
         return create()
       })
     } catch (e) {
-      if (e.status === 409) preview.reload()
+      if (e.status === 409) preview.reload() // 가격·재고·타임세일이 바뀌었으면 주문서를 다시 계산
       throw e
     }
     if (!created) return
@@ -96,10 +105,13 @@ export default function Checkout() {
     goComplete(created)
   }
 
+  // ================================ 화면 ================================
+
   return (
     <div className="stack">
       <h1>주문서</h1>
       {preview.error && couponsCleared ? (
+        // 쿠폰을 모두 빼도 안 되면 상품 문제 (재고, 판매 중지)
         <Empty action={<Link className="btn" to="/cart">장바구니로 가기</Link>}>{preview.error.message}</Empty>
       ) : preview.error ? (
         <Empty action={<Btn onClick={clearCoupons}>쿠폰 없이 계산하기</Btn>}>{preview.error.message}</Empty>
@@ -111,20 +123,7 @@ export default function Checkout() {
                 <section>
                   <h2>주문 상품</h2>
                   {p.items.map((i) => (
-                    <div key={i.cartItemId} className="line">
-                      <Photo src={i.product.thumbnailUrl} name={i.product.productName} thumb />
-                      <div className="grow">
-                        <p className="small muted">{i.product.brandName}</p>
-                        <p>{i.product.productName}</p>
-                        <p>{won(i.productAmount)} <span className="muted">({i.quantity}개)</span></p>
-                      </div>
-                      {i.sellerCouponOptions.length > 0 && (
-                        <label className="field">
-                          <span>브랜드 쿠폰</span>
-                          <CouponSelect value={i.sellerCouponId} options={i.sellerCouponOptions} disabled={busy} onChange={(v) => pickSeller(i.cartItemId, v)} />
-                        </label>
-                      )}
-                    </div>
+                    <OrderLine key={i.cartItemId} item={i} busy={busy} onPickCoupon={(v) => pickSeller(i.cartItemId, v)} />
                   ))}
                 </section>
                 <section className="stack">
@@ -165,7 +164,7 @@ export default function Checkout() {
                     <Form
                       key={editingDelivery || !hasDefault(p.delivery) ? 'edit' : 'default'}
                       submit={`${won(p.paymentAmount)} 주문하기`}
-                      initial={{ receiverName: p.delivery?.receiverName, receiverPhone: p.delivery?.receiverPhone, deliveryAddress: p.delivery?.deliveryAddress, deliveryRequest }}
+                      initial={{ ...p.delivery, deliveryRequest }}
                       fields={editingDelivery || !hasDefault(p.delivery) ? [...addressFields, requestField] : [requestField]}
                       onSubmit={order}
                     />
@@ -182,6 +181,42 @@ export default function Checkout() {
     </div>
   )
 }
+
+// 주문 상품 한 줄: 상품 정보, 가격(타임세일이면 할인율·할인가·정가), 브랜드 쿠폰 선택
+function OrderLine({ item, busy, onPickCoupon }) {
+  return (
+    <div className="line">
+      <Photo src={item.product.thumbnailUrl} name={item.product.productName} thumb />
+      <div className="grow">
+        <p className="small muted">{item.product.brandName}</p>
+        <p>
+          <Link to={`/products/${item.product.productId}`}>{item.product.productName}</Link>{' '}
+          <span className="count">· {item.quantity}개</span>
+        </p>
+        <div className="price-row">
+          {item.timeSale ? (
+            <>
+              <s className="was">{won(item.regularAmount)}</s>
+              <span className="tag left">{won(item.productAmount)}</span>
+              <span className="time-sale-badge">타임세일 {discountRate(item)}%</span>
+            </>
+          ) : (
+            <span className="price">{won(item.productAmount)}</span>
+          )}
+        </div>
+      </div>
+      {item.sellerCouponOptions.length > 0 && (
+        <label className="field">
+          <span>브랜드 쿠폰</span>
+          <CouponSelect value={item.sellerCouponId} options={item.sellerCouponOptions} disabled={busy} onChange={onPickCoupon} />
+        </label>
+      )}
+    </div>
+  )
+}
+
+// 정가 대비 할인율 (내림: 실제보다 크게 보이지 않도록)
+const discountRate = (item) => Math.floor(((item.regularAmount - item.productAmount) / item.regularAmount) * 100)
 
 // 쿠폰 선택: 쓸 수 있는 쿠폰은 할인 금액과 함께, 쓸 수 없는 쿠폰은 이유와 함께 흐리게(선택 불가)
 function CouponSelect({ label, value, options, disabled, onChange }) {
