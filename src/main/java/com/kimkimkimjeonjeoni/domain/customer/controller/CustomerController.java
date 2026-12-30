@@ -23,10 +23,10 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGradeGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUploadUrlResponse;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerProfileImageService;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.customer.service.GradeService;
-import com.kimkimkimjeonjeoni.infra.s3.PresignedUpload;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -112,13 +112,14 @@ public class CustomerController {
 
 	// - 1. 프로필 사진 업로드 url 발급
 	@PostMapping("/profile-image/upload-url")
-	public ResponseEntity<ApiResponse<PresignedUpload>> createProfileImageUploadUrl(
+	public ResponseEntity<ApiResponse<CustomerProfileImageUploadUrlResponse>> createProfileImageUploadUrl(
 		@AuthenticationPrincipal
 		AuthUser authUser,
 		@Valid
 		@RequestBody
 		CustomerProfileImageUploadUrlRequest request) {
-		PresignedUpload response = customerProfileImageService.createProfileImageUploadUrl(authUser, request);
+		CustomerProfileImageUploadUrlResponse response = customerProfileImageService.createProfileImageUploadUrl(
+			authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}

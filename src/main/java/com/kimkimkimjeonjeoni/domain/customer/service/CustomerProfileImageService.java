@@ -6,6 +6,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUploadUrlRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerProfileImageUploadUrlResponse;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.infra.s3.PresignedUpload;
 import com.kimkimkimjeonjeoni.infra.s3.S3ImageClient;
@@ -22,15 +23,18 @@ public class CustomerProfileImageService {
 	private final S3ImageClient s3ImageClient;
 
 	// 프로필 사진 업로드 url 발급
-	public PresignedUpload createProfileImageUploadUrl(AuthUser authUser,
+	public CustomerProfileImageUploadUrlResponse createProfileImageUploadUrl(AuthUser authUser,
 		CustomerProfileImageUploadUrlRequest request) {
 
 		// 1. 회원 검증
 		Customer customer = customerService.findActiveCustomer(authUser.getId());
 
 		// 2. 프로필 사진 url 발급
-		PresignedUpload response = s3ImageClient.createUploadUrl("customer/" + customer.getId(),
+		PresignedUpload presignedUpload = s3ImageClient.createUploadUrl("customer/" + customer.getId(),
 			request.getContentType(), request.getContentLength());
+
+		// 3. dto 변환
+		CustomerProfileImageUploadUrlResponse response = CustomerProfileImageUploadUrlResponse.from(presignedUpload);
 
 		return response;
 	}
