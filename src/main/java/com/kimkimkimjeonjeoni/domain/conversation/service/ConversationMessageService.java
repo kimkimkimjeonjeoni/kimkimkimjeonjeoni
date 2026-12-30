@@ -1,6 +1,5 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -14,7 +13,6 @@ import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessag
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
-import com.kimkimkimjeonjeoni.domain.conversation.event.ConversationMessageCreatedEvent;
 import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationMessageRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -26,7 +24,7 @@ public class ConversationMessageService {
 
 	private final ConversationMessageRepository messageRepository;
 	private final ConversationFinder conversationFinder;
-	private final ApplicationEventPublisher eventPublisher;
+	private final ConversationMessageAppender messageAppender;
 
 	/**
 	 * 메시지 생성
@@ -53,10 +51,8 @@ public class ConversationMessageService {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
 		}
 
-		appendMessage(conversation, ConversationMessage.createUserMessage(
+		messageAppender.appendUserMessage(conversation, ConversationMessage.createUserMessage(
 			conversation, request.getClientRequestId(), sender, userId, request.getContent()));
-
-		conversation.read(sender); // 사용자 읽음 포인터 최신화
 	}
 
 	/** 문의 메시지 목록 조회 */
@@ -71,17 +67,5 @@ public class ConversationMessageService {
 			conversation.getId(), before, PageRequest.of(0, size));
 
 		return SliceResponse.from(slice.map(ConversationMessageResponse::from));
-	}
-
-	// ----- 헬퍼 -----
-
-	// 메시지 저장 -> 마지막 메시지 변경 -> 메시지 이벤트 발행
-	void appendMessage(Conversation conversation, ConversationMessage message) {
-		ConversationMessage savedMessage = messageRepository.save(message);
-		conversation.updateLastMessage(savedMessage.getId(), savedMessage.getContent(), savedMessage.getCreatedAt());
-
-		// 커밋 성공 시 리스너가 토픽으로 전달
-		eventPublisher.publishEvent(new ConversationMessageCreatedEvent(
-			conversation.getId(), ConversationMessageResponse.from(savedMessage)));
 	}
 }

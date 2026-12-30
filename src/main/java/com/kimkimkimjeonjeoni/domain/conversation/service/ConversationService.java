@@ -26,28 +26,24 @@ import lombok.RequiredArgsConstructor;
 public class ConversationService {
 
 	private final ConversationRepository conversationRepository;
-	private final ConversationMessageService conversationMessageService;
 	private final ConversationFinder conversationFinder;
+	private final ConversationMessageAppender messageAppender;
 
 	/**
 	 * 문의(채팅방) 생성
 	 *
 	 * <p> 메시지가 없는 빈 방 문제를 제거하기 위해 (채팅방 + 첫 메시지) 같은 트랜잭션에서 생성
 	 * <p> 구독자가 없어 메시지 발행은 불필요하지만 마지막 메시지 업데이트 등 통일성을 위해,
-	 * <br>{@link ConversationMessageService#appendMessage(Conversation, ConversationMessage)} 사용
+	 * <br>{@link ConversationMessageAppender#appendUserMessage(Conversation, ConversationMessage)} 사용
 	 */
 	@Transactional
 	public ConversationDetailResponse createConversation(Long customerId, ConversationCreateRequest request) {
 		Conversation conversation = conversationRepository.save(
 			Conversation.create(customerId, request.getOrderId(), request.getInquiryType()));
 
-		appendSystemMessage(conversation, SystemMessage.CONVERSATION_STARTED);
-
-		// 첫 메시지 생성 -> 채팅방 마지막 메시지 업데이트 -> 커밋 성공 시 토픽 전송 예약
-		conversationMessageService.appendMessage(conversation,
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_STARTED);
+		messageAppender.appendUserMessage(conversation,
 			ConversationMessage.createFirstMessage(conversation, customerId, request.getContent()));
-
-		conversation.read(SenderType.CUSTOMER); // 사용자 읽기 포인터 최신화
 		return ConversationDetailResponse.from(conversation);
 	}
 
@@ -85,7 +81,7 @@ public class ConversationService {
 	public ConversationDetailResponse assignAdmin(Long adminId, Long conversationId) {
 		Conversation conversation = conversationFinder.findConversationForUpdate(conversationId);
 		conversation.assignAdmin(adminId);
-		appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
 		return ConversationDetailResponse.from(conversation);
 	}
 
@@ -99,7 +95,7 @@ public class ConversationService {
 		Conversation conversation = conversationFinder
 			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.releaseAdmin();
-		appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
 	}
 
 	/** 상담 종료 */
@@ -108,14 +104,6 @@ public class ConversationService {
 		Conversation conversation = conversationFinder
 			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.close();
-		appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
-	}
-
-	// ----- 헬퍼 -----
-
-	// 시스템 메시지 생성 -> 채팅방 마지막 메시지 업데이트 -> 커밋 성공 시 토픽 전송 예약
-	private void appendSystemMessage(Conversation conversation, SystemMessage message) {
-		conversationMessageService.appendMessage(conversation,
-			ConversationMessage.createSystemMessage(conversation, message));
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
 	}
 }
