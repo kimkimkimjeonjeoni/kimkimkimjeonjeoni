@@ -22,7 +22,7 @@ public class ConversationMessageAppender {
 	// 읽음 포인터까지 최신화
 	public void appendUserMessage(Conversation conversation, ConversationMessage message) {
 		appendMessage(conversation, message);
-		conversation.read(message.getSenderType());
+		conversation.read(message.getSenderType(), message.getId());
 	}
 
 	public void appendSystemMessage(Conversation conversation, SystemMessage message) {

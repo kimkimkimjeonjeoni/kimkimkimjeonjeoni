@@ -128,12 +128,17 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
-	// 마지막 메시지까지 읽음 처리
-	public void read(SenderType sender) {
-		switch (sender) {
-			case ADMIN -> adminLastReadMessageId = lastMessageId;
-			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
+	public void read(SenderType reader, Long messageId) {
+		Long readUntil = Math.min(messageId, this.lastMessageId); // 마지막 메시지를 넘어가지 않음
+		switch (reader) {
+			case ADMIN -> adminLastReadMessageId = later(adminLastReadMessageId, readUntil);
+			case CUSTOMER -> customerLastReadMessageId = later(customerLastReadMessageId, readUntil);
 		}
+	}
+
+	// 포인터가 이전 메시지로 돌아가지 않음
+	private Long later(Long currentId, Long requestedId) {
+		return (currentId == null) ? requestedId : Math.max(currentId, requestedId);
 	}
 
 	public boolean hasUnread(SenderType sender) {
