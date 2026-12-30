@@ -15,6 +15,7 @@ import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationCreateRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
@@ -22,6 +23,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SystemMessage;
+import com.kimkimkimjeonjeoni.domain.conversation.event.ConversationReadEvent;
 import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 
@@ -109,5 +111,14 @@ public class ConversationService {
 			SenderType.ADMIN);
 		conversation.close();
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
+	}
+
+	/** 읽음 처리 */
+	@Transactional
+	public void read(Long conversationId, Long userId, SenderType sender, ConversationReadRequest request) {
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, userId, sender);
+		Long lastReadMessageId = conversation.read(sender, request.getLastReadMessageId());
+		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId);
+		eventPublisher.publishEvent(ConversationReadEvent.of(conversationId, response));
 	}
 }

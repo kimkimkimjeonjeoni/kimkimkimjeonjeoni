@@ -18,6 +18,7 @@ import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationCreateRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
@@ -83,5 +84,19 @@ public class ConversationController {
 		return ResponseEntity.ok().body(
 			messageService.findConversationMessageList(conversationId, authUser.getId(), SenderType.CUSTOMER,
 				request));
+	}
+
+	@PostMapping("/{conversationId}/read")
+	public ResponseEntity<Void> readConversation(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId,
+		@Valid
+		@RequestBody
+		ConversationReadRequest request) {
+		conversationService.read(conversationId, authUser.getId(), SenderType.CUSTOMER, request);
+		return ResponseEntity.noContent().build();
 	}
 }

@@ -99,7 +99,7 @@ public class Conversation {
 		boolean isParticipant = switch (sender) {
 			case ADMIN -> isAssignedTo(userId);
 			case CUSTOMER -> isOwnedBy(userId) && this.customerLeftAt == null;
-			case SYSTEM -> false;
+			case SYSTEM -> throw invalidSender(sender);
 		};
 
 		if (!isParticipant) {
@@ -128,16 +128,17 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
-	public void read(SenderType reader, Long messageId) {
+	public Long read(SenderType reader, Long messageId) {
 		Long readUntil = Math.min(messageId, this.lastMessageId); // 마지막 메시지를 넘어가지 않음
-		switch (reader) {
+		return switch (reader) {
 			case ADMIN -> adminLastReadMessageId = later(adminLastReadMessageId, readUntil);
 			case CUSTOMER -> customerLastReadMessageId = later(customerLastReadMessageId, readUntil);
-		}
+			case SYSTEM -> throw invalidSender(reader);
+		};
 	}
 
 	// 포인터가 이전 메시지로 돌아가지 않음
-	private Long later(Long currentId, Long requestedId) {
+	private static Long later(Long currentId, Long requestedId) {
 		return (currentId == null) ? requestedId : Math.max(currentId, requestedId);
 	}
 
@@ -145,7 +146,7 @@ public class Conversation {
 		return switch (sender) {
 			case ADMIN -> isUnread(adminLastReadMessageId);
 			case CUSTOMER -> isUnread(customerLastReadMessageId);
-			case SYSTEM -> false;
+			case SYSTEM -> throw invalidSender(sender);
 		};
 	}
 
@@ -174,5 +175,10 @@ public class Conversation {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_STATUS_NOT_CHANGEABLE);
 		}
 		this.status = next;
+	}
+
+	// 고객/관리자만 가능한 기능에 다른 SenderType이 들어온 경우 (서버 호출 오류)
+	private static IllegalArgumentException invalidSender(SenderType sender) {
+		return new IllegalArgumentException("사용자가 아닙니다. senderType=" + sender);
 	}
 }
