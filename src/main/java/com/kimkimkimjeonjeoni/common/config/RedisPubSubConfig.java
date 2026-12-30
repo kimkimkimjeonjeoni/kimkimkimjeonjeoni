@@ -1,0 +1,29 @@
+package com.kimkimkimjeonjeoni.common.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
+
+import com.kimkimkimjeonjeoni.common.websocket.redis.RedisStompSubscriber;
+
+@Configuration
+public class RedisPubSubConfig {
+
+	@Bean
+	public ChannelTopic redisStompChannel() {
+		return new ChannelTopic("stomp:message");
+	}
+
+	// 채널 추가시 빈 등록
+
+	@Bean
+	public RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory connectionFactory,
+		RedisStompSubscriber stompSubscriber, ChannelTopic redisStompChannel) {
+		RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+		container.setConnectionFactory(connectionFactory);
+		container.addMessageListener(stompSubscriber, redisStompChannel);
+		return container;
+	}
+}

@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.brand.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -13,6 +14,7 @@ import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandDetailResponse;
 import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandResponse;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
 import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class BrandService {
 
 	private final BrandRepository brandRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// 브랜드 목록 조회
 	public PageResponse<BrandResponse> getBrands(Pageable pageable) {
@@ -58,6 +61,8 @@ public class BrandService {
 		}
 
 		brand.softDelete();
+
+		eventPublisher.publishEvent(new ProductChangedEvent()); // 상품 검색 캐시를 비운다
 	}
 
 	// 브랜드 복구
@@ -67,6 +72,7 @@ public class BrandService {
 			.orElseThrow(() -> new BusinessException(BrandErrorCode.BRAND_NOT_FOUND));
 
 		brand.restore();
+		eventPublisher.publishEvent(new ProductChangedEvent()); // 상품 검색 캐시를 비운다
 		return BrandResponse.from(brand);
 	}
 

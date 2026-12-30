@@ -15,6 +15,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
+import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 import com.kimkimkimjeonjeoni.domain.cart.dto.response.CartResponse;
 import com.kimkimkimjeonjeoni.domain.cart.entity.Cart;
 import com.kimkimkimjeonjeoni.domain.cart.entity.CartItem;
@@ -38,6 +40,7 @@ class CartServiceDiscountTest {
 	private static final Long PRODUCT_ID = 100L;
 	private static final Long SELLER_ID = 200L;
 	private static final Long MEMBER_COUPON_ID = 300L;
+	private static final Long BRAND_ID = 400L;
 	private static final long TOTAL_PRICE = 150_000L; // 50,000원 x 3개
 	private static final long DISCOUNT_AMOUNT = 15_000L;
 
@@ -51,6 +54,8 @@ class CartServiceDiscountTest {
 	private CustomerCouponRepository customerCouponRepository;
 	@Mock
 	private SellerRepository sellerRepository;
+	@Mock
+	private BrandRepository brandRepository;
 
 	@InjectMocks
 	private CartService cartService;
@@ -108,52 +113,18 @@ class CartServiceDiscountTest {
 		assertPrice(cartService.findCart(CUSTOMER_ID), 0, 0);
 	}
 
-	// 50,000원짜리 상품 3개가 담긴 장바구니
-	private void givenCart(int stock, Long memberCouponId) {
-		Cart cart = mock(Cart.class);
-		lenient().when(cart.getId()).thenReturn(CART_ID);
+	@Test
+	@DisplayName("삭제된 브랜드의 상품은 구매할 수 없고 총금액에서 제외한다")
+	void findCart_deletedBrand() {
+		givenCart(10, MEMBER_COUPON_ID);
+		givenCoupon(CustomerCouponStatus.UNUSED, LocalDateTime.now().plusDays(1), true);
+		givenBrand(true);
 
-		CartItem cartItem = CartItem.create(CART_ID, PRODUCT_ID, 3);
-		cartItem.updateCoupon(memberCouponId);
+		CartResponse response = cartService.findCart(CUSTOMER_ID);
 
-		Product product = mock(Product.class);
-		lenient().when(product.getId()).thenReturn(PRODUCT_ID);
-		lenient().when(product.getSellerId()).thenReturn(SELLER_ID);
-		lenient().when(product.getPrice()).thenReturn(50_000L);
-		lenient().when(product.getStock()).thenReturn(stock);
-		lenient().when(product.getStatus()).thenReturn(ProductStatus.APPROVED);
-
-		Seller seller = mock(Seller.class);
-		lenient().when(seller.getId()).thenReturn(SELLER_ID);
-
-		lenient().when(cartRepository.findByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(cart));
-		lenient().when(cartItemRepository.findAllByCartIdOrderByIdDesc(CART_ID)).thenReturn(List.of(cartItem));
-		lenient().when(productRepository.findAllById(List.of(PRODUCT_ID))).thenReturn(List.of(product));
-		lenient().when(sellerRepository.findAllById(List.of(SELLER_ID))).thenReturn(List.of(seller));
-	}
-
-	private void givenCoupon(CustomerCouponStatus status, LocalDateTime expiresAt, boolean minOrderAmountMet) {
-		Coupon coupon = mock(Coupon.class);
-		lenient().when(coupon.getValidStartAt()).thenReturn(LocalDateTime.now().minusDays(10));
-		lenient().when(coupon.isMinOrderAmountMet(TOTAL_PRICE)).thenReturn(minOrderAmountMet);
-		lenient().when(coupon.calculateDiscount(TOTAL_PRICE)).thenReturn(DISCOUNT_AMOUNT);
-
-		CustomerCoupon customerCoupon = mock(CustomerCoupon.class);
-		lenient().when(customerCoupon.getId()).thenReturn(MEMBER_COUPON_ID);
-		lenient().when(customerCoupon.getCoupon()).thenReturn(coupon);
-		lenient().when(customerCoupon.getStatus()).thenReturn(status);
-		lenient().when(customerCoupon.getExpiresAt()).thenReturn(expiresAt);
-
-		lenient().when(customerCouponRepository
-			.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(MEMBER_COUPON_ID)))
-			.thenReturn(List.of(customerCoupon));
-	}
-
-	private void assertPrice(CartResponse response, long totalPrice, long discountAmount) {
-		assertThat(response.getTotalPrice()).isEqualTo(totalPrice);
-		assertThat(response.getItems().get(0).getDiscountAmount()).isEqualTo(discountAmount);
-		assertThat(response.getTotalDiscountAmount()).isEqualTo(discountAmount);
-		assertThat(response.getExpectedPrice()).isEqualTo(totalPrice - discountAmount);
+		assertThat(response.getItems().get(0).isOnSale()).isFalse();
+		assertThat(response.getItems().get(0).isAvailable()).isFalse();
+		assertPrice(response, 0, 0);
 	}
 
 	@Test
@@ -172,52 +143,91 @@ class CartServiceDiscountTest {
 		assertThat(cartService.findCart(CUSTOMER_ID).isCouponConflict()).isFalse();
 	}
 
+	// 50,000원짜리 상품 3개가 담긴 장바구니
+	private void givenCart(int stock, Long memberCouponId) {
+		CartItem cartItem = CartItem.create(CART_ID, PRODUCT_ID, 3);
+		cartItem.updateCoupon(memberCouponId);
+
+		givenCartItems(List.of(cartItem), List.of(mockProduct(PRODUCT_ID, stock)));
+	}
+
 	// 서로 다른 상품 2개에 쿠폰을 1장씩 적용한 장바구니
 	private void givenTwoCoupons(boolean secondStackable) {
-		Cart cart = mock(Cart.class);
-		lenient().when(cart.getId()).thenReturn(CART_ID);
-		Seller seller = mock(Seller.class);
-		lenient().when(seller.getId()).thenReturn(SELLER_ID);
-
 		CartItem first = CartItem.create(CART_ID, 100L, 3);
 		first.updateCoupon(300L);
 		CartItem second = CartItem.create(CART_ID, 101L, 3);
 		second.updateCoupon(301L);
 
-		List<Product> products = List.of(mockProduct(100L), mockProduct(101L));
-		List<CustomerCoupon> coupons = List.of(mockCoupon(300L, true), mockCoupon(301L, secondStackable));
+		givenCartItems(List.of(first, second), List.of(mockProduct(100L, 10), mockProduct(101L, 10)));
 
-		lenient().when(cartRepository.findByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(cart));
-		lenient().when(cartItemRepository.findAllByCartIdOrderByIdDesc(CART_ID)).thenReturn(List.of(first, second));
-		lenient().when(productRepository.findAllById(List.of(100L, 101L))).thenReturn(products);
-		lenient().when(sellerRepository.findAllById(List.of(SELLER_ID))).thenReturn(List.of(seller));
+		LocalDateTime expiresAt = LocalDateTime.now().plusDays(1);
+		List<CustomerCoupon> coupons = List.of(
+			mockCoupon(300L, CustomerCouponStatus.UNUSED, expiresAt, true, true),
+			mockCoupon(301L, CustomerCouponStatus.UNUSED, expiresAt, true, secondStackable));
 		lenient().when(customerCouponRepository
 			.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(300L, 301L)))
 			.thenReturn(coupons);
 	}
 
-	private Product mockProduct(Long id) {
+	private void givenCartItems(List<CartItem> cartItems, List<Product> products) {
+		Cart cart = mock(Cart.class);
+		lenient().when(cart.getId()).thenReturn(CART_ID);
+		Seller seller = mock(Seller.class);
+		lenient().when(seller.getId()).thenReturn(SELLER_ID);
+		List<Long> productIds = cartItems.stream().map(CartItem::getProductId).toList();
+
+		lenient().when(cartRepository.findByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(cart));
+		lenient().when(cartItemRepository.findAllByCartIdOrderByIdDesc(CART_ID)).thenReturn(cartItems);
+		lenient().when(productRepository.findAllById(productIds)).thenReturn(products);
+		lenient().when(sellerRepository.findAllById(List.of(SELLER_ID))).thenReturn(List.of(seller));
+		givenBrand(false);
+	}
+
+	private void givenBrand(boolean deleted) {
+		Brand brand = mock(Brand.class);
+		lenient().when(brand.getId()).thenReturn(BRAND_ID);
+		lenient().when(brand.isDeleted()).thenReturn(deleted);
+		lenient().when(brandRepository.findAllById(List.of(BRAND_ID))).thenReturn(List.of(brand));
+	}
+
+	private void givenCoupon(CustomerCouponStatus status, LocalDateTime expiresAt, boolean minOrderAmountMet) {
+		CustomerCoupon customerCoupon = mockCoupon(MEMBER_COUPON_ID, status, expiresAt, minOrderAmountMet, true);
+		lenient().when(customerCouponRepository
+			.findAllByCustomerIdAndCustomerCouponIds(CUSTOMER_ID, List.of(MEMBER_COUPON_ID)))
+			.thenReturn(List.of(customerCoupon));
+	}
+
+	private Product mockProduct(Long id, int stock) {
 		Product product = mock(Product.class);
 		lenient().when(product.getId()).thenReturn(id);
 		lenient().when(product.getSellerId()).thenReturn(SELLER_ID);
+		lenient().when(product.getBrandId()).thenReturn(BRAND_ID);
 		lenient().when(product.getPrice()).thenReturn(50_000L);
-		lenient().when(product.getStock()).thenReturn(10);
+		lenient().when(product.getStock()).thenReturn(stock);
 		lenient().when(product.getStatus()).thenReturn(ProductStatus.APPROVED);
 		return product;
 	}
 
-	private CustomerCoupon mockCoupon(Long id, boolean stackable) {
+	private CustomerCoupon mockCoupon(Long id, CustomerCouponStatus status, LocalDateTime expiresAt,
+		boolean minOrderAmountMet, boolean stackable) {
 		Coupon coupon = mock(Coupon.class);
 		lenient().when(coupon.getValidStartAt()).thenReturn(LocalDateTime.now().minusDays(10));
-		lenient().when(coupon.isMinOrderAmountMet(TOTAL_PRICE)).thenReturn(true);
+		lenient().when(coupon.isMinOrderAmountMet(TOTAL_PRICE)).thenReturn(minOrderAmountMet);
 		lenient().when(coupon.calculateDiscount(TOTAL_PRICE)).thenReturn(DISCOUNT_AMOUNT);
 		lenient().when(coupon.isStackable()).thenReturn(stackable);
 
 		CustomerCoupon customerCoupon = mock(CustomerCoupon.class);
 		lenient().when(customerCoupon.getId()).thenReturn(id);
 		lenient().when(customerCoupon.getCoupon()).thenReturn(coupon);
-		lenient().when(customerCoupon.getStatus()).thenReturn(CustomerCouponStatus.UNUSED);
-		lenient().when(customerCoupon.getExpiresAt()).thenReturn(LocalDateTime.now().plusDays(1));
+		lenient().when(customerCoupon.getStatus()).thenReturn(status);
+		lenient().when(customerCoupon.getExpiresAt()).thenReturn(expiresAt);
 		return customerCoupon;
+	}
+
+	private void assertPrice(CartResponse response, long totalPrice, long discountAmount) {
+		assertThat(response.getTotalPrice()).isEqualTo(totalPrice);
+		assertThat(response.getItems().get(0).getDiscountAmount()).isEqualTo(discountAmount);
+		assertThat(response.getTotalDiscountAmount()).isEqualTo(discountAmount);
+		assertThat(response.getExpectedPrice()).isEqualTo(totalPrice - discountAmount);
 	}
 }

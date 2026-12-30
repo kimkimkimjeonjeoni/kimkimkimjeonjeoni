@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -26,12 +27,16 @@ import com.kimkimkimjeonjeoni.domain.brand.dto.response.BrandResponse;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
 import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
+import com.kimkimkimjeonjeoni.domain.product.event.ProductChangedEvent;
 
 @ExtendWith(MockitoExtension.class)
 class BrandServiceTest {
 
 	@Mock
 	private BrandRepository brandRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private BrandService brandService;
@@ -183,5 +188,43 @@ class BrandServiceTest {
 			.isInstanceOf(BusinessException.class)
 			.satisfies(ex -> assertThat(((BusinessException)ex).getErrorCode())
 				.isEqualTo(BrandErrorCode.BRAND_NOT_FOUND));
+	}
+
+	@Test
+	@DisplayName("브랜드를 삭제하면 상품 변경 이벤트를 발행한다")
+	void deleteBrand_publishesEvent() {
+		Brand brand = Brand.create("이벤트 브랜드", 1L);
+		given(brandRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(brand));
+
+		brandService.deleteBrand(1L, 10L);
+
+		assertThat(brand.isDeleted()).isTrue();
+		verify(eventPublisher).publishEvent(any(ProductChangedEvent.class));
+	}
+
+	@Test
+	@DisplayName("본인 브랜드가 아니면 삭제하지 않고 이벤트도 발행하지 않는다")
+	void deleteBrand_forbidden_doesNotPublishEvent() {
+		Brand brand = Brand.create("이벤트 브랜드", 1L);
+		given(brandRepository.findByIdAndDeletedAtIsNull(10L)).willReturn(Optional.of(brand));
+
+		assertThatThrownBy(() -> brandService.deleteBrand(2L, 10L))
+			.isInstanceOf(BusinessException.class);
+
+		assertThat(brand.isDeleted()).isFalse();
+		verify(eventPublisher, never()).publishEvent(any(ProductChangedEvent.class));
+	}
+
+	@Test
+	@DisplayName("브랜드를 복구하면 상품 변경 이벤트를 발행한다")
+	void restoreBrand_publishesEvent() {
+		Brand brand = Brand.create("이벤트 브랜드", 1L);
+		brand.softDelete();
+		given(brandRepository.findBySellerId(1L)).willReturn(Optional.of(brand));
+
+		brandService.restoreBrand(1L);
+
+		assertThat(brand.isDeleted()).isFalse();
+		verify(eventPublisher).publishEvent(any(ProductChangedEvent.class));
 	}
 }

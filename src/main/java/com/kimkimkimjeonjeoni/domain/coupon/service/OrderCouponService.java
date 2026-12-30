@@ -14,6 +14,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.info.CouponOrderInfo;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
+import com.kimkimkimjeonjeoni.domain.coupon.enums.CustomerCouponStatus;
 import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 
 import jakarta.persistence.EntityManager;
@@ -64,5 +65,13 @@ public class OrderCouponService {
 		LocalDateTime now = LocalDateTime.now();
 		customerCouponRepository.findAllByCustomerIdAndOrderIdForUpdate(customerId, orderId)
 			.forEach(customerCoupon -> customerCoupon.restore(now));
+	}
+
+	// 주문서에서 보여 줄 사용 가능한 쿠폰
+	public List<CouponOrderInfo> findUsableCouponOrderInfoList(Long customerId) {
+		return customerCouponRepository.findAvailableList(customerId, CustomerCouponStatus.UNUSED, LocalDateTime.now())
+			.stream()
+			.map(CouponOrderInfo::from)
+			.toList();
 	}
 }
