@@ -12,7 +12,8 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-@JsonPropertyOrder({"claimId", "claimNumber", "claimType", "claimReasonType", "claimStatus"})
+@JsonPropertyOrder({"claimId", "claimNumber", "claimType", "claimReasonType", "claimStatus",
+	"refundAmount"})
 public class ClaimCreateResponse {
 
 	private final Long claimId;
@@ -20,6 +21,7 @@ public class ClaimCreateResponse {
 	private final ClaimType claimType;
 	private final ClaimReasonType claimReasonType;
 	private final ClaimStatus claimStatus;
+	private final long refundAmount;
 
 	public static ClaimCreateResponse from(Claim claim) {
 		return new ClaimCreateResponse(
@@ -27,6 +29,7 @@ public class ClaimCreateResponse {
 			claim.getClaimNumber(),
 			claim.getClaimType(),
 			claim.getClaimReasonType(),
-			claim.getStatus());
+			claim.getStatus(),
+			claim.getRefundAmount());
 	}
 }

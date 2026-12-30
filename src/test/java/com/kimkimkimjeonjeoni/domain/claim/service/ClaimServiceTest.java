@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.*;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,9 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimCreateResponse;
@@ -51,6 +54,8 @@ class ClaimServiceTest {
 	private static final Long ITEM_ID = 10L;
 	private static final Long OTHER_BRAND_ITEM_ID = 11L;
 	private static final Long BRAND_ID = 5L;
+	private static final long PRICE = 10_000L;
+	private static final long DELIVERY_FEE = 3_000L;
 	private static final Long CLAIM_ID = 50L;
 
 	@Mock
@@ -64,6 +69,8 @@ class ClaimServiceTest {
 	@Captor
 	private ArgumentCaptor<List<ClaimItem>> claimItemsCaptor;
 
+	private OrderItem orderItem;
+	private OrderItem otherBrandItem;
 	private ClaimService claimService;
 
 	@BeforeEach
@@ -74,32 +81,68 @@ class ClaimServiceTest {
 		Order order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
 		ReflectionTestUtils.setField(order, "status", OrderStatus.PAID);
+		ReflectionTestUtils.setField(order, "deliveryFee", DELIVERY_FEE);
+		orderItem = orderItem(ITEM_ID, BRAND_ID);
+		otherBrandItem = orderItem(OTHER_BRAND_ITEM_ID, 6L);
 
 		// 두 상품 모두 배송 준비 전, 수량 2개
-		given(orderRepository.findByIdAndCustomerIdForUpdate(ORDER_ID, CUSTOMER_ID)).willReturn(Optional.of(order));
-		given(orderItemRepository.findAllByOrderIdOrderByIdAsc(ORDER_ID))
-			.willReturn(List.of(orderItem(ITEM_ID, BRAND_ID), orderItem(OTHER_BRAND_ITEM_ID, 6L)));
+		lenient().when(orderRepository.findByIdAndCustomerIdForUpdate(ORDER_ID, CUSTOMER_ID))
+			.thenReturn(Optional.of(order));
+		lenient().when(orderItemRepository.findAllByOrderIdOrderByIdAsc(ORDER_ID))
+			.thenReturn(List.of(orderItem, otherBrandItem));
 	}
 
 	@Test
 	@DisplayName("클레임과 클레임 상품을 저장한다")
 	void createClaim_success_savesClaimAndItems() {
-		given(claimRepository.save(any(Claim.class))).willAnswer(invocation -> {
-			Claim claim = invocation.getArgument(0);
-			ReflectionTestUtils.setField(claim, "id", CLAIM_ID);
-			assertThat(claim.getBrandId()).isEqualTo(BRAND_ID);
-			return claim;
-		});
+		givenClaimSaved();
 
 		ClaimCreateResponse response = claimService.createClaim(CUSTOMER_ID,
 			request(ClaimType.CANCEL, item(ITEM_ID, 2)));
 
 		assertThat(response.getClaimId()).isEqualTo(CLAIM_ID);
 		assertThat(response.getClaimStatus()).isEqualTo(ClaimStatus.REQUESTED);
+		assertThat(response.getRefundAmount()).isEqualTo(PRICE * 2); // 다른 상품이 남아 있으면 배송비는 환불하지 않음
 		verify(claimItemRepository).saveAll(claimItemsCaptor.capture());
 		assertThat(claimItemsCaptor.getValue())
-			.extracting(ClaimItem::getClaimId, ClaimItem::getOrderItemId, ClaimItem::getQuantity)
-			.containsExactly(tuple(CLAIM_ID, ITEM_ID, 2));
+			.extracting(ClaimItem::getClaimId, ClaimItem::getOrderItemId, ClaimItem::getQuantity,
+				ClaimItem::getRefundAmount)
+			.containsExactly(tuple(CLAIM_ID, ITEM_ID, 2, PRICE * 2));
+	}
+
+	@Test
+	@DisplayName("남은 상품을 모두 취소하면 배송비도 환불하고, 단순 변심 반품은 반품 배송비를 뺀다")
+	void createClaim_refundAmount_includesFees() {
+		givenClaimSaved();
+
+		ReflectionTestUtils.setField(otherBrandItem, "status", OrderItemStatus.CANCELLED);
+		ClaimCreateResponse cancel = claimService.createClaim(CUSTOMER_ID,
+			request(ClaimType.CANCEL, item(ITEM_ID, 2)));
+		assertThat(cancel.getRefundAmount()).isEqualTo(PRICE * 2 + DELIVERY_FEE);
+
+		ReflectionTestUtils.setField(orderItem, "status", OrderItemStatus.DELIVERED);
+		ReflectionTestUtils.setField(orderItem, "deliveredAt", LocalDateTime.now());
+		ClaimCreateResponse returned = claimService.createClaim(CUSTOMER_ID,
+			request(ClaimType.RETURN, item(ITEM_ID, 1)));
+		assertThat(returned.getRefundAmount()).isEqualTo(PRICE - 3_000L);
+
+		// 클레임 상품에는 배송비를 반영하지 않은 금액을 저장
+		verify(claimItemRepository, times(2)).saveAll(claimItemsCaptor.capture());
+		assertThat(claimItemsCaptor.getAllValues()).flatExtracting(items -> items)
+			.extracting(ClaimItem::getRefundAmount)
+			.containsExactly(PRICE * 2, PRICE);
+	}
+
+	@Test
+	@DisplayName("다른 고객의 주문은 요청할 수 없다")
+	void createClaim_otherCustomerOrder_throws() {
+		assertRejected(2L, request(ClaimType.CANCEL, item(ITEM_ID, 1)), OrderErrorCode.ORDER_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("주문에 없는 상품은 요청할 수 없다")
+	void createClaim_itemNotInOrder_throws() {
+		assertRejected(request(ClaimType.CANCEL, item(999L, 1)), OrderErrorCode.ORDER_ITEM_NOT_FOUND);
 	}
 
 	@Test
@@ -120,12 +163,26 @@ class ClaimServiceTest {
 			ClaimErrorCode.MULTIPLE_BRANDS_NOT_ALLOWED);
 	}
 
-	private void assertRejected(ClaimCreateRequest request, ClaimErrorCode errorCode) {
-		assertThatThrownBy(() -> claimService.createClaim(CUSTOMER_ID, request))
+	private void givenClaimSaved() {
+		given(claimRepository.save(any(Claim.class))).willAnswer(invocation -> {
+			Claim claim = invocation.getArgument(0);
+			ReflectionTestUtils.setField(claim, "id", CLAIM_ID);
+			assertThat(claim.getBrandId()).isEqualTo(BRAND_ID);
+			return claim;
+		});
+	}
+
+	private void assertRejected(ClaimCreateRequest request, ErrorCode errorCode) {
+		assertRejected(CUSTOMER_ID, request, errorCode);
+	}
+
+	private void assertRejected(Long customerId, ClaimCreateRequest request, ErrorCode errorCode) {
+		assertThatThrownBy(() -> claimService.createClaim(customerId, request))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(errorCode);
 		verify(claimRepository, never()).save(any());
+		verify(claimItemRepository, never()).saveAll(any());
 	}
 
 	private ClaimCreateRequest request(ClaimType claimType, ClaimItemRequest... items) {
@@ -148,6 +205,7 @@ class ClaimServiceTest {
 	private OrderItem orderItem(Long id, Long brandId) {
 		ProductSnapshot product = BeanUtils.instantiateClass(ProductSnapshot.class);
 		ReflectionTestUtils.setField(product, "brandId", brandId);
+		ReflectionTestUtils.setField(product, "unitPrice", PRICE);
 		OrderItem orderItem = BeanUtils.instantiateClass(OrderItem.class);
 		ReflectionTestUtils.setField(orderItem, "id", id);
 		ReflectionTestUtils.setField(orderItem, "product", product);
