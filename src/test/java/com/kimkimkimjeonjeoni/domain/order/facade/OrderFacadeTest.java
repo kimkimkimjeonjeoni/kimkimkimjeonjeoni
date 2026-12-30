@@ -127,9 +127,7 @@ class OrderFacadeTest {
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
 			couponService, cartService, customerService, purchaseService,
 			new OrderTargetLoader(cartService, productService), new OrderCouponResolver(couponService),
-			new OrderCalculator());
-			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
-			new OrderCouponResolver(couponService), new OrderCalculator(),
+			new OrderCalculator(),
 			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",

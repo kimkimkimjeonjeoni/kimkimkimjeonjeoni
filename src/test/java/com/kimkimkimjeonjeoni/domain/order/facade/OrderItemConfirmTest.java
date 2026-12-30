@@ -57,8 +57,7 @@ class OrderItemConfirmTest {
 	void setUp() {
 		// 구매 확정에서 쓰지 않는 의존성은 null 로 둔다
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
-			null, null, null, null, null, purchaseService, null, null, null);
-			null, null, null, null, null, null, null, null, null);
+			null, null, null, null, null, purchaseService, null, null, null, null);
 
 		order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
