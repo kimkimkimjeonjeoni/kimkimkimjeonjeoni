@@ -61,4 +61,12 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 	// 내 클레임 목록 조회
 	Page<Claim> findAllByCustomerId(Long customerId, Pageable pageable);
 
+	// 다른 브랜드의 클레임이면 비어 있다
+	@Query("SELECT c.orderId FROM Claim c WHERE c.id = :claimId AND c.brandId = :brandId")
+	Optional<Long> findOrderIdByIdAndBrandId(
+		@Param("claimId")
+		Long claimId,
+		@Param("brandId")
+		Long brandId);
+
 }

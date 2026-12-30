@@ -20,6 +20,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
@@ -53,6 +54,7 @@ public class ClaimService {
 	private final ClaimRepository claimRepository;
 	private final OrderItemRepository orderItemRepository;
 	private final ClaimItemRepository claimItemRepository;
+	private final ClaimRefundProcessor claimRefundProcessor;
 
 	// 진행 중인 클레임
 	private static final Set<ClaimStatus> ACTIVE_STATUSES = Arrays.stream(ClaimStatus.values())
@@ -107,13 +109,18 @@ public class ClaimService {
 			totalRefundAmount));
 
 		// 6. 클레임 상품 저장
-		claimItemRepository.saveAll(request.getItems().stream()
+		List<ClaimItem> claimItems = claimItemRepository.saveAll(request.getItems().stream()
 			.map(item -> ClaimItem.create(
 				claim.getId(),
 				item.getOrderItemId(),
 				item.getQuantity(),
 				itemRefundAmounts.get(item.getOrderItemId())))
 			.toList());
+
+		// 7. 취소는 요청 즉시 환불 완료
+		if (claim.getClaimType() == ClaimType.CANCEL) {
+			claimRefundProcessor.refund(order, claim, claimItems, now);
+		}
 
 		return ClaimCreateResponse.from(claim);
 	}
