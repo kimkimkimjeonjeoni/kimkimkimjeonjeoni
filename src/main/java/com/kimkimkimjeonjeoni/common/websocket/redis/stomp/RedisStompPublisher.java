@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.websocket.redis;
+package com.kimkimkimjeonjeoni.common.websocket.redis.stomp;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
@@ -10,7 +10,7 @@ import com.kimkimkimjeonjeoni.common.websocket.payload.StompMessagePayload;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 
-/** 서버 간 전파용 (Redis Pub/Sub) 발행기 */
+/** 서버 간 STOMP 메시지 전파용 (Redis Pub/Sub) 발행기 */
 @Component
 @RequiredArgsConstructor
 public class RedisStompPublisher {
@@ -22,7 +22,7 @@ public class RedisStompPublisher {
 	private final ChannelTopic redisStompChannel;
 
 	public void publish(String destination, StompMessagePayload<?> payload) {
-		String broadcastMessage = objectMapper.writeValueAsString(RedisStompMessage.of(destination, payload));
-		redisTemplate.convertAndSend(redisStompChannel.getTopic(), broadcastMessage);
+		String serializedMessage = objectMapper.writeValueAsString(RedisStompMessage.of(destination, payload));
+		redisTemplate.convertAndSend(redisStompChannel.getTopic(), serializedMessage);
 	}
 }

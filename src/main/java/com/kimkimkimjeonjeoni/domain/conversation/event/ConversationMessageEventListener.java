@@ -8,7 +8,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.kimkimkimjeonjeoni.common.config.AsyncConfig;
 import com.kimkimkimjeonjeoni.common.websocket.payload.StompMessagePayload;
 import com.kimkimkimjeonjeoni.common.websocket.payload.StompMessagePayloadType;
-import com.kimkimkimjeonjeoni.common.websocket.redis.RedisStompPublisher;
+import com.kimkimkimjeonjeoni.common.websocket.redis.stomp.RedisStompPublisher;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

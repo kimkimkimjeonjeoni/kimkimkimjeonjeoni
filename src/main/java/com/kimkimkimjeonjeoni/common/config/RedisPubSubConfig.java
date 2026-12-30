@@ -6,7 +6,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
-import com.kimkimkimjeonjeoni.common.websocket.redis.RedisStompSubscriber;
+import com.kimkimkimjeonjeoni.common.websocket.redis.stomp.RedisStompSubscriber;
 
 @Configuration
 public class RedisPubSubConfig {
