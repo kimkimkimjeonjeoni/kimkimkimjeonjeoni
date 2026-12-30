@@ -48,3 +48,5 @@ portone:
 aws:
   s3:
     bucket: ${AWS_S3_BUCKET}
+  cloudfront:
+    domain: ${AWS_CLOUDFRONT_DOMAIN}
