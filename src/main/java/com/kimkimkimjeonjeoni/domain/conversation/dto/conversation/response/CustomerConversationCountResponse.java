@@ -6,10 +6,10 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-public class ConversationUnreadCountResponse {
+public class CustomerConversationCountResponse {
 	private final Long unreadCount;
 
-	public static ConversationUnreadCountResponse from(Long unreadCount) {
-		return new ConversationUnreadCountResponse(unreadCount);
+	public static CustomerConversationCountResponse from(Long unreadCount) {
+		return new CustomerConversationCountResponse(unreadCount);
 	}
 }

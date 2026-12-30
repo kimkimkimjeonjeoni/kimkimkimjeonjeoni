@@ -19,7 +19,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.Conve
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationUnreadCountResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.CustomerConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
@@ -87,8 +87,8 @@ public class ConversationService {
 	}
 
 	/** 고객 안 읽은 문의 수 조회 */
-	public ConversationUnreadCountResponse countCustomerUnread(Long customerId) {
-		return ConversationUnreadCountResponse.from(
+	public CustomerConversationCountResponse countCustomerUnread(Long customerId) {
+		return CustomerConversationCountResponse.from(
 			conversationRepository.countCustomerUnread(customerId));
 	}
 

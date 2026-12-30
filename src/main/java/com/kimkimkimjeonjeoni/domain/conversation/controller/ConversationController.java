@@ -21,7 +21,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.Conve
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationUnreadCountResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.CustomerConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationMessageService;
@@ -51,7 +51,7 @@ public class ConversationController {
 	}
 
 	@GetMapping("/unread-count")
-	public ResponseEntity<ConversationUnreadCountResponse> countUnread(
+	public ResponseEntity<CustomerConversationCountResponse> countUnread(
 		@AuthenticationPrincipal
 		AuthUser authUser) {
 		return ResponseEntity.ok().body(
