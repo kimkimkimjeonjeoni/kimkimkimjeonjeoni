@@ -119,7 +119,7 @@ public class AdminConversationController {
 		@Valid
 		@RequestBody
 		ConversationReadRequest request) {
-		conversationService.read(conversationId, authUser.getId(), SenderType.ADMIN, request);
+		conversationService.readConversation(conversationId, authUser.getId(), SenderType.ADMIN, request);
 		return ResponseEntity.noContent().build();
 	}
 }

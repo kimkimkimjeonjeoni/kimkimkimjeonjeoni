@@ -90,7 +90,7 @@ public class ConversationService {
 	public ConversationDetailResponse assignAdmin(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder.findForUpdate(conversationId);
 		conversation.assignAdmin(adminId);
-		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.ADMIN_ASSIGNED);
 		return ConversationDetailResponse.from(conversation);
 	}
 
@@ -101,7 +101,7 @@ public class ConversationService {
 			SenderType.ADMIN);
 		conversation.releaseAdmin();
 		eventPublisher.publishEvent(AdminAccessRevokedEvent.from(adminId));
-		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.ADMIN_RELEASED);
 	}
 
 	/** 상담 종료 */
@@ -115,7 +115,7 @@ public class ConversationService {
 
 	/** 읽음 처리 */
 	@Transactional
-	public void read(Long conversationId, Long userId, SenderType sender, ConversationReadRequest request) {
+	public void readConversation(Long conversationId, Long userId, SenderType sender, ConversationReadRequest request) {
 		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, userId, sender);
 		Long lastReadMessageId = conversation.read(sender, request.getLastReadMessageId());
 		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId);

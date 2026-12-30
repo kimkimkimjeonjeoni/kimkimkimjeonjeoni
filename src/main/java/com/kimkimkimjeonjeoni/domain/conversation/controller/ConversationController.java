@@ -96,7 +96,7 @@ public class ConversationController {
 		@Valid
 		@RequestBody
 		ConversationReadRequest request) {
-		conversationService.read(conversationId, authUser.getId(), SenderType.CUSTOMER, request);
+		conversationService.readConversation(conversationId, authUser.getId(), SenderType.CUSTOMER, request);
 		return ResponseEntity.noContent().build();
 	}
 }
