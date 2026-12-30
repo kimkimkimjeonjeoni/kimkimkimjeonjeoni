@@ -35,7 +35,7 @@ public class ConversationMessageAppender {
 		conversation.updateLastMessage(savedMessage.getId(), savedMessage.getContent(), savedMessage.getCreatedAt());
 
 		// 커밋 성공 시 리스너가 Redis로 발행
-		eventPublisher.publishEvent(new ConversationMessageCreatedEvent(
+		eventPublisher.publishEvent(ConversationMessageCreatedEvent.of(
 			conversation.getId(), ConversationMessageResponse.from(savedMessage)));
 	}
 }
