@@ -160,8 +160,8 @@ function SellerClaimDetail({ id, onChanged }) {
                       <Btn disabled={busy} onClick={() => update({ status: NEXT[c.status][0] }, '처리 단계를 바꿨어요.')}>{NEXT[c.status][1]}</Btn>
                     )}
                     {c.status === 'INSPECTING' && (
-                      // 검수 완료는 환불(반품) · 다시 보내기(교환)와 함께 처리돼서 환불 기능이 들어오면 연결한다
-                      <Btn disabled title="환불 기능이 준비되면 사용할 수 있어요">
+                      // 검수 완료: 반품은 서버가 환불, 재고, 쿠폰 복구까지, 교환은 완료만 처리한다
+                      <Btn disabled={busy} onClick={() => update({ status: 'COMPLETED' }, c.claimType === 'EXCHANGE' ? '교환을 완료했어요.' : '환불했어요.')}>
                         {c.claimType === 'EXCHANGE' ? '검수 완료 · 교환 발송' : '검수 완료 · 환불'}
                       </Btn>
                     )}

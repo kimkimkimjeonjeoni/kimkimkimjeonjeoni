@@ -2,8 +2,8 @@ import { won } from '../lib/format'
 
 // 클레임 화면 공통: 유형 · 상태 · 사유 이름, 진행 단계, 환불 금액 내역
 
-// 취소는 요청 즉시 환불까지 처리해야 해서, 환불 기능이 들어오기 전까지 막아 둔다
-export const CANCEL_ENABLED = false
+// 취소는 요청 즉시 환불까지 처리된다 (false로 바꾸면 취소 버튼과 화면을 숨긴다)
+export const CANCEL_ENABLED = true
 
 export const CLAIM_TYPE = { CANCEL: '취소', RETURN: '반품', EXCHANGE: '교환' }
 
