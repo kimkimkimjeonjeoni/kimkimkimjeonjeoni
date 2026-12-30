@@ -54,8 +54,7 @@ public class WebSocketSessionManager {
 
 	// 토큰 만료 시각 소켓 종료 스케줄링
 	public void scheduleCloseOnExpiry(String sessionId, Instant expiresAt) {
-		expireScheduler.schedule(() ->
-			close(sessionId, WebSocketCloseStatus.AUTHENTICATION_FAILED), expiresAt);
+		expireScheduler.schedule(() -> close(sessionId, WebSocketCloseStatus.AUTHENTICATION_FAILED), expiresAt);
 	}
 
 	private static ThreadPoolTaskScheduler createCloseScheduler() {
