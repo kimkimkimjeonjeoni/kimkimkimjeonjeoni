@@ -47,7 +47,7 @@ public class ConversationService {
 		conversationMessageService.appendMessage(conversation,
 			ConversationMessage.createFirstMessage(conversation, customerId, request.getContent()));
 
-		conversation.updateUserLastReadMessageId(SenderType.CUSTOMER); // 사용자 읽기 포인터 최신화
+		conversation.read(SenderType.CUSTOMER); // 사용자 읽기 포인터 최신화
 		return ConversationDetailResponse.from(conversation);
 	}
 

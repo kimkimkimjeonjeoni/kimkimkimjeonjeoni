@@ -56,7 +56,7 @@ public class ConversationMessageService {
 		appendMessage(conversation, ConversationMessage.createUserMessage(
 			conversation, request.getClientRequestId(), sender, userId, request.getContent()));
 
-		conversation.updateUserLastReadMessageId(sender); // 사용자 읽음 포인터 최신화
+		conversation.read(sender); // 사용자 읽음 포인터 최신화
 	}
 
 	/** 문의 메시지 목록 조회 */

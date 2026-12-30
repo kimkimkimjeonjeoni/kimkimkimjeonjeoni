@@ -127,7 +127,7 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
-	public void updateUserLastReadMessageId(SenderType sender) {
+	public void read(SenderType sender) {
 		switch (sender) {
 			case ADMIN -> adminLastReadMessageId = lastMessageId;
 			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
