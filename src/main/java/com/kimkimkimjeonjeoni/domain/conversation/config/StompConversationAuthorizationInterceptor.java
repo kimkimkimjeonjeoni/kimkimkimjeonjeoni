@@ -88,8 +88,6 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 		SenderType senderType = SenderType.from(user.getType());
 
 		// 채팅방 소속 인원인지 인가
-		if (!conversation.isParticipant(user.getId(), senderType)) {
-			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
-		}
+		conversation.validateParticipant(user.getId(), senderType);
 	}
 }

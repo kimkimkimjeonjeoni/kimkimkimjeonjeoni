@@ -95,12 +95,16 @@ public class Conversation {
 			.build();
 	}
 
-	public boolean isParticipant(Long userId, SenderType sender) {
-		return switch (sender) {
+	public void validateParticipant(Long userId, SenderType sender) {
+		boolean isParticipant = switch (sender) {
 			case ADMIN -> isAssignedTo(userId);
-			case CUSTOMER -> isOwnedBy(userId) && customerLeftAt == null;
+			case CUSTOMER -> isOwnedBy(userId);
 			case SYSTEM -> false;
 		};
+
+		if (!isParticipant) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
+		}
 	}
 
 	private boolean isAssignedTo(Long adminId) {
