@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.repository;
 
+import static com.kimkimkimjeonjeoni.domain.brand.entity.QBrand.*;
 import static com.kimkimkimjeonjeoni.domain.product.entity.QProduct.*;
 import static com.kimkimkimjeonjeoni.domain.seller.entity.QSeller.*;
 
@@ -55,13 +56,17 @@ public class ProductSearchRepositoryImpl implements ProductSearchRepository {
 			maxPrice == null ? null : product.price.loe(maxPrice));
 	}
 
-	// 셀러가 정지되어도 상품 상태는 바꾸지 않고 조회할 때만 제외해서, 정지가 풀리면 원래대로 다시 보이게 한다
+	// 셀러가 정지되거나 브랜드가 삭제되어도 상품 상태는 바꾸지 않고 조회할 때만 제외해서, 복구되면 원래대로 다시 보이게 한다
 	private BooleanExpression isVisibleToCustomer() {
 		return product.status.eq(ProductStatus.APPROVED)
 			.and(product.deletedAt.isNull())
 			.and(JPAExpressions.selectOne()
 				.from(seller)
 				.where(seller.id.eq(product.sellerId), seller.status.eq(SellerStatus.SUSPENDED))
+				.notExists())
+			.and(JPAExpressions.selectOne()
+				.from(brand)
+				.where(brand.id.eq(product.brandId), brand.deletedAt.isNotNull())
 				.notExists());
 	}
 
