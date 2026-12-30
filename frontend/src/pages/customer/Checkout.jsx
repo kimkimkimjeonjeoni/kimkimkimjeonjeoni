@@ -38,10 +38,17 @@ export default function Checkout() {
       ],
     })
   const pickPlatform = (value) => changeCoupons({ ...applied, platformCouponId: value ? Number(value) : null })
-  // 쿠폰을 모두 해제한다. 상품마다 null 을 보내야 장바구니에 저장된 셀러 쿠폰도 다시 적용되지 않는다
+
   const clearCoupons = () =>
-    setApplied({ ...applied, platformCouponId: null, sellerCoupons: applied.cartItemIds.map((cartItemId) => ({ cartItemId, customerCouponId: null })) })
-  const pickedNoCoupon = applied.platformCouponId === null && applied.sellerCoupons.every((c) => c.customerCouponId === null)
+    setApplied({
+      cartItemIds,
+      platformCouponId: null,
+      sellerCoupons: cartItemIds.map((cartItemId) => ({ cartItemId, customerCouponId: null })),
+    })
+  const couponsCleared =
+    applied.platformCouponId === null &&
+    applied.sellerCoupons.length === cartItemIds.length &&
+    applied.sellerCoupons.every((c) => c.customerCouponId === null)
 
   const goComplete = ({ orderId, portonePaymentId }) =>
     navigate(`${completePath(orderId)}&paymentId=${encodeURIComponent(portonePaymentId)}`, { replace: true })
@@ -92,7 +99,7 @@ export default function Checkout() {
   return (
     <div className="stack">
       <h1>주문서</h1>
-      {preview.error && pickedNoCoupon ? (
+      {preview.error && couponsCleared ? (
         <Empty action={<Link className="btn" to="/cart">장바구니로 가기</Link>}>{preview.error.message}</Empty>
       ) : preview.error ? (
         <Empty action={<Btn onClick={clearCoupons}>쿠폰 없이 계산하기</Btn>}>{preview.error.message}</Empty>

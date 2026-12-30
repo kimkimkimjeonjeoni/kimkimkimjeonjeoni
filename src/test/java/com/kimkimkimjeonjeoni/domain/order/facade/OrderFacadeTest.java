@@ -34,7 +34,6 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
-import com.kimkimkimjeonjeoni.domain.coupon.dto.response.OrderCouponOptionResponse;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.Coupon;
 import com.kimkimkimjeonjeoni.domain.coupon.entity.CustomerCoupon;
 import com.kimkimkimjeonjeoni.domain.coupon.enums.CouponDiscountType;
@@ -52,6 +51,7 @@ import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderCalculator;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderPreviewRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderSellerCouponUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCouponOptionResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewItemResponse;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderPreviewResponse;
@@ -235,18 +235,20 @@ class OrderFacadeTest {
 	}
 
 	@Test
-	@DisplayName("미리보기: 중복 사용이 불가능한 쿠폰을 다른 쿠폰과 함께 쓰면 예외가 발생한다")
+	@DisplayName("미리보기: 중복 사용이 불가능한 쿠폰을 다른 쿠폰과 함께 직접 고르면 예외가 발생한다")
 	void preview_nonStackableCouponWithAnotherCoupon_throws() {
 		// given
 		Long nonStackableCouponId = 11L;
 		addCoupon(COUPON_ID, false, 0);
 		addCoupon(nonStackableCouponId, false, 0);
 		ReflectionTestUtils.setField(coupons.get(nonStackableCouponId).getCoupon(), "stackable", false);
-		addItem(1L, COUPON_ID);
-		addItem(2L, nonStackableCouponId);
+		addItem(1L, null);
+		addItem(2L, null);
 
 		// when & then
-		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest()),
+		OrderPreviewRequest request = previewRequest(chooseCoupon(1L, COUPON_ID),
+			chooseCoupon(2L, nonStackableCouponId));
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, request),
 			OrderErrorCode.COUPON_NOT_STACKABLE);
 	}
 
@@ -431,12 +433,38 @@ class OrderFacadeTest {
 		OrderPreviewResponse cleared = orderFacade.findOrderPreview(CUSTOMER_ID,
 			previewRequest(chooseCoupon(1L, null)));
 
-		// then : 저장된 쿠폰은 2번 상품으로 옮길 수 있음
-		assertThat(findUsableCouponIds(saved)).containsExactly(COUPON_ID);
-		// 2번 상품에 다른 쿠폰을 고르면 저장된 쿠폰이 1번 상품에 다시 적용되므로 함께 쓸 수 없음
-		assertThat(findUsableCouponIds(moved)).containsExactly(COUPON_ID);
+		// then : 저장된 쿠폰은 2번 상품으로 옮길 수 있고, 다른 쿠폰을 고르면 저장된 쿠폰이 빠짐
+		assertThat(findUsableCouponIds(saved)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+		assertThat(findUsableCouponIds(moved)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
 		// 1번 상품의 쿠폰을 직접 해제했으면 저장된 쿠폰은 다시 적용되지 않음
 		assertThat(findUsableCouponIds(cleared)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+	}
+
+	@Test
+	@DisplayName("미리보기: 저장된 쿠폰과 함께 쓸 수 없는 플랫폼 쿠폰도 고를 수 있고, 고르면 저장된 쿠폰이 빠진다")
+	void preview_platformCouponWithNonStackableSavedCoupon_dropsSavedCoupon() {
+		// given
+		Long platformCouponId = 12L;
+		addCoupon(COUPON_ID, false, 0);
+		ReflectionTestUtils.setField(coupons.get(COUPON_ID).getCoupon(), "stackable", false);
+		addCoupon(platformCouponId, false, 0);
+		ReflectionTestUtils.setField(coupons.get(platformCouponId).getCoupon(), "issueType", CouponIssueType.PLATFORM);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, COUPON_ID);
+		OrderPreviewRequest request = previewRequest();
+		ReflectionTestUtils.setField(request, "platformCouponId", platformCouponId);
+
+		// when
+		OrderPreviewResponse before = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+		OrderPreviewResponse after = orderFacade.findOrderPreview(CUSTOMER_ID, request);
+
+		// then
+		assertThat(before.getItems().get(0).getSellerCouponId()).isEqualTo(COUPON_ID);
+		assertThat(before.getPlatformCouponOptions()).singleElement()
+			.matches(OrderCouponOptionResponse::isUsable);
+		assertThat(after.getPlatformCouponId()).isEqualTo(platformCouponId);
+		assertThat(after.getItems().get(0).getSellerCouponId()).isNull();
 	}
 
 	@Test

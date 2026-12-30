@@ -3,7 +3,7 @@ package com.kimkimkimjeonjeoni.domain.order.component;
 import java.util.List;
 import java.util.Map;
 
-import com.kimkimkimjeonjeoni.domain.coupon.dto.response.OrderCouponOptionResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCouponOptionResponse;
 
 import lombok.AccessLevel;
 import lombok.Getter;

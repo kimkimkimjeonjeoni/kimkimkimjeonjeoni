@@ -3,7 +3,6 @@ package com.kimkimkimjeonjeoni.domain.order.dto.response;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import com.kimkimkimjeonjeoni.domain.coupon.dto.response.OrderCouponOptionResponse;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptions;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
 

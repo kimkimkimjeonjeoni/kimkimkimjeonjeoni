@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.coupon.dto.response;
+package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.kimkimkimjeonjeoni.domain.coupon.dto.info.CouponOrderInfo;
