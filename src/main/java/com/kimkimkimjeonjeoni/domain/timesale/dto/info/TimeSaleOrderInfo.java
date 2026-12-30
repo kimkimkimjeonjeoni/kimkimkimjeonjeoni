@@ -16,4 +16,8 @@ public class TimeSaleOrderInfo {
 		return quantity <= remainingQuantity;
 	}
 
+	public boolean isSoldOut() {
+		return remainingQuantity <= 0;
+	}
+
 }

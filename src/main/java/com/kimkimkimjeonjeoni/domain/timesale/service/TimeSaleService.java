@@ -106,13 +106,15 @@ public class TimeSaleService {
 	}
 
 	// 주문용: 상품별 진행 중인 타임세일 (Map<상품 ID, 타임세일 상품 정보>)
+	// 같은 상품의 타임세일이 겹치면 수량이 남은 세일을 먼저, 그중 가장 싼 세일을 고른다
 	public Map<Long, TimeSaleOrderInfo> findInProgressTimeSaleMap(Collection<Long> productIds, LocalDateTime now) {
 		if (productIds.isEmpty()) {
 			return Map.of();
 		}
 		return timeSaleProductRepository.findInProgressListByProductIds(productIds, now).stream()
 			.collect(Collectors.toMap(TimeSaleOrderInfo::getProductId, Function.identity(),
-				BinaryOperator.minBy(Comparator.comparingLong(TimeSaleOrderInfo::getSalePrice))));
+				BinaryOperator.minBy(Comparator.comparing(TimeSaleOrderInfo::isSoldOut)
+					.thenComparingLong(TimeSaleOrderInfo::getSalePrice))));
 	}
 
 	// 고객에게 보여줄 수 있는 상품(승인됨, 삭제 안 됨, 셀러가 정지되지 않음)만 고른다 (상품·셀러 각각 IN 한 번으로 조회)
