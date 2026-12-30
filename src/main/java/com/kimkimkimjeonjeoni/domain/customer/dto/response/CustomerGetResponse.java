@@ -48,8 +48,7 @@ public class CustomerGetResponse {
 			customer.getGrade(),
 			customer.getTotalPurchaseAmount(),
 			customer.getStatus(),
-			customer.getCreatedAt()
-		);
+			customer.getCreatedAt());
 	}
 
 }
