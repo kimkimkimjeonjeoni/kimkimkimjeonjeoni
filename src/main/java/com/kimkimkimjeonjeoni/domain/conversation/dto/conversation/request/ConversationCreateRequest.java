@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation;
+package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request;
 
 import static com.kimkimkimjeonjeoni.domain.conversation.dto.ValidationMessage.*;
 
@@ -15,10 +15,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class ConversationCreateRequest {
 
-	@Positive(message = "orderId는 양수여야 합니다.")
+	@Positive(message = ORDER_ID_POSITIVE)
 	private Long orderId; // null 가능
 
-	@NotNull(message = "inquiryType은 필수입니다.")
+	@NotNull(message = INQUIRY_TYPE_NOT_NULL)
 	private InquiryType inquiryType;
 
 	@NotBlank(message = CONTENT_NOT_BLANK)

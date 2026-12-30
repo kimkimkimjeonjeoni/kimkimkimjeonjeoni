@@ -1,6 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.conversation.event;
 
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationReadResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
 
 import lombok.AccessLevel;
 import lombok.Getter;

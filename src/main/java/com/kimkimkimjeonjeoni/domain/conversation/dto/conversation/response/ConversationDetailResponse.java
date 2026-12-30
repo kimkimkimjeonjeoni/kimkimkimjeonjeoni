@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation;
+package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response;
 
 import java.time.LocalDateTime;
 
