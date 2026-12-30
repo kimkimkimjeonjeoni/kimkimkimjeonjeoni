@@ -13,6 +13,7 @@ export const MyLayout = () => (
     <nav className="tabs" aria-label="마이페이지 메뉴">
       <NavLink to="/my" end>내 정보</NavLink>
       <NavLink to="/my/orders">주문 내역</NavLink>
+      <NavLink to="/my/claims">취소/반품 내역</NavLink>
       <NavLink to="/my/coupons">내 쿠폰</NavLink>
       <NavLink to="/my/reviews">내 리뷰</NavLink>
       <NavLink to="/my/inquiry">문의하기</NavLink>

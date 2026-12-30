@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { sellerApi } from '../../api/client'
 import { Btn, Loaded, Pager, Status, Tabs, useAction } from '../../components/ui'
 import { date, dateTime, num, won } from '../../lib/format'
@@ -40,6 +41,14 @@ const monthsAgo = (months) => {
   return isoDate(d)
 }
 
+// 주문 내역 안의 하위 탭: 주문 / 반품 내역 (취소 · 반품 · 교환)
+export const OrderTabs = () => (
+  <nav className="tabs" aria-label="주문 내역 메뉴">
+    <NavLink to="/seller/orders" end>주문</NavLink>
+    <NavLink to="/seller/orders/returns">반품 내역</NavLink>
+  </nav>
+)
+
 // 셀러 주문 내역: 주문 상품 단위 (한 주문에 내 상품이 여러 개면 줄이 나뉨), 결제된 주문만
 export function SellerOrders() {
   const [query, setQuery] = useState({ page: 0, status: '', keyword: '', sortOrder: 'DESC', startDate: monthsAgo(3), endDate: isoDate(new Date()) })
@@ -76,7 +85,7 @@ export function SellerOrders() {
 
   return (
     <div className="stack">
-      <h1>주문 내역</h1>
+      <div className="row"><h1>주문 내역</h1><OrderTabs /></div>
       <Tabs options={tabs} value={query.status} onChange={(status) => { setQuery({ ...query, status, page: 0 }); setOpen(null) }} />
       <form className="row" onSubmit={search}>
         <label className="field"><span>기간</span><input name="startDate" type="date" defaultValue={query.startDate} required aria-label="시작일" /></label>

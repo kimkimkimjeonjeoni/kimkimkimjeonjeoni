@@ -13,11 +13,13 @@ import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
 import OrderComplete from './pages/customer/OrderComplete'
 import { OrderDetail, Orders } from './pages/customer/Orders'
+import { ClaimDetail, ClaimRequest, Claims } from './pages/customer/Claims'
 import { CouponEvents, MyCoupons } from './pages/customer/Coupons'
 import { MyLayout, MyProfile, MyReviews } from './pages/customer/My'
 import { CustomerChat, NewInquiry } from './pages/customer/Inquiry'
 import { SellerBrand, SellerCoupons, SellerProducts } from './pages/seller/Seller'
 import { SellerOrders } from './pages/seller/Orders'
+import { SellerClaims } from './pages/seller/Claims'
 import { AdminCategories, AdminProducts, AdminSellers } from './pages/admin/Catalog'
 import { AdminAccounts, AdminCustomers, AdminLogs, AdminMe } from './pages/admin/People'
 import { AdminCouponEvents, AdminCoupons, AdminTimeSales } from './pages/admin/Promotions'
@@ -69,6 +71,9 @@ export default function App() {
           <Route index element={<MyProfile />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/:id" element={<OrderDetail />} />
+          <Route path="orders/:id/claim" element={<ClaimRequest />} />
+          <Route path="claims" element={<Claims />} />
+          <Route path="claims/:id" element={<ClaimDetail />} />
           <Route path="coupons" element={<MyCoupons />} />
           <Route path="reviews" element={<MyReviews />} />
           <Route path="inquiry" element={<NewInquiry />} />
@@ -82,6 +87,7 @@ export default function App() {
         <Route path="brand" element={<SellerBrand />} />
         <Route path="coupons" element={<SellerCoupons />} />
         <Route path="orders" element={<SellerOrders />} />
+        <Route path="orders/returns" element={<SellerClaims />} />
       </Route>
       <Route path="admin" element={<Guard role="admin"><DeskLayout role="admin" /></Guard>}>
         <Route index element={<AdminIndex />} />
