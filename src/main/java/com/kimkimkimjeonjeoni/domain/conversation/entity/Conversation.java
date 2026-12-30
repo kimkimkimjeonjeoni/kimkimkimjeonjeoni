@@ -170,6 +170,15 @@ public class Conversation {
 		this.closedAt = LocalDateTime.now();
 	}
 
+	public void leave() {
+		LocalDateTime now = LocalDateTime.now();
+		if (this.status != ConversationStatus.CLOSED) {
+			transitTo(ConversationStatus.CLOSED);
+			this.closedAt = now;
+		}
+		this.customerLeftAt = now;
+	}
+
 	private void transitTo(ConversationStatus next) {
 		if (!this.status.canTransitTo(next)) {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_STATUS_NOT_CHANGEABLE);
