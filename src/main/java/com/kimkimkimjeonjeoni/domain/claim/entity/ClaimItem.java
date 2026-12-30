@@ -39,30 +39,35 @@ public class ClaimItem {
 	@Column(nullable = false)
 	private int quantity;
 
+	@Column(nullable = false)
+	private long refundAmount; // 반품 배송비 차감 전 금액 (OrderItem.refund에 사용)
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private LocalDateTime createdAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private ClaimItem(Long claimId, Long orderItemId, int quantity) {
+	private ClaimItem(Long claimId, Long orderItemId, int quantity, long refundAmount) {
 		this.claimId = claimId;
 		this.orderItemId = orderItemId;
 		this.quantity = quantity;
+		this.refundAmount = refundAmount;
 		validate();
 	}
 
-	public static ClaimItem create(Long claimId, Long orderItemId, int quantity) {
+	public static ClaimItem create(Long claimId, Long orderItemId, int quantity, long refundAmount) {
 		return ClaimItem.builder()
 			.claimId(claimId)
 			.orderItemId(orderItemId)
 			.quantity(quantity)
+			.refundAmount(refundAmount)
 			.build();
 	}
 
 	// ========================== Helper ============================
 
 	private void validate() {
-		if (claimId == null || orderItemId == null) {
+		if (claimId == null || orderItemId == null || refundAmount < 0) {
 			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM);
 		}
 		if (quantity <= 0) {
