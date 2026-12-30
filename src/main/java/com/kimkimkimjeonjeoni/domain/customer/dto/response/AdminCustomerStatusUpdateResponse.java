@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.admin.dto.response;
+package com.kimkimkimjeonjeoni.domain.customer.dto.response;
 
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.enums.CustomerStatus;
