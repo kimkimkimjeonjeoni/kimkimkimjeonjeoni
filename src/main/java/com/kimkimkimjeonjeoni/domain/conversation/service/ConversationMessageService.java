@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
@@ -33,7 +34,6 @@ public class ConversationMessageService {
 	 */
 	@Transactional
 	public void createMessage(Long conversationId, Long userId, SenderType sender, ConversationMessageRequest request) {
-
 		// 멱등성 키 기반 메시지 중복 저장 방지
 		if (messageRepository.existsByConversationIdAndClientMessageId(conversationId, request.getClientRequestId())) {
 			return;
@@ -48,12 +48,12 @@ public class ConversationMessageService {
 
 	/** 문의 메시지 목록 조회 */
 	public SliceResponse<ConversationMessageResponse> findConversationMessageList(
-		Long conversationId, Long userId, SenderType sender, Long before, int size) {
+		Long conversationId, Long userId, SenderType sender, CursorRequest request) {
 
 		Conversation conversation = conversationFinder.findParticipating(conversationId, userId, sender);
 
 		Slice<ConversationMessage> slice = messageRepository.findMessageList(
-			conversation.getId(), before, PageRequest.of(0, size));
+			conversation.getId(), request.getBefore(), PageRequest.of(0, request.getSize()));
 
 		return SliceResponse.from(slice.map(ConversationMessageResponse::from));
 	}

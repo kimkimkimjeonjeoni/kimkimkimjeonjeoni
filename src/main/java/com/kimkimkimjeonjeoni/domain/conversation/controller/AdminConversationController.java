@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
@@ -25,7 +25,6 @@ import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationMessageSer
 import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationService;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 
@@ -67,16 +66,12 @@ public class AdminConversationController {
 		@Positive(message = CONVERSATION_ID_POSITIVE)
 		@PathVariable
 		Long conversationId,
-		@Positive(message = BEFORE_POSITIVE)
-		@RequestParam(required = false)
-		Long before,
-		@Positive(message = SIZE_POSITIVE)
-		@Max(value = 100, message = SIZE_MAX)
-		@RequestParam(defaultValue = "20")
-		int size) {
+		@Valid
+		@ModelAttribute
+		CursorRequest request) {
 		return ResponseEntity.ok().body(
-			messageService.findConversationMessageList(conversationId, authUser.getId(), SenderType.ADMIN, before,
-				size));
+			messageService.findConversationMessageList(conversationId, authUser.getId(), SenderType.ADMIN,
+				request));
 	}
 
 	@PostMapping("/{conversationId}/assign")

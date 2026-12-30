@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
@@ -54,10 +55,10 @@ public class ConversationService {
 	}
 
 	/** 고객 문의 목록 조회 (커서 기반) */
-	public SliceResponse<ConversationSummaryResponse> findCustomerConversationList(Long customerId, Long before,
-		int size) {
+	public SliceResponse<ConversationSummaryResponse> findCustomerConversationList(Long customerId,
+		CursorRequest request) {
 		Slice<Conversation> slice = conversationRepository.findCustomerConversationList(
-			customerId, before, PageRequest.of(0, size));
+			customerId, request.getBefore(), PageRequest.of(0, request.getSize()));
 		return SliceResponse.from(slice.map(ConversationSummaryResponse::forCustomer));
 	}
 
