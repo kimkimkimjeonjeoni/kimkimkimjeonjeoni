@@ -56,7 +56,6 @@ public class ConversationMessageService {
 	}
 
 	/** 문의 메시지 목록 조회 */
-	@Transactional(readOnly = true)
 	public SliceResponse<ConversationMessageResponse> findConversationMessageList(
 		Long conversationId, Long userId, SenderType sender, Long before, int size) {
 

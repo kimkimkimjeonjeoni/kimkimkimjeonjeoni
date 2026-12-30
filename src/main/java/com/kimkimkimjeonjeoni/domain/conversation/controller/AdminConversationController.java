@@ -46,7 +46,7 @@ public class AdminConversationController {
 		@PathVariable
 		Long conversationId) {
 		return ResponseEntity.ok().body(
-			conversationService.findConversation(authUser.getId(), conversationId, SenderType.ADMIN));
+			conversationService.findConversation(conversationId, authUser.getId(), SenderType.ADMIN));
 	}
 
 	@GetMapping
@@ -87,7 +87,7 @@ public class AdminConversationController {
 		@PathVariable
 		Long conversationId) {
 		return ResponseEntity.ok().body(
-			conversationService.assignAdmin(authUser.getId(), conversationId));
+			conversationService.assignAdmin(conversationId, authUser.getId()));
 	}
 
 	@PostMapping("/{conversationId}/release")
@@ -97,7 +97,7 @@ public class AdminConversationController {
 		@Positive(message = CONVERSATION_ID_POSITIVE)
 		@PathVariable
 		Long conversationId) {
-		conversationService.releaseAdmin(authUser.getId(), conversationId);
+		conversationService.releaseAdmin(conversationId, authUser.getId());
 		return ResponseEntity.noContent().build();
 	}
 
@@ -108,7 +108,7 @@ public class AdminConversationController {
 		@Positive(message = CONVERSATION_ID_POSITIVE)
 		@PathVariable
 		Long conversationId) {
-		conversationService.close(authUser.getId(), conversationId);
+		conversationService.closeConversation(conversationId, authUser.getId());
 		return ResponseEntity.noContent().build();
 	}
 }

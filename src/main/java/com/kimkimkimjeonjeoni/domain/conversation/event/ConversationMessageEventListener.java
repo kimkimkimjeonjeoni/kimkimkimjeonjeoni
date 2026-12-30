@@ -16,11 +16,11 @@ public class ConversationMessageEventListener {
 
 	private static final String CONVERSATION_TOPIC_PREFIX = "/topic/conversations/";
 
-	private final RedisStompPublisher broadcastPublisher;
+	private final RedisStompPublisher redisPublisher;
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void broadcast(ConversationMessageCreatedEvent event) {
-		broadcastPublisher.publish(
+		redisPublisher.publish(
 			CONVERSATION_TOPIC_PREFIX + event.getConversationId(),
 			StompMessagePayload.of(StompMessagePayloadType.CONVERSATION_NEW_MESSAGE, event.getResponse()));
 	}

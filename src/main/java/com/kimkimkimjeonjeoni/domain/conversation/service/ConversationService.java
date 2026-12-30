@@ -48,7 +48,7 @@ public class ConversationService {
 	}
 
 	/** 문의 상세 조회 */
-	public ConversationDetailResponse findConversation(Long userId, Long conversationId, SenderType sender) {
+	public ConversationDetailResponse findConversation(Long conversationId, Long userId, SenderType sender) {
 		Conversation conversation = conversationFinder.findParticipatingConversation(conversationId, userId, sender);
 		return ConversationDetailResponse.from(conversation);
 	}
@@ -78,7 +78,7 @@ public class ConversationService {
 	 * <p> 동시 배정은 비관적 락 조회로 방지
 	 */
 	@Transactional
-	public ConversationDetailResponse assignAdmin(Long adminId, Long conversationId) {
+	public ConversationDetailResponse assignAdmin(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder.findConversationForUpdate(conversationId);
 		conversation.assignAdmin(adminId);
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
@@ -91,7 +91,7 @@ public class ConversationService {
 	 * <p> TODO: 담당 해제 후 구독 취소 방법
 	 */
 	@Transactional
-	public void releaseAdmin(Long adminId, Long conversationId) {
+	public void releaseAdmin(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder
 			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.releaseAdmin();
@@ -100,7 +100,7 @@ public class ConversationService {
 
 	/** 상담 종료 */
 	@Transactional
-	public void close(Long adminId, Long conversationId) {
+	public void closeConversation(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder
 			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.close();

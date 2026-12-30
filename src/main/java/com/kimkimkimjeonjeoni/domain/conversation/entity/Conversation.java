@@ -127,6 +127,7 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
+	// 마지막 메시지까지 읽음 처리
 	public void read(SenderType sender) {
 		switch (sender) {
 			case ADMIN -> adminLastReadMessageId = lastMessageId;

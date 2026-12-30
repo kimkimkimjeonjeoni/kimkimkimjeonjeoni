@@ -56,7 +56,7 @@ public class ConversationController {
 		@PathVariable
 		Long conversationId) {
 		return ResponseEntity.ok().body(
-			conversationService.findConversation(authUser.getId(), conversationId, SenderType.CUSTOMER));
+			conversationService.findConversation(conversationId, authUser.getId(), SenderType.CUSTOMER));
 	}
 
 	@GetMapping
