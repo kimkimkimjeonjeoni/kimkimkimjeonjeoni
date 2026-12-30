@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.event.AdminAccessRevokedEvent;
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
@@ -20,6 +22,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SystemMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 public class ConversationService {
 
 	private final ConversationRepository conversationRepository;
+	private final OrderRepository orderRepository;
 	private final ConversationFinder conversationFinder;
 	private final ConversationMessageAppender messageAppender;
 	private final ApplicationEventPublisher eventPublisher;
@@ -42,6 +46,12 @@ public class ConversationService {
 	 */
 	@Transactional
 	public ConversationDetailResponse createConversation(Long customerId, ConversationCreateRequest request) {
+
+		if (request.getOrderId() != null
+			&& !orderRepository.existsByIdAndCustomerId(request.getOrderId(), customerId)) {
+			throw new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
+		}
+
 		Conversation conversation = conversationRepository.save(
 			Conversation.create(customerId, request.getOrderId(), request.getInquiryType()));
 
