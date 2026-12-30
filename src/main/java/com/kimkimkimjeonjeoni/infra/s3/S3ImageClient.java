@@ -17,6 +17,8 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CommonErrorCode;
 import io.awspring.cloud.s3.S3Resource;
 import io.awspring.cloud.s3.S3Template;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Slf4j
 @Component
@@ -30,13 +32,15 @@ public class S3ImageClient {
 	private final S3Template s3Template;
 	private final String bucket;
 	private final String baseUrl;
+	private final S3Presigner s3Presigner;
 
 	// 생성자
 	public S3ImageClient(S3Template s3Template, @Value("${aws.s3.bucket}") String bucket,
-		@Value("${aws.cloudfront.domain}") String domain) {
+		@Value("${aws.cloudfront.domain}") String domain, S3Presigner s3Presigner) {
 		this.s3Template = s3Template;
 		this.bucket = bucket;
 		this.baseUrl = "https://" + domain + "/";
+		this.s3Presigner = s3Presigner;
 	}
 
 	// 기능
@@ -58,10 +62,21 @@ public class S3ImageClient {
 		// 2. 파일 경로 생성
 		String key = directory + "/" + UUID.randomUUID() + "." + EXTENSIONS.get(contentType);
 
-		// 3. 서명된 URL 생성
-		URL url = s3Template.createSignedPutURL(bucket, key, Duration.ofMinutes(5), null, contentType);
+		// 3. URL 생성
+		PutObjectRequest putRequest = PutObjectRequest.builder()
+			.bucket(bucket)
+			.key(key)
+			.contentType(contentType)
+			.ifNoneMatch("*") // 아직 파일이 없을 때만 저장한다.
+			.build();
 
-		// 4. 결과 반환
+		// 4. 서명된 URL 생성 (서명 이유 -> 클라이언트에게 AWS 비밀키를 주지 않고도 정해진 파일 하나만 올리게 하기 위함)
+		URL url = s3Presigner.presignPutObject(presign -> presign // 서버의 AWS 권한으로 업로드 요청에 미리 서명
+				.signatureDuration(Duration.ofMinutes(5)) // 서명 5분간 유효
+				.putObjectRequest(putRequest)) // 1에서 만든 요청서에 서명
+			.url(); // 서명 결과에서 url만 꺼냄
+
+		// 5. 결과 반환
 		return new PresignedUpload(url.toString(), key);
 	}
 
