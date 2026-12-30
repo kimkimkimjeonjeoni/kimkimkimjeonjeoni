@@ -33,11 +33,14 @@ import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.websocket.WebSocketSessionManager;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketUserType;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 /**
  * STOMP 인증 인터셉터 테스트
  *
- * <p> 요청 종류별 인증 통과·차단과 연결 종료 예약(JWT 만료시)을 검증 (토큰 : JwtFixture, 세션 관리자 : mock)
+ * <p> 요청 종류별 인증 통과·차단, 계정 상태 확인과 연결 종료 예약(JWT 만료시)을 검증
+ * <br> (토큰 : JwtFixture, 세션 관리자·계정 레포지토리 : mock)
  */
 @ExtendWith(MockitoExtension.class)
 class StompAuthInterceptorTest {
@@ -61,12 +64,19 @@ class StompAuthInterceptorTest {
 	@Mock
 	private WebSocketSessionManager sessionManager;
 
+	// 계정 상태 확인용. 설정하지 않으면 exists가 false라 탈퇴·비활성 계정으로 동작
+	@Mock
+	private AdminRepository adminRepository;
+
+	@Mock
+	private CustomerRepository customerRepository;
+
 	// 테스트 대상
 	private StompAuthInterceptor interceptor;
 
 	@BeforeEach
 	void setUp() {
-		interceptor = new StompAuthInterceptor(JWT_UTIL, sessionManager);
+		interceptor = new StompAuthInterceptor(JWT_UTIL, sessionManager, adminRepository, customerRepository);
 	}
 
 	@DisplayName("heartbeat일 경우 통과한다")
@@ -89,6 +99,7 @@ class StompAuthInterceptorTest {
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = StompCommand.class, names = {"CONNECT", "STOMP"})
 	void authenticate(StompCommand command) {
+		when(customerRepository.existsByIdAndDeletedAtIsNull(1L)).thenReturn(true); // 활성 회원
 		String authorization = accessToken(1L, UserRole.CUSTOMER);
 		Message<byte[]> message = message(command, authorization);
 
@@ -112,6 +123,32 @@ class StompAuthInterceptorTest {
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(code);
+	}
+
+	// --------------- 계정 상태 ----------------
+
+	@DisplayName("비활성 관리자일 경우 예외를 던진다")
+	@Test
+	void throwWhenInactiveAdmin() {
+		// adminRepository 설정 없음 → 비활성
+		Message<byte[]> message = message(StompCommand.CONNECT, accessToken(1L, UserRole.ADMIN));
+
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(WebSocketErrorCode.WEBSOCKET_INACTIVE_USER);
+	}
+
+	@DisplayName("탈퇴한 회원일 경우 예외를 던진다")
+	@Test
+	void throwWhenWithdrawnCustomer() {
+		// customerRepository 설정 없음 → 탈퇴
+		Message<byte[]> message = message(StompCommand.CONNECT, accessToken(1L, UserRole.CUSTOMER));
+
+		assertThatThrownBy(() -> interceptor.preSend(message, null))
+			.isInstanceOf(BusinessException.class)
+			.extracting("errorCode")
+			.isEqualTo(WebSocketErrorCode.WEBSOCKET_INACTIVE_USER);
 	}
 
 	// --------------- 그 외 command ----------------
