@@ -17,6 +17,7 @@ import org.springframework.web.socket.messaging.StompSubProtocolErrorHandler;
 
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompAuthInterceptor;
 import com.kimkimkimjeonjeoni.common.websocket.security.interceptor.StompWhiteListInterceptor;
+import com.kimkimkimjeonjeoni.common.websocket.session.WebSocketSessionManager;
 
 import lombok.RequiredArgsConstructor;
 

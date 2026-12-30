@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.websocket;
+package com.kimkimkimjeonjeoni.common.websocket.session;
 
 import java.io.IOException;
 import java.time.Instant;
