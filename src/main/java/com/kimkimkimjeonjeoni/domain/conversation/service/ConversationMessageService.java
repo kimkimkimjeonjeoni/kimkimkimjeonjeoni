@@ -16,7 +16,6 @@ import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.event.ConversationMessageCreatedEvent;
 import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationMessageRepository;
-import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -26,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class ConversationMessageService {
 
 	private final ConversationMessageRepository messageRepository;
-	private final ConversationRepository conversationRepository;
+	private final ConversationFinder conversationFinder;
 	private final ApplicationEventPublisher eventPublisher;
 
 	/**
@@ -47,7 +46,8 @@ public class ConversationMessageService {
 		}
 
 		// 비관적 락 조회 후 참여자 인가
-		Conversation conversation = findConversationForUpdateOrThrow(conversationId, userId, sender);
+		Conversation conversation = conversationFinder
+			.findParticipatingConversationForUpdate(conversationId, userId, sender);
 
 		if (!conversation.canSendMessage()) {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
@@ -60,18 +60,12 @@ public class ConversationMessageService {
 	}
 
 	/** 문의 메시지 목록 조회 */
-	@Transactional
+	@Transactional(readOnly = true)
 	public SliceResponse<ConversationMessageResponse> findConversationMessageList(
 		Long conversationId, Long userId, SenderType sender, Long before, int size) {
 
-		// 비관적 락 조회
-		Conversation conversation = findConversationForUpdateOrThrow(conversationId, userId, sender);
-
-		// TODO: 읽음 처리 API 구현 후 해당 로직 제거 (클라에서 조회, 읽음 처리 API를 별개로 호출)
-		if (before == null) { // 채팅방 메시지 첫 조회시에만 읽음 처리
-			conversation.updateUserLastReadMessageId(sender);
-			// TODO: 토픽 발행.
-		}
+		Conversation conversation = conversationFinder
+			.findParticipatingConversation(conversationId, userId, sender);
 
 		Slice<ConversationMessage> slice = messageRepository.findMessageList(
 			conversation.getId(), before, PageRequest.of(0, size));
@@ -89,16 +83,5 @@ public class ConversationMessageService {
 		// 커밋 성공 시 리스너가 토픽으로 전달
 		eventPublisher.publishEvent(new ConversationMessageCreatedEvent(
 			conversation.getId(), ConversationMessageResponse.from(savedMessage)));
-	}
-
-	/** 참여자 인가 후 반환. 수정용 비관적 락 조회 {@link ConversationRepository#findByIdForUpdate(Long)} */
-	private Conversation findConversationForUpdateOrThrow(Long conversationId, Long userId, SenderType sender) {
-		Conversation conversation = conversationRepository.findByIdForUpdate(conversationId)
-			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
-
-		if (!conversation.isParticipant(userId, sender)) {
-			throw new BusinessException(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
-		}
-		return conversation;
 	}
 }
