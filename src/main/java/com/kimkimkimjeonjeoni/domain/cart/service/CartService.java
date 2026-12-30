@@ -40,10 +40,8 @@ import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
-import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
-import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
-import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
-import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -58,8 +56,7 @@ public class CartService {
 	private final CustomerCouponRepository customerCouponRepository;
 	private final SellerRepository sellerRepository;
 	private final BrandRepository brandRepository;
-	private final TimeSaleRepository timeSaleRepository;
-	private final TimeSaleProductRepository timeSaleProductRepository;
+	private final TimeSaleService timeSaleService;
 
 	// 같은 회원의 주문 생성이 동시에 처리되지 않도록 장바구니를 잠금
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -124,7 +121,7 @@ public class CartService {
 		Map<Long, Brand> brands = brandRepository.findAllById(brandIds).stream()
 			.collect(Collectors.toMap(Brand::getId, Function.identity()));
 
-		Map<Long, TimeSaleProduct> timeSales = findTimeSales(products);
+		Map<Long, TimeSaleOrderInfo> timeSales = findTimeSales(products);
 
 		List<Long> memberCouponIds = cartItems.stream()
 			.map(CartItem::getMemberCouponId)
@@ -141,7 +138,7 @@ public class CartService {
 				Seller seller = sellers.get(product.getSellerId());
 				Brand brand = brands.get(product.getBrandId());
 				CustomerCoupon customerCoupon = customerCoupons.get(cartItem.getMemberCouponId());
-				TimeSaleProduct timeSale = timeSales.get(product.getId());
+				TimeSaleOrderInfo timeSale = timeSales.get(product.getId());
 				long amount = findPrice(product, timeSale) * cartItem.getQuantity();
 				long discountAmount = calculateDiscount(customerCoupon, amount);
 				return CartItemDetailResponse.of(cartItem, product, timeSale, isOnSale(product, seller, brand),
@@ -195,7 +192,7 @@ public class CartService {
 			.findApprovedProduct(cartItem.getProductId())
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
 
-		TimeSaleProduct timeSale = findTimeSales(Map.of(cartItem.getProductId(), product))
+		TimeSaleOrderInfo timeSale = findTimeSales(Map.of(cartItem.getProductId(), product))
 			.get(cartItem.getProductId());
 		validateCoupon(customerCoupon, product, findPrice(product, timeSale) * cartItem.getQuantity());
 
@@ -232,22 +229,14 @@ public class CartService {
 			&& !brand.isDeleted();
 	}
 
-	// 진행 중인 타임세일 중 정가보다 싼 것만 적용, 같은 상품이 여러 개면 가장 싼 가격을 쓴다
-	private Map<Long, TimeSaleProduct> findTimeSales(Map<Long, Product> products) {
-		LocalDateTime now = LocalDateTime.now();
-		List<Long> timeSaleIds = timeSaleRepository
-			.findAllByStartAtLessThanEqualAndEndAtGreaterThanEqual(now, now).stream()
-			.map(TimeSale::getId)
-			.toList();
-
-		return timeSaleProductRepository.findAllByTimeSaleIdIn(timeSaleIds).stream()
-			.filter(timeSale -> products.containsKey(timeSale.getProductId()))
+	// 진행 중인 타임세일 조회, 주문과 같은 기준으로 고르고 정가보다 쌀 때만 적용
+	private Map<Long, TimeSaleOrderInfo> findTimeSales(Map<Long, Product> products) {
+		return timeSaleService.findInProgressTimeSaleMap(products.keySet(), LocalDateTime.now()).values().stream()
 			.filter(timeSale -> timeSale.getSalePrice() < products.get(timeSale.getProductId()).getPrice())
-			.collect(Collectors.toMap(TimeSaleProduct::getProductId, Function.identity(),
-				(first, second) -> first.getSalePrice() <= second.getSalePrice() ? first : second));
+			.collect(Collectors.toMap(TimeSaleOrderInfo::getProductId, Function.identity()));
 	}
 
-	private long findPrice(Product product, TimeSaleProduct timeSale) {
+	private long findPrice(Product product, TimeSaleOrderInfo timeSale) {
 		return timeSale == null ? product.getPrice() : timeSale.getSalePrice();
 	}
 

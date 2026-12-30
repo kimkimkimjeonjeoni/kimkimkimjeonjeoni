@@ -36,6 +36,7 @@ import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
 import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceCouponTest {
@@ -67,6 +68,9 @@ class CartServiceCouponTest {
 
 	@Mock
 	private TimeSaleProductRepository timeSaleProductRepository;
+
+	@Mock
+	private TimeSaleService timeSaleService;
 
 	@InjectMocks
 	private CartService cartService;

@@ -2,7 +2,7 @@ package com.kimkimkimjeonjeoni.domain.cart.dto.response;
 
 import com.kimkimkimjeonjeoni.domain.cart.entity.CartItem;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
-import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -27,12 +27,11 @@ public class CartItemDetailResponse {
 	private final boolean available;
 
 	// 판매 중이 아니면 심사 전 이름과 썸네일이 보이지 않게 비운다
-	public static CartItemDetailResponse of(CartItem cartItem, Product product, TimeSaleProduct timeSale,
+	public static CartItemDetailResponse of(CartItem cartItem, Product product, TimeSaleOrderInfo timeSale,
 		boolean onSale, long discountAmount) {
 		boolean available = onSale
 			&& product.getStock() >= cartItem.getQuantity()
-			&& (timeSale == null
-				|| timeSale.getLimitQuantity() - timeSale.getSoldQuantity() >= cartItem.getQuantity());
+			&& (timeSale == null || timeSale.hasRemaining(cartItem.getQuantity()));
 
 		return new CartItemDetailResponse(
 			cartItem.getId(),

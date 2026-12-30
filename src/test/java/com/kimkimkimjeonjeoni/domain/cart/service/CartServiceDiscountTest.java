@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
@@ -32,10 +33,8 @@ import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
-import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSale;
-import com.kimkimkimjeonjeoni.domain.timesale.entity.TimeSaleProduct;
-import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
-import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceDiscountTest {
@@ -62,9 +61,7 @@ class CartServiceDiscountTest {
 	@Mock
 	private BrandRepository brandRepository;
 	@Mock
-	private TimeSaleRepository timeSaleRepository;
-	@Mock
-	private TimeSaleProductRepository timeSaleProductRepository;
+	private TimeSaleService timeSaleService;
 
 	@InjectMocks
 	private CartService cartService;
@@ -277,18 +274,12 @@ class CartServiceDiscountTest {
 		assertPrice(response, TOTAL_PRICE, 0);
 	}
 
-	private void givenTimeSale(int salePrice, int limitQuantity, int soldQuantity) {
-		TimeSale timeSale = mock(TimeSale.class);
-		lenient().when(timeSale.getId()).thenReturn(500L);
-		TimeSaleProduct timeSaleProduct = mock(TimeSaleProduct.class);
-		lenient().when(timeSaleProduct.getProductId()).thenReturn(PRODUCT_ID);
-		lenient().when(timeSaleProduct.getSalePrice()).thenReturn(salePrice);
-		lenient().when(timeSaleProduct.getLimitQuantity()).thenReturn(limitQuantity);
-		lenient().when(timeSaleProduct.getSoldQuantity()).thenReturn(soldQuantity);
-
-		lenient().when(timeSaleRepository.findAllByStartAtLessThanEqualAndEndAtGreaterThanEqual(any(), any()))
-			.thenReturn(List.of(timeSale));
-		lenient().when(timeSaleProductRepository.findAllByTimeSaleIdIn(List.of(500L)))
-			.thenReturn(List.of(timeSaleProduct));
+	private void givenTimeSale(long salePrice, int limitQuantity, int soldQuantity) {
+		TimeSaleOrderInfo timeSale = mock(TimeSaleOrderInfo.class);
+		lenient().when(timeSale.getProductId()).thenReturn(PRODUCT_ID);
+		lenient().when(timeSale.getSalePrice()).thenReturn(salePrice);
+		lenient().when(timeSale.hasRemaining(3)).thenReturn(limitQuantity - soldQuantity >= 3);
+		lenient().when(timeSaleService.findInProgressTimeSaleMap(any(), any()))
+			.thenReturn(Map.of(PRODUCT_ID, timeSale));
 	}
 }
