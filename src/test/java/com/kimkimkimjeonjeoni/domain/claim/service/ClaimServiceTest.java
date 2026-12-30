@@ -25,8 +25,10 @@ import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
+import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimCreateResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimEstimateResponse;
 import com.kimkimkimjeonjeoni.domain.claim.entity.Claim;
 import com.kimkimkimjeonjeoni.domain.claim.entity.ClaimItem;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimReasonType;
@@ -69,6 +71,7 @@ class ClaimServiceTest {
 	@Captor
 	private ArgumentCaptor<List<ClaimItem>> claimItemsCaptor;
 
+	private Order order;
 	private OrderItem orderItem;
 	private OrderItem otherBrandItem;
 	private ClaimService claimService;
@@ -76,9 +79,9 @@ class ClaimServiceTest {
 	@BeforeEach
 	void setUp() {
 		claimService = new ClaimService(new OrderService(orderRepository, orderItemRepository), claimRepository,
-			claimItemRepository);
+			orderItemRepository, claimItemRepository);
 
-		Order order = BeanUtils.instantiateClass(Order.class);
+		order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
 		ReflectionTestUtils.setField(order, "status", OrderStatus.PAID);
 		ReflectionTestUtils.setField(order, "deliveryFee", DELIVERY_FEE);
@@ -101,7 +104,7 @@ class ClaimServiceTest {
 			request(ClaimType.CANCEL, item(ITEM_ID, 2)));
 
 		assertThat(response.getClaimId()).isEqualTo(CLAIM_ID);
-		assertThat(response.getClaimStatus()).isEqualTo(ClaimStatus.REQUESTED);
+		assertThat(response.getStatus()).isEqualTo(ClaimStatus.REQUESTED);
 		assertThat(response.getRefundAmount()).isEqualTo(PRICE * 2); // 다른 상품이 남아 있으면 배송비는 환불하지 않음
 		verify(claimItemRepository).saveAll(claimItemsCaptor.capture());
 		assertThat(claimItemsCaptor.getValue())
@@ -163,6 +166,41 @@ class ClaimServiceTest {
 			ClaimErrorCode.MULTIPLE_BRANDS_NOT_ALLOWED);
 	}
 
+	@Test
+	@DisplayName("예상 환불 금액은 반품이면 배송비를 빼고, 교환이면 0원이며 단순 변심 교환은 거절한다")
+	void findClaimEstimate_returnAndExchange() {
+		given(orderRepository.findByIdAndCustomerId(ORDER_ID, CUSTOMER_ID)).willReturn(Optional.of(order));
+		ReflectionTestUtils.setField(orderItem, "status", OrderItemStatus.DELIVERED);
+		ReflectionTestUtils.setField(orderItem, "deliveredAt", LocalDateTime.now());
+
+		ClaimEstimateResponse returned = claimService.findClaimEstimate(CUSTOMER_ID,
+			estimateRequest(ClaimType.RETURN, ClaimReasonType.CHANGE_OF_MIND));
+		assertThat(returned.getShippingFee()).isEqualTo(3_000L);
+		assertThat(returned.getRefundAmount()).isEqualTo(PRICE - 3_000L);
+
+		ClaimEstimateResponse exchanged = claimService.findClaimEstimate(CUSTOMER_ID,
+			estimateRequest(ClaimType.EXCHANGE, ClaimReasonType.DEFECT));
+		assertThat(exchanged.getDiscountAmount()).isZero();
+		assertThat(exchanged.getRefundAmount()).isZero();
+
+		assertThatThrownBy(() -> claimService.findClaimEstimate(CUSTOMER_ID,
+			estimateRequest(ClaimType.EXCHANGE, ClaimReasonType.CHANGE_OF_MIND)))
+			.extracting("errorCode").isEqualTo(ClaimErrorCode.EXCHANGE_REASON_NOT_ALLOWED);
+	}
+
+	@Test
+	@DisplayName("요청 상태의 클레임만 철회할 수 있다")
+	void withdrawClaim_onlyRequested() {
+		Claim claim = Claim.create(ORDER_ID, CUSTOMER_ID, BRAND_ID, ClaimType.CANCEL, ClaimReasonType.CHANGE_OF_MIND,
+			null, null, PRICE);
+		given(claimRepository.findByIdAndCustomerIdForUpdate(CLAIM_ID, CUSTOMER_ID)).willReturn(Optional.of(claim));
+
+		assertThat(claimService.withdrawClaim(CUSTOMER_ID, CLAIM_ID).getStatus()).isEqualTo(ClaimStatus.WITHDRAWN);
+
+		assertThatThrownBy(() -> claimService.withdrawClaim(CUSTOMER_ID, CLAIM_ID))
+			.extracting("errorCode").isEqualTo(ClaimErrorCode.INVALID_CLAIM_STATUS);
+	}
+
 	private void givenClaimSaved() {
 		given(claimRepository.save(any(Claim.class))).willAnswer(invocation -> {
 			Claim claim = invocation.getArgument(0);
@@ -192,6 +230,15 @@ class ClaimServiceTest {
 		ReflectionTestUtils.setField(request, "claimReasonType", ClaimReasonType.CHANGE_OF_MIND);
 		ReflectionTestUtils.setField(request, "pickupAddress", "서울시 강남구");
 		ReflectionTestUtils.setField(request, "items", Arrays.asList(items));
+		return request;
+	}
+
+	private ClaimEstimateRequest estimateRequest(ClaimType claimType, ClaimReasonType claimReasonType) {
+		ClaimEstimateRequest request = new ClaimEstimateRequest();
+		ReflectionTestUtils.setField(request, "orderId", ORDER_ID);
+		ReflectionTestUtils.setField(request, "claimType", claimType);
+		ReflectionTestUtils.setField(request, "claimReasonType", claimReasonType);
+		ReflectionTestUtils.setField(request, "items", List.of(item(ITEM_ID, 1)));
 		return request;
 	}
 
