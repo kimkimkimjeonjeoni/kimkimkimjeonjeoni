@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -164,7 +165,8 @@ class TimeSaleStockServiceTest {
 	@DisplayName("락을 기다리는 동안 타임세일이 끝나면 차감할 수 없다")
 	void deduct_endedWhileWaitingLock() throws Exception {
 		LocalDateTime now = LocalDateTime.now();
-		Long id = saveTimeSaleProduct(now.minusHours(1), now.plusSeconds(1), 10);
+		LocalDateTime endAt = now.plusSeconds(1);
+		Long id = saveTimeSaleProduct(now.minusHours(1), endAt, 10);
 		CountDownLatch locked = new CountDownLatch(1);
 
 		// 앞 주문이 락을 잡은 채로 종료 시각이 지날 때까지 트랜잭션을 끝내지 않는다 (락 대기 한도 3초 안)
@@ -173,13 +175,32 @@ class TimeSaleStockServiceTest {
 			locked.countDown();
 			sleep(2000);
 		}));
-		locked.await();
+		// 앞 주문이 실패해 락을 못 잡으면 무한히 기다리지 않고 그 예외로 실패시킨다
+		if (!locked.await(5, TimeUnit.SECONDS)) {
+			firstOrder.get(5, TimeUnit.SECONDS);
+		}
+		// 뒤 주문이 종료 전에 출발해야 "락 대기 중 종료"를 검증할 수 있다
+		assertThat(LocalDateTime.now()).isBefore(endAt);
 
 		// 종료 전에 들어왔지만 락을 얻었을 때는 이미 끝난 상태다
 		assertErrorCode(() -> inTransaction(() -> timeSaleStockService.deductList(Map.of(id, 1))),
 			TimeSaleErrorCode.TIME_SALE_NOT_IN_PROGRESS);
 		firstOrder.get();
 		assertThat(findSoldQuantity(id)).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("같은 주문 트랜잭션에서 여러 번 차감, 복구해도 앞의 변경이 사라지지 않는다")
+	void deductAndRestore_sameTransaction_keepsPreviousChanges() {
+		LocalDateTime now = LocalDateTime.now();
+		Long id = saveTimeSaleProduct(now.minusHours(1), now.plusHours(1), 10);
+
+		inTransaction(() -> {
+			timeSaleStockService.deductList(Map.of(id, 1));
+			timeSaleStockService.deductList(Map.of(id, 2));
+			timeSaleStockService.restoreList(Map.of(id, 1));
+		});
+		assertThat(findSoldQuantity(id)).isEqualTo(2);
 	}
 
 	private void sleep(long millis) {
