@@ -17,6 +17,8 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CommonErrorCode;
 import io.awspring.cloud.s3.S3Resource;
 import io.awspring.cloud.s3.S3Template;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -33,17 +35,20 @@ public class S3ImageClient {
 	private final String bucket;
 	private final String baseUrl;
 	private final S3Presigner s3Presigner;
+	private final S3Client s3Client;
 
 	// 생성자
 	public S3ImageClient(S3Template s3Template,
 		@Value("${aws.s3.bucket}")
 		String bucket,
 		@Value("${aws.cloudfront.domain}")
-		String domain, S3Presigner s3Presigner) {
+		String domain, S3Presigner s3Presigner,
+		S3Client s3Client) {
 		this.s3Template = s3Template;
 		this.bucket = bucket;
 		this.baseUrl = "https://" + domain + "/";
 		this.s3Presigner = s3Presigner;
+		this.s3Client = s3Client;
 	}
 
 	// 기능
@@ -69,7 +74,7 @@ public class S3ImageClient {
 		}
 
 		// 2. 파일 경로 생성
-		String key = directory + "/" + UUID.randomUUID() + "." + EXTENSIONS.get(contentType);
+		String key = "tmp/" + directory + "/" + UUID.randomUUID() + "." + EXTENSIONS.get(contentType);
 
 		// 3. URL 생성
 		PutObjectRequest putRequest = PutObjectRequest.builder()
@@ -103,7 +108,7 @@ public class S3ImageClient {
 
 		// 1. key 값 검증
 		// key null, 허용할 폴더 파일 x, s3 파일 x -> error
-		if (key == null || !key.startsWith(directory + "/") || !s3Template.objectExists(bucket, key)) {
+		if (key == null || !key.startsWith("tmp/" + directory + "/") || !s3Template.objectExists(bucket, key)) {
 			throw new BusinessException(CommonErrorCode.INVALID_INPUT);
 		}
 
@@ -138,7 +143,17 @@ public class S3ImageClient {
 			throw new BusinessException(CommonErrorCode.INTERNAL_SERVER_ERROR);
 		}
 
-		return baseUrl + key;
+		String newKey = directory + "/" + UUID.randomUUID() + key.substring(key.lastIndexOf('.'));
+
+		// 요청서 작성 후 S3에 실제로 전송
+		s3Client.copyObject(CopyObjectRequest.builder()
+			.sourceBucket(bucket)
+			.sourceKey(key)
+			.destinationBucket(bucket)
+			.destinationKey(newKey)
+			.build());
+
+		return baseUrl + newKey;
 
 	}
 
