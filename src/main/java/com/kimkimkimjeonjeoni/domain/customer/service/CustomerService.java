@@ -133,7 +133,7 @@ public class CustomerService {
 	}
 
 	// 회원 검증
-	private Customer findActiveCustomer(Long customerId) {
+	public Customer findActiveCustomer(Long customerId) {
 		return customerRepository.findByIdAndDeletedAtIsNull(customerId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 	}

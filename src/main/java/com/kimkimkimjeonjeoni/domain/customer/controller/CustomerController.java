@@ -5,6 +5,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,12 +16,15 @@ import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerAddressUpdateR
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerDeleteRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerNicknameUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerPasswordUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUploadUrlRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerAddressUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerGradeGetResponse;
 import com.kimkimkimjeonjeoni.domain.customer.dto.response.CustomerNicknameUpdateResponse;
+import com.kimkimkimjeonjeoni.domain.customer.service.CustomerProfileImageService;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
 import com.kimkimkimjeonjeoni.domain.customer.service.GradeService;
+import com.kimkimkimjeonjeoni.infra.s3.PresignedUpload;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +37,7 @@ public class CustomerController {
 	// 속성
 	private final CustomerService customerService;
 	private final GradeService gradeService;
+	private final CustomerProfileImageService customerProfileImageService;
 
 	// 생성자
 
@@ -97,6 +102,18 @@ public class CustomerController {
 		CustomerAddressUpdateRequest request) {
 
 		CustomerAddressUpdateResponse response = customerService.updateAddress(authUser, request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 프로필 사진 변경
+
+	// - 1. 프로필 사진 업로드 url 발급
+	@PostMapping("/profile-image/upload-url")
+	public ResponseEntity<ApiResponse<PresignedUpload>> createProfileImageUploadUrl(
+		@AuthenticationPrincipal AuthUser authUser, @Valid @RequestBody CustomerProfileImageUploadUrlRequest request
+	) {
+		PresignedUpload response = customerProfileImageService.createProfileImageUploadUrl(authUser, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
