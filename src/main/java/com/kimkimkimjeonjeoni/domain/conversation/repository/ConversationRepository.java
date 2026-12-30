@@ -43,4 +43,12 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 			ORDER BY c.lastMessageId DESC
 		""")
 	Slice<Conversation> findCustomerConversationList(Long customerId, Long before, Pageable pageable);
+
+	@Query("""
+			SELECT COUNT(c) FROM Conversation c
+			WHERE c.customerId = :customerId
+				AND c.customerLeftAt IS NULL
+				AND c.customerLastReadMessageId < c.lastMessageId
+		""")
+	Long countCustomerUnread(Long customerId);
 }

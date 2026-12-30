@@ -19,6 +19,7 @@ import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.Conve
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationUnreadCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
@@ -85,6 +86,12 @@ public class ConversationService {
 		return PageResponse.from(page.map(ConversationSummaryResponse::forAdmin));
 	}
 
+	/** 고객 안 읽은 문의 수 조회 */
+	public ConversationUnreadCountResponse countCustomerUnread(Long customerId) {
+		return ConversationUnreadCountResponse.from(
+			conversationRepository.countCustomerUnread(customerId));
+	}
+
 	/** 관리자 할당. 동시 배정은 비관적 락 조회로 방지 */
 	@Transactional
 	public ConversationDetailResponse assignAdmin(Long conversationId, Long adminId) {
@@ -122,6 +129,7 @@ public class ConversationService {
 		eventPublisher.publishEvent(ConversationReadEvent.of(conversationId, response));
 	}
 
+	/** 문의 퇴장 (고객) */
 	@Transactional
 	public void leaveConversation(Long conversationId, Long customerId) {
 		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, customerId,
