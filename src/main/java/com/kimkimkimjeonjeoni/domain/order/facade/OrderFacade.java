@@ -20,6 +20,7 @@ import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.customer.service.PurchaseService;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptions;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
@@ -59,6 +60,7 @@ public class OrderFacade {
 	private final OrderCouponService couponService;
 	private final CartService cartService;
 	private final CustomerService customerService;
+	private final PurchaseService purchaseService;
 	private final OrderTargetLoader orderTargetLoader;
 	private final OrderCouponResolver orderCouponResolver;
 	private final OrderCalculator orderCalculator;
@@ -169,6 +171,9 @@ public class OrderFacade {
 
 		// 4. 주문 상품 확정
 		orderItem.confirm(LocalDateTime.now());
+
+		// + 회원 구매 실적 반영 (환불된 금액 제외)
+		purchaseService.addPurchase(customerId, order.getId(), orderItem.getId(), orderItem.getRefundableAmount());
 
 		// 5. 모든 주문 상품이 COMPLETED ->주문 완료
 		if (orderService.allOrderItemFinished(order.getId())) {

@@ -44,6 +44,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.customer.service.PurchaseService;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
@@ -92,6 +93,8 @@ class OrderFacadeTest {
 	@Mock
 	private CustomerService customerService;
 	@Mock
+	private PurchaseService purchaseService;
+	@Mock
 	private CartService cartService;
 	@Mock
 	private CustomerProductService productService;
@@ -122,8 +125,9 @@ class OrderFacadeTest {
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
-			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
-			new OrderCouponResolver(couponService), new OrderCalculator(),
+			couponService, cartService, customerService, purchaseService,
+			new OrderTargetLoader(cartService, productService), new OrderCouponResolver(couponService),
+			new OrderCalculator(),
 			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
