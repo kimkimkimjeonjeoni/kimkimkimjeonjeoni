@@ -4,13 +4,13 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
-/** 관리자 인가 변경 이벤트 */
+/** 관리자 접근 회수 이벤트 (담당 해제 등) */
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-public class AdminPermissionChangedEvent {
+public class AdminAccessRevokedEvent {
 	private final Long adminId;
 
-	public static AdminPermissionChangedEvent from(Long adminId) {
-		return new AdminPermissionChangedEvent(adminId);
+	public static AdminAccessRevokedEvent from(Long adminId) {
+		return new AdminAccessRevokedEvent(adminId);
 	}
 }

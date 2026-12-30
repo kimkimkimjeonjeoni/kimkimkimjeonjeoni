@@ -8,6 +8,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.kimkimkimjeonjeoni.common.config.AsyncConfig;
+import com.kimkimkimjeonjeoni.common.event.AdminAccessRevokedEvent;
 import com.kimkimkimjeonjeoni.common.event.AdminDeactivatedEvent;
 import com.kimkimkimjeonjeoni.common.websocket.redis.session.RedisSessionClosePublisher;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
@@ -17,7 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 관리자 계정 상태, 인가 변경 시 이벤트 기반 세션 종료 Redis 발행
+ * 관리자 계정 상태 변경, 접근 회수 시 이벤트 기반 세션 종료 Redis 발행
  *
  * <p> 비동기로 기존 스레드와 무관하게 처리
  * <p> 관리자만 처리 -> 고객은 본인 데이터만 전송/수신하여 보안상 큰 위협이 없으므로 따로 종료 처리하지 않음
@@ -32,11 +33,20 @@ public class WebSocketSessionCloseEventListener {
 	@Async(AsyncConfig.REDIS_PUBLISH_EXECUTOR)
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void publishSessionClose(AdminDeactivatedEvent event) {
+		publishAdminSessionClose(event.getAdminId(), AUTHENTICATION_FAILED);
+	}
+
+	@Async(AsyncConfig.REDIS_PUBLISH_EXECUTOR)
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void publishSessionClose(AdminAccessRevokedEvent event) {
+		publishAdminSessionClose(event.getAdminId(), AUTHORIZATION_FAILED);
+	}
+
+	private void publishAdminSessionClose(Long adminId, WebSocketCloseStatus status) {
 		try {
-			redisPublisher.publish(WebSocketAuthUser.getPrincipalName(
-				WebSocketUserType.ADMIN, event.getAdminId()), AUTHENTICATION_FAILED);
+			redisPublisher.publish(WebSocketAuthUser.getPrincipalName(WebSocketUserType.ADMIN, adminId), status);
 		} catch (Exception e) {
-			log.error("세션 종료 Redis 발행 실패. adminId={}", event.getAdminId(), e);
+			log.error("세션 종료 Redis 발행 실패. adminId={} status={}", adminId, status, e);
 		}
 	}
 }
