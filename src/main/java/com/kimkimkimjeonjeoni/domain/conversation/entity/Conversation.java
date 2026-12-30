@@ -98,7 +98,7 @@ public class Conversation {
 	public void validateParticipant(Long userId, SenderType sender) {
 		boolean isParticipant = switch (sender) {
 			case ADMIN -> isAssignedTo(userId);
-			case CUSTOMER -> isOwnedBy(userId);
+			case CUSTOMER -> isOwnedBy(userId) && this.customerLeftAt == null;
 			case SYSTEM -> false;
 		};
 
@@ -143,7 +143,7 @@ public class Conversation {
 	}
 
 	private boolean isUnread(Long lastReadMessageId) {
-		return lastReadMessageId == null || lastReadMessageId < this.lastMessageId;
+		return (lastReadMessageId == null) || (lastReadMessageId < this.lastMessageId);
 	}
 
 	public void assignAdmin(Long adminId) {
