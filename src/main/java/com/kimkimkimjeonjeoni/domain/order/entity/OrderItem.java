@@ -192,7 +192,7 @@ public class OrderItem {
 		this.refundedAmount += amount;
 	}
 
-	// 수량만큼의 환불 금액 (나눠떨어지지 않는 금액은 마지막 환불에 포함)
+	// 수량만큼의 환불 금액
 	public long calculateRefundAmount(int quantity) {
 		if (quantity == getRemainingQuantity()) {
 			return getRefundableAmount();

@@ -20,6 +20,8 @@ public class OrderDetailItemResponse {
 	private final OrderProductResponse product;
 
 	private final int quantity;
+	private final int remainingQuantity;
+
 	private final long productAmount;
 	private final long discountAmount;
 	private final long paymentAmount;
@@ -34,6 +36,7 @@ public class OrderDetailItemResponse {
 			item.getId(),
 			OrderProductResponse.from(item.getProduct()),
 			item.getQuantity(),
+			item.getRemainingQuantity(),
 			item.getProductAmount(),
 			item.getDiscountAmount(),
 			item.getPaymentAmount(),

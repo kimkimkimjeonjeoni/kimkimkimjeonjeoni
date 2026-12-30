@@ -103,8 +103,8 @@ public class Claim {
 		this.reason = reason;
 		this.pickupAddress = pickupAddress;
 		validate();
-		this.shippingFee = calculateShippingFee();
-		this.refundAmount = claimType == ClaimType.EXCHANGE ? 0 : Math.max(totalRefundAmount - shippingFee, 0);
+		this.shippingFee = calculateShippingFee(claimType, claimReasonType);
+		this.refundAmount = calculateRefundAmount(claimType, totalRefundAmount, shippingFee);
 	}
 
 	public static Claim create(Long orderId, Long customerId, Long brandId,
@@ -123,7 +123,7 @@ public class Claim {
 			.build();
 	}
 
-	// 클레임 완료 처리 (
+	// 클레임 완료 처리
 	public void complete(LocalDateTime now) {
 		ClaimStatus required = claimType == ClaimType.CANCEL ? ClaimStatus.REQUESTED : ClaimStatus.INSPECTING;
 		if (status != required) {
@@ -133,14 +133,42 @@ public class Claim {
 		this.completedAt = now;
 	}
 
-	// ================================== Helper =========================================
+	// 클레임 철회 (셀러가 처리하기 전에만 가능)
+	public void withdraw() {
+		if (!status.canTransitionTo(ClaimStatus.WITHDRAWN)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		this.status = ClaimStatus.WITHDRAWN;
+	}
 
-	private long calculateShippingFee() {
+	// 교환은 판매자 귀책 사유만 가능
+	public static void validateExchangeReason(ClaimType claimType, ClaimReasonType claimReasonType) {
+		if (claimType == ClaimType.EXCHANGE && claimReasonType.isBuyerFault()) {
+			throw new BusinessException(ClaimErrorCode.EXCHANGE_REASON_NOT_ALLOWED);
+		}
+	}
+
+	// 반품 배송비
+	public static long calculateShippingFee(ClaimType claimType, ClaimReasonType claimReasonType) {
 		if (claimType == ClaimType.CANCEL || !claimReasonType.isBuyerFault()) {
 			return 0; // 취소 + 판매자 귀책은 배송비 무료
 		}
 		return RETURN_SHIPPING_FEE;
 	}
+
+	// 환불 금액 = 상품 환불액 (+ 전체 취소면 배송비) - 반품 배송비
+	public static long calculateRefundAmount(ClaimType claimType, long totalRefundAmount, long shippingFee) {
+		if (claimType == ClaimType.EXCHANGE) {
+			return 0;
+		}
+		return Math.max(totalRefundAmount - shippingFee, 0);
+	}
+
+	public boolean isRefundable() {
+		return status != ClaimStatus.REJECTED && status != ClaimStatus.WITHDRAWN;
+	}
+
+	// ================================== Helper =========================================
 
 	private void validate() {
 		if (claimNumber == null || orderId == null || customerId == null || brandId == null
@@ -150,6 +178,8 @@ public class Claim {
 		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.PICKUP_ADDRESS_REQUIRED);
 		}
+
+		validateExchangeReason(claimType, claimReasonType);
 
 		if (claimReasonType.isReasonRequired() && (reason == null || reason.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.CLAIM_REASON_REQUIRED);
