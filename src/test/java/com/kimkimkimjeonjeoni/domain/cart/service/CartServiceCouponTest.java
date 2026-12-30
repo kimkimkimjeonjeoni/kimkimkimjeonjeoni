@@ -34,6 +34,8 @@ import com.kimkimkimjeonjeoni.domain.coupon.repository.CustomerCouponRepository;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleProductRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.repository.TimeSaleRepository;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceCouponTest {
@@ -59,6 +61,12 @@ class CartServiceCouponTest {
 
 	@Mock
 	private SellerRepository sellerRepository;
+
+	@Mock
+	private TimeSaleRepository timeSaleRepository;
+
+	@Mock
+	private TimeSaleProductRepository timeSaleProductRepository;
 
 	@InjectMocks
 	private CartService cartService;
@@ -130,7 +138,7 @@ class CartServiceCouponTest {
 	}
 
 	@Test
-	@DisplayName("최소 주문 금액 미달이면 CART_COUPON_MIN_AMOUNT_NOT_MET 예외")
+	@DisplayName("최소 주문 금액 미달이면 COUPON_MIN_ORDER_AMOUNT_NOT_MET 예외")
 	void updateCartItemCoupon_minAmount_throwsException() {
 		givenProduct();
 		givenCoupon(CUSTOMER_ID, BRAND_ID, 100000);
