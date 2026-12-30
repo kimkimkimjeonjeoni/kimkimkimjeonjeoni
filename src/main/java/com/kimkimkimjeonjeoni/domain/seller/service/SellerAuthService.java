@@ -173,8 +173,9 @@ public class SellerAuthService {
 		Long sellerId = sellerPasswordResetTokenRepository.consume(request.getResetToken())
 			.orElseThrow(() -> new BusinessException(SellerErrorCode.INVALID_RESET_TOKEN));
 
-		// 2. 새 비밀번호 암호화 후 변경
-		Seller seller = sellerRepository.findById(sellerId)
+		// 2. 셀러 행을 잠그고 읽은 뒤 새 비밀번호 암호화 후 변경
+		// (잠그지 않으면 동시에 커밋된 관리자 정지를 읽기 전 상태로 덮어쓸 수 있다)
+		Seller seller = sellerRepository.findByIdForUpdate(sellerId)
 			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
 		seller.updatePassword(passwordEncoder.encode(request.getNewPassword()));
 
