@@ -5,8 +5,6 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageSendRequest;
@@ -43,13 +41,10 @@ public class ConversationMessageService {
 			return;
 		}
 
-		// 비관적 락 조회 후 참여자 인가
 		Conversation conversation = conversationFinder
 			.findParticipatingConversationForUpdate(conversationId, userId, sender);
 
-		if (!conversation.canSendMessage()) {
-			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
-		}
+		conversation.validateSendMessage();
 
 		messageAppender.appendUserMessage(conversation, ConversationMessage.createUserMessage(
 			conversation, request.getClientRequestId(), sender, userId, request.getContent()));

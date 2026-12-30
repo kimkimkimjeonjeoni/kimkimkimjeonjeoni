@@ -115,9 +115,10 @@ public class Conversation {
 		return this.customerId.equals(customerId);
 	}
 
-	public boolean canSendMessage() {
-		return (this.status != ConversationStatus.CLOSED)
-			&& (this.customerLeftAt == null);
+	public void validateSendMessage() {
+		if ((this.status == ConversationStatus.CLOSED) || (this.customerLeftAt != null)) {
+			throw new BusinessException(ConversationErrorCode.CONVERSATION_NOT_SENDABLE);
+		}
 	}
 
 	// 목록 조회를 위한 반정규화
