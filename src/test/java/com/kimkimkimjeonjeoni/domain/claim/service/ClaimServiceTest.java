@@ -24,6 +24,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
@@ -69,6 +70,8 @@ class ClaimServiceTest {
 	private ClaimRepository claimRepository;
 	@Mock
 	private ClaimItemRepository claimItemRepository;
+	@Mock
+	private ClaimRefundProcessor claimRefundProcessor;
 	@Captor
 	private ArgumentCaptor<Claim> claimCaptor;
 	@Captor
@@ -82,7 +85,7 @@ class ClaimServiceTest {
 	@BeforeEach
 	void setUp() {
 		claimService = new ClaimService(new OrderService(orderRepository, orderItemRepository), claimRepository,
-			orderItemRepository, claimItemRepository);
+			orderItemRepository, claimItemRepository, claimRefundProcessor);
 
 		order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
