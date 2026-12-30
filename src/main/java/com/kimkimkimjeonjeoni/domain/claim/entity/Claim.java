@@ -73,6 +73,9 @@ public class Claim {
 	private String rejectReason;
 
 	@Column(nullable = false)
+	private long refundAmount; // 고객에게 돌려줄 금액 (반품 배송비 차감 후)
+
+	@Column(nullable = false)
 	private long shippingFee;
 
 	private String pickupAddress;
@@ -89,7 +92,7 @@ public class Claim {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
-		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimReasonType claimReasonType, String reason, String pickupAddress, long totalRefundAmount) {
 		this.claimNumber = claimNumber;
 		this.orderId = orderId;
 		this.customerId = customerId;
@@ -101,10 +104,12 @@ public class Claim {
 		this.pickupAddress = pickupAddress;
 		validate();
 		this.shippingFee = calculateShippingFee();
+		this.refundAmount = claimType == ClaimType.EXCHANGE ? 0 : Math.max(totalRefundAmount - shippingFee, 0);
 	}
 
 	public static Claim create(Long orderId, Long customerId, Long brandId,
-		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress,
+		long totalRefundAmount) {
 		return Claim.builder()
 			.claimNumber(NumberGenUtil.generateClaimNumber())
 			.orderId(orderId)
@@ -114,6 +119,7 @@ public class Claim {
 			.claimReasonType(claimReasonType)
 			.reason(reason)
 			.pickupAddress(pickupAddress)
+			.totalRefundAmount(totalRefundAmount)
 			.build();
 	}
 
@@ -125,6 +131,20 @@ public class Claim {
 		}
 		this.status = ClaimStatus.COMPLETED;
 		this.completedAt = now;
+	}
+
+	// 셀러의 반품·교환 처리 단계 변경 (취소는 셀러 승인 없이 완료되므로 바꿀 수 없다)
+	public void updateStatusBySeller(ClaimStatus target, String rejectReason) {
+		if (claimType == ClaimType.CANCEL || !status.canTransitionTo(target)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		if (target == ClaimStatus.REJECTED) {
+			if (rejectReason == null || rejectReason.isBlank()) {
+				throw new BusinessException(ClaimErrorCode.REJECT_REASON_REQUIRED);
+			}
+			this.rejectReason = rejectReason;
+		}
+		this.status = target;
 	}
 
 	// ================================== Helper =========================================

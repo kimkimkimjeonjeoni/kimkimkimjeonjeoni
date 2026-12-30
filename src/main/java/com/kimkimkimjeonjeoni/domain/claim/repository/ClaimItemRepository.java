@@ -12,6 +12,9 @@ import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
 
 public interface ClaimItemRepository extends JpaRepository<ClaimItem, Long> {
 
+	// 여러 클레임의 상품을 한 번에 조회 (WHERE claim_id IN (...))
+	List<ClaimItem> findAllByClaimIdInOrderByIdAsc(Collection<Long> claimIds);
+
 	// 주문 상품에 진행 중이 클레임
 	@Query("""
 		SELECT COUNT(ci) > 0
