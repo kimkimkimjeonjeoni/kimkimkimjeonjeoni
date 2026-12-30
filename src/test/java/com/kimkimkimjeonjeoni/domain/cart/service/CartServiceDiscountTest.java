@@ -1,11 +1,13 @@
 package com.kimkimkimjeonjeoni.domain.cart.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +33,8 @@ import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceDiscountTest {
@@ -56,6 +60,8 @@ class CartServiceDiscountTest {
 	private SellerRepository sellerRepository;
 	@Mock
 	private BrandRepository brandRepository;
+	@Mock
+	private TimeSaleService timeSaleService;
 
 	@InjectMocks
 	private CartService cartService;
@@ -229,5 +235,51 @@ class CartServiceDiscountTest {
 		assertThat(response.getItems().get(0).getDiscountAmount()).isEqualTo(discountAmount);
 		assertThat(response.getTotalDiscountAmount()).isEqualTo(discountAmount);
 		assertThat(response.getExpectedPrice()).isEqualTo(totalPrice - discountAmount);
+	}
+
+	@Test
+	@DisplayName("타임세일 중이면 세일가로 총금액을 계산한다")
+	void findCart_timeSale() {
+		givenCart(10, null);
+		givenTimeSale(30_000, 5, 0);
+
+		CartResponse response = cartService.findCart(CUSTOMER_ID);
+
+		assertThat(response.getItems().get(0).isTimeSale()).isTrue();
+		assertThat(response.getItems().get(0).getRegularPrice()).isEqualTo(50_000L);
+		assertPrice(response, 90_000L, 0);
+	}
+
+	@Test
+	@DisplayName("타임세일 남은 수량이 부족하면 구매할 수 없다")
+	void findCart_timeSaleSoldOut() {
+		givenCart(10, null);
+		givenTimeSale(30_000, 5, 3);
+
+		CartResponse response = cartService.findCart(CUSTOMER_ID);
+
+		assertThat(response.getItems().get(0).isAvailable()).isFalse();
+		assertPrice(response, 0, 0);
+	}
+
+	@Test
+	@DisplayName("세일가가 정가보다 싸지 않으면 정가를 적용한다")
+	void findCart_timeSaleNotCheaper() {
+		givenCart(10, null);
+		givenTimeSale(60_000, 5, 0);
+
+		CartResponse response = cartService.findCart(CUSTOMER_ID);
+
+		assertThat(response.getItems().get(0).isTimeSale()).isFalse();
+		assertPrice(response, TOTAL_PRICE, 0);
+	}
+
+	private void givenTimeSale(long salePrice, int limitQuantity, int soldQuantity) {
+		TimeSaleOrderInfo timeSale = mock(TimeSaleOrderInfo.class);
+		lenient().when(timeSale.getProductId()).thenReturn(PRODUCT_ID);
+		lenient().when(timeSale.getSalePrice()).thenReturn(salePrice);
+		lenient().when(timeSale.hasRemaining(3)).thenReturn(limitQuantity - soldQuantity >= 3);
+		lenient().when(timeSaleService.findInProgressTimeSaleMap(any(), any()))
+			.thenReturn(Map.of(PRODUCT_ID, timeSale));
 	}
 }
