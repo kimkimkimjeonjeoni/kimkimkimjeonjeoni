@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-@JsonPropertyOrder({"orderItemId", "orderId", "orderNumber", "orderedAt", "product", "quantity",
+@JsonPropertyOrder({"orderItemId", "orderId", "orderNumber", "orderedAt", "product", "quantity", "remainingQuantity",
 	"productAmount", "sellerDiscountAmount", "platformDiscountAmount", "paymentAmount", "status",
 	"delivery", "deliveredAt", "confirmedAt"})
 public class SellerOrderItemDetailResponse {
@@ -25,6 +25,7 @@ public class SellerOrderItemDetailResponse {
 
 	private final OrderProductResponse product;
 	private final int quantity;
+	private final int remainingQuantity;
 
 	private final long productAmount;
 	private final long sellerDiscountAmount;
@@ -46,6 +47,7 @@ public class SellerOrderItemDetailResponse {
 			order.getCreatedAt(),
 			OrderProductResponse.from(item.getProduct()),
 			item.getQuantity(),
+			item.getRemainingQuantity(),
 			item.getProductAmount(),
 			item.getSellerDiscountAmount(),
 			item.getPlatformDiscountAmount(),
