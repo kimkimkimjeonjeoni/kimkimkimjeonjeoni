@@ -18,12 +18,12 @@ public class OrderCouponOptionResponse {
 	private final boolean usable;
 	private final String unusableReason;
 
-	public static OrderCouponOptionResponse usable(CouponOrderInfo coupon, long discountAmount) {
+	public static OrderCouponOptionResponse createUsableOption(CouponOrderInfo coupon, long discountAmount) {
 		return new OrderCouponOptionResponse(coupon.getCustomerCouponId(), coupon.getCouponName(), discountAmount,
 			true, null);
 	}
 
-	public static OrderCouponOptionResponse unusable(CouponOrderInfo coupon, String reason) {
+	public static OrderCouponOptionResponse createUnusableOption(CouponOrderInfo coupon, String reason) {
 		return new OrderCouponOptionResponse(coupon.getCustomerCouponId(), coupon.getCouponName(), 0, false, reason);
 	}
 

@@ -60,7 +60,7 @@ public class OrderCouponResolver {
 	}
 
 	// 주문서에서 직접 고른 쿠폰 : Map<장바구니 상품 ID, 쿠폰 ID (null이면 해제)>
-	private Map<Long, Long> extractOverrides(OrderTarget target, List<OrderSellerCouponUpdateRequest> sellerCoupons) {
+	Map<Long, Long> extractOverrides(OrderTarget target, List<OrderSellerCouponUpdateRequest> sellerCoupons) {
 		Map<Long, Long> overrides = new HashMap<>();
 		for (OrderSellerCouponUpdateRequest sellerCoupon : sellerCoupons) {
 			overrides.put(sellerCoupon.getCartItemId(), sellerCoupon.getCustomerCouponId());
@@ -93,7 +93,7 @@ public class OrderCouponResolver {
 	}
 
 	// 상품별 셀러 쿠폰 결정
-	private Map<Long, Long> resolveSellerCouponIds(OrderTarget target, Map<Long, Long> overrides,
+	Map<Long, Long> resolveSellerCouponIds(OrderTarget target, Map<Long, Long> overrides,
 		Map<Long, CouponOrderInfo> coupons, LocalDateTime now) {
 
 		// 이미 쓰기로 한 쿠폰 (직접 고른 쿠폰이 저장된 쿠폰보다 우선)

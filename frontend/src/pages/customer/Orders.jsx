@@ -135,7 +135,8 @@ export function OrderDetail() {
             <Confirm
               title="구매 확정"
               action="구매 확정"
-              onClose={() => setConfirming(null)}
+              // 요청 중에 닫고 다른 상품을 열었으면, 먼저 보낸 요청이 끝나도 새로 연 창은 닫지 않는다
+              onClose={() => setConfirming((current) => (current === confirming ? null : current))}
               onConfirm={async () => {
                 await customerApi.patch(`/customer/orders/${id}/items/${confirming.orderItemId}/confirm`)
                 toast('구매를 확정했어요.')

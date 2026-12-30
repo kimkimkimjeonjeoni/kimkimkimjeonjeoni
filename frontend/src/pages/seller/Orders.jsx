@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { sellerApi } from '../../api/client'
 import { Btn, Loaded, Pager, Status, Tabs, useAction } from '../../components/ui'
 import { date, dateTime, num, won } from '../../lib/format'
@@ -31,7 +31,12 @@ const STATUSES = [
 const isoDate = (d) => d.toLocaleDateString('sv-SE')
 const monthsAgo = (months) => {
   const d = new Date()
+  const day = d.getDate()
+  d.setDate(1)
   d.setMonth(d.getMonth() - months)
+  // 그 달에 없는 날짜면 말일로 맞춘다 (예: 5월 31일의 3개월 전 = 2월 28일)
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+  d.setDate(Math.min(day, lastDay))
   return isoDate(d)
 }
 
@@ -49,6 +54,14 @@ export function SellerOrders() {
     items.reload()
     summary.reload()
   }
+
+  // 상태를 바꿔 지금 페이지가 비었으면 남아 있는 마지막 페이지로 이동
+  useEffect(() => {
+    const d = items.data
+    if (d && d.content.length === 0 && d.currentPage > 0) {
+      setQuery((q) => ({ ...q, page: Math.max(0, d.totalPages - 1) }))
+    }
+  }, [items.data])
 
   // 상태 탭 + 개수 (기간은 목록과 같음)
   const counts = summary.data || {}

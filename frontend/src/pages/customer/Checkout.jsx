@@ -38,13 +38,18 @@ export default function Checkout() {
       ],
     })
   const pickPlatform = (value) => changeCoupons({ ...applied, platformCouponId: value ? Number(value) : null })
-  const clearCoupons = () => setApplied({ cartItemIds, platformCouponId: null, sellerCoupons: [] })
+  // 쿠폰을 모두 해제한다. 상품마다 null 을 보내야 장바구니에 저장된 셀러 쿠폰도 다시 적용되지 않는다
+  const clearCoupons = () =>
+    setApplied({ ...applied, platformCouponId: null, sellerCoupons: applied.cartItemIds.map((cartItemId) => ({ cartItemId, customerCouponId: null })) })
+  const pickedNoCoupon = applied.platformCouponId === null && applied.sellerCoupons.every((c) => c.customerCouponId === null)
 
   const goComplete = ({ orderId, portonePaymentId }) =>
     navigate(`${completePath(orderId)}&paymentId=${encodeURIComponent(portonePaymentId)}`, { replace: true })
 
   const order = async (delivery) => {
-    const body = { ...applied, expectedPaymentAmount: preview.data.paymentAmount, ...delivery }
+    // 화면에 보여 준 기본 배송지를 그대로 보낸다 (직접 입력했으면 입력한 값이 우선)
+    const { receiverName, receiverPhone, deliveryAddress } = preview.data.delivery
+    const body = { ...applied, expectedPaymentAmount: preview.data.paymentAmount, receiverName, receiverPhone, deliveryAddress, ...delivery }
     const content = JSON.stringify(body)
     if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID() }
     const create = () => customerApi.post('/customer/orders', body, { 'Idempotency-Key': attempt.current.id })
@@ -73,8 +78,8 @@ export default function Checkout() {
     // 결제창을 닫거나 실패해도 주문은 결제 대기로 남는다.
     // 같은 내용으로 다시 누르면 같은 키로 같은 주문을 돌려받아 같은 결제를 다시 시도한다
     const result = await requestPayment(created, {
-      fullName: delivery.receiverName || preview.data.delivery?.receiverName,
-      phoneNumber: (delivery.receiverPhone || preview.data.delivery?.receiverPhone || '').replaceAll('-', ''),
+      fullName: body.receiverName,
+      phoneNumber: (body.receiverPhone || '').replaceAll('-', ''),
       email: preview.data.email,
     })
     if (result?.code) {
@@ -87,7 +92,7 @@ export default function Checkout() {
   return (
     <div className="stack">
       <h1>주문서</h1>
-      {preview.error && applied.platformCouponId === null && applied.sellerCoupons.length === 0 ? (
+      {preview.error && pickedNoCoupon ? (
         <Empty action={<Link className="btn" to="/cart">장바구니로 가기</Link>}>{preview.error.message}</Empty>
       ) : preview.error ? (
         <Empty action={<Btn onClick={clearCoupons}>쿠폰 없이 계산하기</Btn>}>{preview.error.message}</Empty>
@@ -116,7 +121,12 @@ export default function Checkout() {
                   ))}
                 </section>
                 <section className="stack">
-                  <h2>할인</h2>
+                  <div className="row between">
+                    <h2>할인</h2>
+                    {(p.platformCouponId || p.items.some((i) => i.sellerCouponId)) && (
+                      <Btn kind="plain mini" disabled={busy} onClick={clearCoupons}>쿠폰 모두 해제</Btn>
+                    )}
+                  </div>
                   <div className="field">
                     <span>플랫폼 쿠폰 (주문 전체)</span>
                     {p.platformCouponOptions.length > 0 ? (
@@ -136,7 +146,7 @@ export default function Checkout() {
                       </Btn>
                     )}
                   </div>
-                  {/* 기본 배송지: 보여 주기만 하고 보내지 않는다 (서버가 회원 정보로 채움) */}
+                  {/* 기본 배송지: 주문할 때 여기 보이는 값을 그대로 보낸다 */}
                   {!editingDelivery && hasDefault(p.delivery) && (
                     <dl className="facts panel">
                       <dt>받는 분</dt><dd>{p.delivery.receiverName}</dd>

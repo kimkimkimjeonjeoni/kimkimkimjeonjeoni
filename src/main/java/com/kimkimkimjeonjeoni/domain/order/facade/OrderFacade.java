@@ -128,7 +128,8 @@ public class OrderFacade {
 		OrderCalculation calculation = orderCalculator.calculate(target, coupons);
 
 		// 5. 쿠폰 선택지
-		OrderCouponOptions couponOptions = orderCouponOptionLoader.load(customerId, calculation);
+		OrderCouponOptions couponOptions = orderCouponOptionLoader.load(customerId, target,
+			request.getSellerCoupons(), calculation);
 
 		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds(), couponOptions);
 	}

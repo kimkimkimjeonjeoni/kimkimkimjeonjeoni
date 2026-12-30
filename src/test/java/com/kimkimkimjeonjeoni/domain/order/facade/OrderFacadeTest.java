@@ -124,7 +124,7 @@ class OrderFacadeTest {
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
 			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
 			new OrderCouponResolver(couponService), new OrderCalculator(),
-			new OrderCouponOptionLoader(couponService));
+			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
 			"서울시");
@@ -412,6 +412,34 @@ class OrderFacadeTest {
 	}
 
 	@Test
+	@DisplayName("미리보기: 셀러 쿠폰 선택지는 고른 뒤 다시 적용되는 저장 쿠폰까지 반영한다")
+	void preview_sellerCouponOptions_considerSavedCoupons() {
+		// given : 중복 불가 쿠폰이 1번 상품에 저장돼 있음
+		Long otherCouponId = 11L;
+		addCoupon(COUPON_ID, false, 0);
+		ReflectionTestUtils.setField(coupons.get(COUPON_ID).getCoupon(), "stackable", false);
+		addCoupon(otherCouponId, false, 0);
+		given(customerCouponRepository.findAvailableList(eq(CUSTOMER_ID), any(), any()))
+			.willReturn(List.copyOf(coupons.values()));
+		addItem(1L, COUPON_ID);
+		addItem(2L, null);
+
+		// when
+		OrderPreviewResponse saved = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+		OrderPreviewResponse moved = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(2L, COUPON_ID)));
+		OrderPreviewResponse cleared = orderFacade.findOrderPreview(CUSTOMER_ID,
+			previewRequest(chooseCoupon(1L, null)));
+
+		// then : 저장된 쿠폰은 2번 상품으로 옮길 수 있음
+		assertThat(findUsableCouponIds(saved)).containsExactly(COUPON_ID);
+		// 2번 상품에 다른 쿠폰을 고르면 저장된 쿠폰이 1번 상품에 다시 적용되므로 함께 쓸 수 없음
+		assertThat(findUsableCouponIds(moved)).containsExactly(COUPON_ID);
+		// 1번 상품의 쿠폰을 직접 해제했으면 저장된 쿠폰은 다시 적용되지 않음
+		assertThat(findUsableCouponIds(cleared)).containsExactlyInAnyOrder(COUPON_ID, otherCouponId);
+	}
+
+	@Test
 	@DisplayName("주문 생성: 담은 수량만큼 재고를 차감하고 주문 금액으로 결제를 만든다")
 	void create_decreasesStockAndCreatesPayment() {
 		// given
@@ -524,6 +552,14 @@ class OrderFacadeTest {
 	}
 
 	// ================================= Helper =======================================
+
+	// 2번 상품에 고를 수 있는 셀러 쿠폰
+	private List<Long> findUsableCouponIds(OrderPreviewResponse response) {
+		return response.getItems().get(1).getSellerCouponOptions().stream()
+			.filter(OrderCouponOptionResponse::isUsable)
+			.map(OrderCouponOptionResponse::getCustomerCouponId)
+			.toList();
+	}
 
 	private void givenOrderSaved() {
 		given(orderRepository.save(any(Order.class))).willAnswer(invocation -> {
