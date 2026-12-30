@@ -17,14 +17,21 @@ public class RedisPubSubConfig {
 		return new ChannelTopic("websocket:stomp-message");
 	}
 
+	@Bean
+	public ChannelTopic redisSessionCloseChannel() {
+		return new ChannelTopic("websocket:session-close");
+	}
+
 	// 채널 추가시 빈 등록
 
 	@Bean
 	public RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory connectionFactory,
-		RedisStompSubscriber stompSubscriber, ChannelTopic redisStompChannel) {
+		RedisStompSubscriber stompSubscriber, ChannelTopic redisStompChannel,
+		RedisSessionCloseSubscriber sessionCloseSubscriber, ChannelTopic redisSessionCloseChannel) {
 		RedisMessageListenerContainer container = new RedisMessageListenerContainer();
 		container.setConnectionFactory(connectionFactory);
 		container.addMessageListener(stompSubscriber, redisStompChannel);
+		container.addMessageListener(sessionCloseSubscriber, redisSessionCloseChannel);
 		return container;
 	}
 }
