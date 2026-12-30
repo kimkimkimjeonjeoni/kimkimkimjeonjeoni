@@ -1,7 +1,5 @@
 package com.kimkimkimjeonjeoni.infra.s3;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -14,7 +12,6 @@ import org.springframework.stereotype.Component;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CommonErrorCode;
 
-import io.awspring.cloud.s3.S3Resource;
 import io.awspring.cloud.s3.S3Template;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -114,21 +111,16 @@ public class S3ImageClient {
 
 		// 2. 크기 검사
 		try {
-			// s3의 파일을 가리키는 객체 가져오기
-			S3Resource resource = s3Template.download(bucket, key);
-
-			// 파일 크기 > max_size -> error
-			if (resource.contentLength() > MAX_SIZE) {
+			// 크기만 조회 (파일 내용은 받지 않음), 파일 크기 > max_size -> error
+			if (s3Client.headObject(head -> head.bucket(bucket).key(key)).contentLength() > MAX_SIZE) {
 				throw new BusinessException(CommonErrorCode.INVALID_INPUT);
 			}
 
-			// 3. 형식 검사
-			try (InputStream in = resource.getInputStream()) {
-
-				// 앞의 12자리 바이트로 형식 검사, 허용 형식 x -> error
-				if (!key.endsWith("." + findExtension(in.readNBytes(12)))) {
-					throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-				}
+			// 3. 형식 검사 -> 앞의 12바이트(0~11번)만 받아서 확인, 허용 형식 x -> error
+			byte[] header = s3Client.getObjectAsBytes(get -> get.bucket(bucket).key(key).range("bytes=0-11"))
+				.asByteArray();
+			if (!key.endsWith("." + findExtension(header))) {
+				throw new BusinessException(CommonErrorCode.INVALID_INPUT);
 			}
 		} catch (BusinessException e) {
 			try {
@@ -138,9 +130,6 @@ public class S3ImageClient {
 				log.warn("이미지 삭제 실패: {}", key, deleteError);
 			}
 			throw e;
-		} catch (IOException e) {
-			log.error("이미지 검사 실패: {}", key, e);
-			throw new BusinessException(CommonErrorCode.INTERNAL_SERVER_ERROR);
 		}
 
 		String newKey = directory + "/" + UUID.randomUUID() + key.substring(key.lastIndexOf('.'));
