@@ -4,6 +4,9 @@ import {Btn, Empty, Status} from '../../components/ui'
 import {dateTime, won} from '../../lib/format'
 import {useLoad} from '../../lib/hooks'
 
+// 자동 취소를 확인하지 못한 결제: 502지만 고객센터에 문의하라는 서버 메시지를 그대로 보여 준다
+const CANCEL_CHECK_CODES = ['PAYMENT-009', 'PAYMENT-012']
+
 // 결제창이 끝난 뒤 오는 화면 (PC는 주문서에서 이동, 모바일은 PortOne이 redirectUrl로 보냄)
 // 서버에 결제 승인을 요청하고, 승인되면 주문 완료를 보여 준다.
 // 같은 결제로 다시 요청해도 서버는 같은 결과를 돌려주므로, 새로고침해도 안전하다
@@ -34,10 +37,14 @@ export default function OrderComplete() {
     }
     if (confirm.loading) return <p className="muted" role="status">결제를 확인하고 있어요. 이 화면을 닫지 말아 주세요.</p>
     if (confirm.error) {
+        const {status, code} = confirm.error
+        const temporary = (!status || status >= 500) && !CANCEL_CHECK_CODES.includes(code)
         return (
             <Empty
                 action={<div className="row">{orderLink}<Btn kind="plain" onClick={confirm.reload}>다시 확인하기</Btn></div>}>
-                {confirm.error.message}
+                {temporary
+                    ? '결제 확인이 늦어지고 있어요. 결제가 완료됐다면 잠시 후 주문 상세에서 확인할 수 있어요.'
+                    : confirm.error.message}
             </Empty>
         )
     }
