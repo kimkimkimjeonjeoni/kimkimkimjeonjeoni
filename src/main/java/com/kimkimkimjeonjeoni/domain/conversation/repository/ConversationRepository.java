@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -51,4 +52,18 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 				AND c.customerLastReadMessageId < c.lastMessageId
 		""")
 	Long countCustomerUnread(Long customerId);
+
+	/** 관리자 전체 대기 상담 수 조회 */
+	Long countByStatus(ConversationStatus status);
+
+	/** 관리자 담당 중인 상담 수 조회 */
+	Long countByAdminIdAndStatus(Long adminId, ConversationStatus status);
+
+	/** 관리자가 담당 중 안 읽은 상담 수 조회  */
+	@Query("""
+		SELECT COUNT(c) FROM Conversation c
+		WHERE c.adminId = :adminId AND c.status = :status
+			AND (c.adminLastReadMessageId IS NULL OR c.adminLastReadMessageId < c.lastMessageId)
+		""")
+	Long countAdminUnread(Long adminId, ConversationStatus status);
 }

@@ -16,12 +16,14 @@ import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationCreateRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.AdminConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.CustomerConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SystemMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.event.ConversationReadEvent;
@@ -90,6 +92,14 @@ public class ConversationService {
 	public CustomerConversationCountResponse countCustomerUnread(Long customerId) {
 		return CustomerConversationCountResponse.from(
 			conversationRepository.countCustomerUnread(customerId));
+	}
+
+	/** 관리자 상담 수 조회 (대기, 내 담당, 내 담당 중 안 읽음) */
+	public AdminConversationCountResponse countAdminConversations(Long adminId) {
+		return AdminConversationCountResponse.of(
+			conversationRepository.countByStatus(ConversationStatus.WAITING),
+			conversationRepository.countByAdminIdAndStatus(adminId, ConversationStatus.IN_PROGRESS),
+			conversationRepository.countAdminUnread(adminId, ConversationStatus.IN_PROGRESS));
 	}
 
 	/** 관리자 할당. 동시 배정은 비관적 락 조회로 방지 */

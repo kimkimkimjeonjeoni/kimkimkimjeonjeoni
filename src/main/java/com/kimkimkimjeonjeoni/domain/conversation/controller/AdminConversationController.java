@@ -19,6 +19,7 @@ import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.AdminConversationSearchCond;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.AdminConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
@@ -38,6 +39,14 @@ public class AdminConversationController {
 
 	private final ConversationService conversationService;
 	private final ConversationMessageService messageService;
+
+	@GetMapping("/counts")
+	public ResponseEntity<AdminConversationCountResponse> countConversations(
+		@AuthenticationPrincipal
+		AuthUser authUser) {
+		return ResponseEntity.ok().body(
+			conversationService.countAdminConversations(authUser.getId()));
+	}
 
 	@GetMapping("/{conversationId}")
 	public ResponseEntity<ConversationDetailResponse> findConversation(
