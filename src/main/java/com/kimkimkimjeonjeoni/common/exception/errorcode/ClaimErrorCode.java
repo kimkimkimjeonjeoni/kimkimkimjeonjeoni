@@ -20,7 +20,8 @@ public enum ClaimErrorCode implements ErrorCode {
 	CLAIM_QUANTITY_EXCEEDED("CLAIM-009", "요청 수량이 남은 수량보다 많습니다.", 400),
 	DUPLICATE_CLAIM_ITEM("CLAIM-010", "같은 상품을 중복으로 요청할 수 없습니다.", 400),
 	MULTIPLE_BRANDS_NOT_ALLOWED("CLAIM-011", "한 번에 한 브랜드의 상품만 요청할 수 있습니다.", 400),
-	CLAIM_NOT_FOUND("CLAIM-012", "클레임을 찾을 수 없습니다.", 404);
+	CLAIM_NOT_FOUND("CLAIM-012", "클레임을 찾을 수 없습니다.", 404),
+	REJECT_REASON_REQUIRED("CLAIM-013", "거절 사유를 입력해주세요.", 400);
 
 	private final String code;
 	private final String message;
