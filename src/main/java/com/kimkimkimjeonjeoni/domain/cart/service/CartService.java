@@ -17,6 +17,8 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
+import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCouponUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.cart.dto.request.CartItemCreateRequest;
@@ -51,6 +53,7 @@ public class CartService {
 	private final ProductRepository productRepository;
 	private final CustomerCouponRepository customerCouponRepository;
 	private final SellerRepository sellerRepository;
+	private final BrandRepository brandRepository;
 
 	// 같은 회원의 주문 생성이 동시에 처리되지 않도록 장바구니를 잠금
 	@Transactional(propagation = Propagation.MANDATORY)
@@ -107,6 +110,14 @@ public class CartService {
 		Map<Long, Seller> sellers = sellerRepository.findAllById(sellerIds).stream()
 			.collect(Collectors.toMap(Seller::getId, Function.identity()));
 
+		List<Long> brandIds = products.values().stream()
+			.map(Product::getBrandId)
+			.distinct()
+			.toList();
+
+		Map<Long, Brand> brands = brandRepository.findAllById(brandIds).stream()
+			.collect(Collectors.toMap(Brand::getId, Function.identity()));
+
 		List<Long> memberCouponIds = cartItems.stream()
 			.map(CartItem::getMemberCouponId)
 			.filter(Objects::nonNull)
@@ -120,10 +131,11 @@ public class CartService {
 			.map(cartItem -> {
 				Product product = products.get(cartItem.getProductId());
 				Seller seller = sellers.get(product.getSellerId());
+				Brand brand = brands.get(product.getBrandId());
 				CustomerCoupon customerCoupon = customerCoupons.get(cartItem.getMemberCouponId());
 				long amount = product.getPrice() * cartItem.getQuantity();
 				long discountAmount = calculateDiscount(customerCoupon, amount);
-				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller), discountAmount);
+				return CartItemDetailResponse.of(cartItem, product, isOnSale(product, seller, brand), discountAmount);
 			})
 			.toList();
 		return CartResponse.from(items, hasCouponConflict(items, customerCoupons));
@@ -198,12 +210,14 @@ public class CartService {
 		}
 	}
 
-	// 판매 중인 상품인지 (승인됨, 삭제되지 않음)
-	private boolean isOnSale(Product product, Seller seller) {
+	// 판매 중인 상품인지 (승인됨, 삭제되지 않음, 셀러가 정지되지 않음, 브랜드가 삭제되지 않음)
+	private boolean isOnSale(Product product, Seller seller, Brand brand) {
 		return product.getStatus() == ProductStatus.APPROVED
 			&& !product.isDeleted()
 			&& seller != null
-			&& seller.getStatus() != SellerStatus.SUSPENDED;
+			&& seller.getStatus() != SellerStatus.SUSPENDED
+			&& brand != null
+			&& !brand.isDeleted();
 	}
 
 	// 적용한 쿠폰의 할인 금액, 지금 쓸 수 없는 쿠폰이면 에러 대신 0원

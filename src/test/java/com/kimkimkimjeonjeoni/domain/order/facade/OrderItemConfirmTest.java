@@ -18,9 +18,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
+import com.kimkimkimjeonjeoni.domain.customer.service.PurchaseService;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderItemConfirmResponse;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.entity.ProductSnapshot;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
@@ -36,9 +38,12 @@ class OrderItemConfirmTest {
 	private static final Long CUSTOMER_ID = 1L;
 	private static final Long ORDER_ID = 100L;
 	private static final Long ITEM_ID = 10L;
+	private static final long PRICE = 10_000L;
 
 	@Mock
 	private ClaimService claimService;
+	@Mock
+	private PurchaseService purchaseService;
 	@Mock
 	private OrderRepository orderRepository;
 	@Mock
@@ -52,7 +57,7 @@ class OrderItemConfirmTest {
 	void setUp() {
 		// 구매 확정에서 쓰지 않는 의존성은 null 로 둔다
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
-			null, null, null, null, null, null, null, null, null, null);
+			null, null, null, null, null, purchaseService, null, null, null, null, null);
 
 		order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
@@ -74,6 +79,7 @@ class OrderItemConfirmTest {
 		assertThat(response.getStatus()).isEqualTo(OrderItemStatus.CONFIRMED);
 		assertThat(response.getConfirmedAt()).isNotNull();
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+		verify(purchaseService).addPurchase(CUSTOMER_ID, ORDER_ID, ITEM_ID, PRICE);
 	}
 
 	@Test
@@ -87,6 +93,7 @@ class OrderItemConfirmTest {
 			.isEqualTo(OrderErrorCode.ORDER_ITEM_HAS_ACTIVE_CLAIM);
 
 		assertThat(item.getStatus()).isEqualTo(OrderItemStatus.DELIVERED);
+		verifyNoInteractions(purchaseService);
 	}
 
 	@Test
@@ -104,6 +111,10 @@ class OrderItemConfirmTest {
 		OrderItem orderItem = BeanUtils.instantiateClass(OrderItem.class);
 		ReflectionTestUtils.setField(orderItem, "id", id);
 		ReflectionTestUtils.setField(orderItem, "status", status);
+		ProductSnapshot product = BeanUtils.instantiateClass(ProductSnapshot.class);
+		ReflectionTestUtils.setField(product, "unitPrice", PRICE);
+		ReflectionTestUtils.setField(orderItem, "product", product);
+		ReflectionTestUtils.setField(orderItem, "quantity", 1);
 		return orderItem;
 	}
 }
