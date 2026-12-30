@@ -49,7 +49,7 @@ public class ConversationService {
 
 	/** 문의 상세 조회 */
 	public ConversationDetailResponse findConversation(Long conversationId, Long userId, SenderType sender) {
-		Conversation conversation = conversationFinder.findParticipatingConversation(conversationId, userId, sender);
+		Conversation conversation = conversationFinder.findParticipating(conversationId, userId, sender);
 		return ConversationDetailResponse.from(conversation);
 	}
 
@@ -67,7 +67,6 @@ public class ConversationService {
 	public PageResponse<ConversationSummaryResponse> findAdminConversationList(Long adminId,
 		AdminConversationSearchCond cond) {
 		Page<Conversation> page = conversationRepository.findAdminConversationList(adminId, cond);
-
 		return PageResponse.from(page.map(
 			(conversation) -> ConversationSummaryResponse.of(conversation, conversation.hasUnread(SenderType.ADMIN))));
 	}
@@ -79,7 +78,7 @@ public class ConversationService {
 	 */
 	@Transactional
 	public ConversationDetailResponse assignAdmin(Long conversationId, Long adminId) {
-		Conversation conversation = conversationFinder.findConversationForUpdate(conversationId);
+		Conversation conversation = conversationFinder.findForUpdate(conversationId);
 		conversation.assignAdmin(adminId);
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
 		return ConversationDetailResponse.from(conversation);
@@ -92,8 +91,7 @@ public class ConversationService {
 	 */
 	@Transactional
 	public void releaseAdmin(Long conversationId, Long adminId) {
-		Conversation conversation = conversationFinder
-			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.releaseAdmin();
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
 	}
@@ -101,8 +99,7 @@ public class ConversationService {
 	/** 상담 종료 */
 	@Transactional
 	public void closeConversation(Long conversationId, Long adminId) {
-		Conversation conversation = conversationFinder
-			.findParticipatingConversationForUpdate(conversationId, adminId, SenderType.ADMIN);
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, adminId, SenderType.ADMIN);
 		conversation.close();
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
 	}

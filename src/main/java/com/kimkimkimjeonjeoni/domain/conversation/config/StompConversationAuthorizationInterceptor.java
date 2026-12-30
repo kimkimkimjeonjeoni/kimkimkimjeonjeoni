@@ -82,6 +82,6 @@ public class StompConversationAuthorizationInterceptor implements ChannelInterce
 		SenderType sender = SenderType.from(user.getType());
 
 		// 채팅방 소속 인원인지 인가
-		conversationFinder.findParticipatingConversation(conversationId, user.getId(), sender);
+		conversationFinder.findParticipating(conversationId, user.getId(), sender);
 	}
 }

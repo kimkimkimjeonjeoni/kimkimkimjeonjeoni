@@ -92,7 +92,7 @@ class StompConversationAuthorizationInterceptorTest {
 		Message<byte[]> message = message(command, destination, CUSTOMER);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
 		verify(conversationFinder)
-			.findParticipatingConversation(CONVERSATION_ID, CUSTOMER.getId(), SenderType.CUSTOMER);
+			.findParticipating(CONVERSATION_ID, CUSTOMER.getId(), SenderType.CUSTOMER);
 	}
 
 	@DisplayName("배정된 관리자일 경우 통과한다")
@@ -102,7 +102,7 @@ class StompConversationAuthorizationInterceptorTest {
 		Message<byte[]> message = message(command, destination, ADMIN);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
 		verify(conversationFinder)
-			.findParticipatingConversation(CONVERSATION_ID, ADMIN.getId(), SenderType.ADMIN);
+			.findParticipating(CONVERSATION_ID, ADMIN.getId(), SenderType.ADMIN);
 	}
 
 	// ------------ 채팅방 참여자 아님 ----------------
@@ -135,7 +135,7 @@ class StompConversationAuthorizationInterceptorTest {
 
 	// Finder 인가 실패 설정 (해당 사용자·타입으로 조회 시 예외)
 	private void givenAuthorizationFails(WebSocketAuthUser user, SenderType sender, ConversationErrorCode errorCode) {
-		when(conversationFinder.findParticipatingConversation(CONVERSATION_ID, user.getId(), sender))
+		when(conversationFinder.findParticipating(CONVERSATION_ID, user.getId(), sender))
 			.thenThrow(new BusinessException(errorCode));
 	}
 

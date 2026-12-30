@@ -16,7 +16,7 @@ public class ConversationFinder {
 	private final ConversationRepository conversationRepository;
 
 	// 참여중인 문의 조회. 문의 상세 조회 등 변경이 없는 문의 조회에 사용
-	public Conversation findParticipatingConversation(Long conversationId, Long userId, SenderType sender) {
+	public Conversation findParticipating(Long conversationId, Long userId, SenderType sender) {
 		Conversation conversation = conversationRepository.findById(conversationId)
 			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
 
@@ -25,14 +25,14 @@ public class ConversationFinder {
 	}
 
 	// 문의 조회 (비관적 락). 관리자 할당 등 참여자 확인이 불필요하고 변경이 있는 문의 조회에 사용
-	public Conversation findConversationForUpdate(Long conversationId) {
+	public Conversation findForUpdate(Long conversationId) {
 		return conversationRepository.findByIdForUpdate(conversationId)
 			.orElseThrow(() -> new BusinessException(ConversationErrorCode.CONVERSATION_NOT_FOUND));
 	}
 
 	// 참여중인 문의 조회 (비관적 락). 대부분의 경우 사용. 참여자 확인 및 변경이 있는 문의 조회에 사용
-	public Conversation findParticipatingConversationForUpdate(Long conversationId, Long userId, SenderType sender) {
-		Conversation conversation = findConversationForUpdate(conversationId);
+	public Conversation findParticipatingForUpdate(Long conversationId, Long userId, SenderType sender) {
+		Conversation conversation = findForUpdate(conversationId);
 		conversation.validateParticipant(userId, sender);
 		return conversation;
 	}

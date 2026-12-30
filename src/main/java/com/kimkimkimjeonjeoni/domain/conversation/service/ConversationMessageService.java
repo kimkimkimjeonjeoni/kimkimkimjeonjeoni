@@ -41,9 +41,7 @@ public class ConversationMessageService {
 			return;
 		}
 
-		Conversation conversation = conversationFinder
-			.findParticipatingConversationForUpdate(conversationId, userId, sender);
-
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, userId, sender);
 		conversation.validateSendMessage();
 
 		messageAppender.appendUserMessage(conversation, ConversationMessage.createUserMessage(
@@ -54,8 +52,7 @@ public class ConversationMessageService {
 	public SliceResponse<ConversationMessageResponse> findConversationMessageList(
 		Long conversationId, Long userId, SenderType sender, Long before, int size) {
 
-		Conversation conversation = conversationFinder
-			.findParticipatingConversation(conversationId, userId, sender);
+		Conversation conversation = conversationFinder.findParticipating(conversationId, userId, sender);
 
 		Slice<ConversationMessage> slice = messageRepository.findMessageList(
 			conversation.getId(), before, PageRequest.of(0, size));
