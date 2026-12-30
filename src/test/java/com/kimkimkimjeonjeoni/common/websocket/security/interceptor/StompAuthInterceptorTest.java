@@ -110,7 +110,7 @@ class StompAuthInterceptorTest {
 		assertThat(user.getId()).isEqualTo(1L);
 		assertThat(user.getType()).isEqualTo(WebSocketUserType.CUSTOMER);
 
-		verify(sessionManager).scheduleClose(SESSION_ID, expirationOf(authorization));
+		verify(sessionManager).scheduleCloseOnExpiry(SESSION_ID, expirationOf(authorization));
 	}
 
 	@DisplayName("인증이 실패하면 예외를 던진다")
