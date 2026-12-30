@@ -1,6 +1,9 @@
 package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptions;
 import com.kimkimkimjeonjeoni.domain.order.component.calculator.OrderItemCalculation;
 
 import lombok.AccessLevel;
@@ -10,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 @JsonPropertyOrder({"cartItemId", "product", "quantity", "productAmount", "sellerCouponId",
-	"sellerDiscountAmount", "platformDiscountAmount"})
+	"sellerDiscountAmount", "platformDiscountAmount", "sellerCouponOptions"})
 public class OrderPreviewItemResponse {
 	private final Long cartItemId;
 	private final OrderProductResponse product;
@@ -19,8 +22,9 @@ public class OrderPreviewItemResponse {
 	private final Long sellerCouponId;
 	private final long sellerDiscountAmount;
 	private final long platformDiscountAmount;
+	private final List<OrderCouponOptionResponse> sellerCouponOptions;
 
-	public static OrderPreviewItemResponse from(OrderItemCalculation item) {
+	public static OrderPreviewItemResponse of(OrderItemCalculation item, OrderCouponOptions couponOptions) {
 		return new OrderPreviewItemResponse(
 			item.getCartItem().getCartItemId(),
 			OrderProductResponse.from(item.getProduct()),
@@ -28,6 +32,7 @@ public class OrderPreviewItemResponse {
 			item.getProductAmount(),
 			item.getSellerCouponId(),
 			item.getSellerDiscountAmount(),
-			item.getPlatformDiscountAmount());
+			item.getPlatformDiscountAmount(),
+			couponOptions.getSellerOptions(item.getCartItem().getCartItemId()));
 	}
 }

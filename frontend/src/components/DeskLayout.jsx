@@ -6,7 +6,7 @@ import { Btn } from './ui'
 
 const MANAGE = ['SUPER', 'OPERATOR']
 const MENU = {
-  seller: [['products', '내 상품'], ['brand', '브랜드'], ['coupons', '쿠폰']],
+  seller: [['orders', '주문 내역'], ['products', '내 상품'], ['brand', '브랜드'], ['coupons', '쿠폰']],
   admin: [
     ['sellers', '셀러 심사', MANAGE],
     ['products', '상품 심사', MANAGE],
@@ -14,6 +14,7 @@ const MENU = {
     ['coupons', '쿠폰', MANAGE],
     ['coupon-events', '선착순 쿠폰', MANAGE],
     ['time-sales', '타임세일', MANAGE],
+    ['webhook-events', '결제 웹훅', MANAGE],
     ['customers', '회원'],
     ['conversations', '문의 상담'],
     ['accounts', '관리자 계정', ['SUPER']],
