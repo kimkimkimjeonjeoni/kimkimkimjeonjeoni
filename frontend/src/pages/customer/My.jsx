@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { customerApi, setSession } from '../../api/client'
 import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, useAction, useToast } from '../../components/ui'
 import { newPassword } from '../../lib/fields'
-import { date, GRADE, won } from '../../lib/format'
+import { date, GRADE, statusOf, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 import { ratingField, reviewField } from './Orders'
 import { Stars } from './ProductDetail'
@@ -93,7 +93,15 @@ export function MyProfile() {
             <section className="panel stack">
               <h2>계정</h2>
               <ProfileImage src={profile.profileImageUrl} name={profile.nickname} onChange={me.reload} />
-              <p>아이디 {profile.loginId}</p>
+              <dl className="facts">
+                <dt>아이디</dt><dd>{profile.loginId}</dd>
+                <dt>닉네임</dt><dd>{profile.nickname}</dd>
+                <dt>이메일</dt><dd>{profile.email}</dd>
+                <dt>전화번호</dt><dd>{profile.phone}</dd>
+                <dt>배송지</dt><dd>{profile.address || '없음'}</dd>
+                <dt>가입일</dt><dd>{date(profile.createdAt)}</dd>
+                <dt>상태</dt><dd>{statusOf(profile.status)[0]}</dd>
+              </dl>
               <div className="row">
                 {Object.entries(EDIT).map(([k, [title]]) => <Btn key={k} kind="plain" onClick={() => setOpen(k)}>{title}</Btn>)}
               </div>
