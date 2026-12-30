@@ -13,8 +13,8 @@ const NEXT = {
   PICKING_UP: ['INSPECTING', '회수 완료'],
 }
 
-// 거절은 요청 · 검수 단계에서만 (거절 사유 필수)
-const REJECTABLE = ['REQUESTED', 'INSPECTING']
+// 거절은 요청 · 승인 · 검수 단계에서만 (거절 사유 필수)
+const REJECTABLE = ['REQUESTED', 'APPROVED', 'INSPECTING']
 
 // 단계마다 셀러에게 보여 줄 안내
 const NOTE = {
@@ -25,6 +25,13 @@ const NOTE = {
   COMPLETED: '처리가 끝났어요.',
   REJECTED: '거절했어요. 구매자에게 사유가 안내돼요.',
   WITHDRAWN: '구매자가 요청을 철회했어요.',
+}
+
+// 취소는 셀러가 처리하지 않는다. 환불이 끝나야 완료가 되므로 요청 상태면 아직 환불 전이다
+const CANCEL_NOTE = {
+  REQUESTED: '취소 요청이 접수됐어요. 아직 환불되지 않았어요.',
+  COMPLETED: '취소와 환불이 끝났어요.',
+  WITHDRAWN: NOTE.WITHDRAWN,
 }
 
 const TYPE_TABS = [['', '전체'], ['RETURN', '반품'], ['EXCHANGE', '교환'], ['CANCEL', '취소']]
@@ -145,7 +152,7 @@ function SellerClaimDetail({ id, onChanged }) {
             <dt>처리</dt>
             <dd className="stack" style={{ gap: 'var(--s2)' }}>
               {c.claimType === 'CANCEL' ? (
-                <span className="muted">취소는 요청 즉시 환불까지 처리돼요.</span>
+                <span className="muted">{CANCEL_NOTE[c.status]}</span>
               ) : (
                 <>
                   <div className="row">

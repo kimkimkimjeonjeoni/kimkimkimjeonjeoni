@@ -120,7 +120,7 @@ function ClaimForm({ orderId, order, cancel, firstItemId }) {
             <section className="panel stack">
               <h2>요청 유형</h2>
               <Tabs options={[['RETURN', '반품 (환불)'], ['EXCHANGE', '교환']]} value={type} onChange={changeType} />
-              <p className="small muted">배송 전이면 주문 상세에서 &apos;취소&apos;로 바로 환불받을 수 있어요.</p>
+              {CANCEL_ENABLED && <p className="small muted">배송 전이면 주문 상세에서 &apos;취소&apos;로 바로 환불받을 수 있어요.</p>}
             </section>
           )}
 
