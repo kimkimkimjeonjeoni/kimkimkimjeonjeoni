@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.seller.service;
 
+import java.util.UUID;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,13 +15,16 @@ import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerPasswordVerifyResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerReissueResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerPasswordResetTokenRepository;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import jakarta.annotation.PostConstruct;
@@ -31,6 +36,7 @@ public class SellerAuthService {
 
 	private final SellerRepository sellerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final SellerPasswordResetTokenRepository sellerPasswordResetTokenRepository;
 	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
@@ -139,5 +145,22 @@ public class SellerAuthService {
 
 		// 6. dto 반환
 		return SellerReissueResponse.from(newAccessToken, newRefreshToken);
+	}
+
+	// 비밀번호 찾기 (본인 확인): 사업자번호, 아이디, 대표자 연락처가 모두 맞으면 재설정 토큰 발급
+	public SellerPasswordVerifyResponse verifyPassword(SellerPasswordVerifyRequest request) {
+
+		// 1. 세 값이 모두 일치하는 셀러 찾기 (어느 값이 틀렸는지는 알려주지 않는다)
+		Seller seller = sellerRepository.findByLoginId(request.getLoginId())
+			.filter(found -> found.getBusinessNumber().equals(request.getBusinessNumber()))
+			.filter(found -> found.getOwnerPhone().equals(request.getOwnerPhone()))
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+
+		// 2. 추측할 수 없는 랜덤 토큰을 만들어 Redis에 10분 저장
+		String resetToken = UUID.randomUUID().toString();
+		sellerPasswordResetTokenRepository.save(resetToken, seller.getId());
+
+		return SellerPasswordVerifyResponse.of(resetToken,
+			SellerPasswordResetTokenRepository.TOKEN_TTL.toSeconds());
 	}
 }

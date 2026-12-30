@@ -10,9 +10,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerPasswordVerifyResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerReissueResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.seller.service.SellerAuthService;
@@ -68,6 +70,18 @@ public class SellerAuthController {
 		SellerReissueRequest request) {
 
 		SellerReissueResponse response = sellerAuthService.reissue(request);
+
+		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 비밀번호 찾기 (본인 확인): 일치하면 비밀번호 변경용 토큰을 준다
+	@PostMapping("/password/verify")
+	public ResponseEntity<ApiResponse<SellerPasswordVerifyResponse>> verifyPassword(
+		@Valid
+		@RequestBody
+		SellerPasswordVerifyRequest request) {
+
+		SellerPasswordVerifyResponse response = sellerAuthService.verifyPassword(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
