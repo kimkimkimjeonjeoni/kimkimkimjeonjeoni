@@ -9,7 +9,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum LoginAttemptPolicy {
 
-	ADMIN(5, Duration.ofMinutes(30));
+	ADMIN(5, Duration.ofMinutes(30)),
+	SELLER(5, Duration.ofMinutes(15));
 
 	private final int maxAttempts;
 	private final Duration blockTime;
