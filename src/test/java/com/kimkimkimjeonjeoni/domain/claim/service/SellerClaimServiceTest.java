@@ -70,7 +70,7 @@ class SellerClaimServiceTest {
 		given(claimRepository.findSellerClaimList(eq(BRAND_ID), any(), any(), any()))
 			.willReturn(new PageImpl<>(claims));
 		given(claimItemRepository.findAllByClaimIdInOrderByIdAsc(List.of(10L, 11L))).willReturn(
-			List.of(ClaimItem.create(10L, 100L, 1), ClaimItem.create(11L, 101L, 2)));
+			List.of(ClaimItem.create(10L, 100L, 1, 10_000L), ClaimItem.create(11L, 101L, 2, 20_000L)));
 		given(orderItemRepository.findAllById(List.of(100L, 101L))).willReturn(orderItems);
 
 		List<SellerClaimListResponse> content = sellerClaimService.findClaimList(SELLER_ID,
@@ -94,7 +94,7 @@ class SellerClaimServiceTest {
 		given(claimRepository.findByIdAndBrandId(10L, BRAND_ID)).willReturn(Optional.of(claim));
 		given(orderService.findOrder(ORDER_ID)).willReturn(order);
 		given(claimItemRepository.findAllByClaimIdInOrderByIdAsc(List.of(10L))).willReturn(
-			List.of(ClaimItem.create(10L, 100L, 2)));
+			List.of(ClaimItem.create(10L, 100L, 2, 20_000L)));
 		given(orderItemRepository.findAllById(List.of(100L))).willReturn(List.of(orderItem));
 
 		SellerClaimDetailResponse response = sellerClaimService.findClaim(SELLER_ID, 10L);
@@ -115,7 +115,8 @@ class SellerClaimServiceTest {
 	}
 
 	private Claim claim(Long id) {
-		Claim claim = Claim.create(ORDER_ID, 4L, BRAND_ID, ClaimType.RETURN, ClaimReasonType.DEFECT, null, "서울시");
+		Claim claim = Claim.create(ORDER_ID, 4L, BRAND_ID, ClaimType.RETURN, ClaimReasonType.DEFECT, null, "서울시",
+			20_000L);
 		ReflectionTestUtils.setField(claim, "id", id);
 		return claim;
 	}

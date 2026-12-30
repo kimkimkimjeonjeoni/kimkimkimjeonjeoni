@@ -77,6 +77,6 @@ class ClaimRepositoryTest {
 
 	private Claim save(Long brandId, ClaimType claimType) {
 		return claimRepository.saveAndFlush(
-			Claim.create(1L, 1L, brandId, claimType, ClaimReasonType.CHANGE_OF_MIND, null, "서울시"));
+			Claim.create(1L, 1L, brandId, claimType, ClaimReasonType.CHANGE_OF_MIND, null, "서울시", 10_000L));
 	}
 }
