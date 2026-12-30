@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
-public class ConversationMessageSendRequest extends StompRequest {
+public class ConversationMessageRequest extends StompRequest {
 
 	@NotBlank(message = "content는 필수입니다.")
 	@Size(

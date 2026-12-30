@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageSendRequest;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
@@ -32,12 +32,10 @@ public class ConversationMessageService {
 	 * <br> 동시성으로 통과될 경우 저장 시에 UK 위반으로 예외 -> 이후 클라에서 재전송 시 중복이 이미 저장되었기에 성공 처리
 	 */
 	@Transactional
-	public void createMessage(Long conversationId, Long userId, SenderType sender,
-		ConversationMessageSendRequest request) {
+	public void createMessage(Long conversationId, Long userId, SenderType sender, ConversationMessageRequest request) {
 
 		// 멱등성 키 기반 메시지 중복 저장 방지
-		if (messageRepository.existsByConversationIdAndClientMessageId(conversationId,
-			request.getClientRequestId())) {
+		if (messageRepository.existsByConversationIdAndClientMessageId(conversationId, request.getClientRequestId())) {
 			return;
 		}
 
