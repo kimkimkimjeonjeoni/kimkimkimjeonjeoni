@@ -136,7 +136,7 @@ public class OrderFacade {
 		OrderCouponOptions couponOptions = orderCouponOptionLoader.load(customerId, target,
 			request.getSellerCoupons(), calculation);
 
-		return OrderPreviewResponse.of(calculation, customer, target.getExcludedCartItemIds(), couponOptions);
+		return OrderPreviewResponse.of(calculation, customer, target, couponOptions);
 	}
 
 	// 기능 : 주문 목록 조회

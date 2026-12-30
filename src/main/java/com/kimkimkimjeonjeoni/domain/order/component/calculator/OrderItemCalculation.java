@@ -44,4 +44,7 @@ public class OrderItemCalculation {
 		return sellerDiscountAmount + platformDiscountAmount;
 	}
 
+	public boolean isTimeSale() {
+		return timeSaleProductId != null;
+	}
 }

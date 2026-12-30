@@ -38,7 +38,7 @@ public class OrderTargetLoader {
 
 		if (!cartItemIds.isEmpty()) {
 			validateOrderable(cartItems, products, timeSales);
-			return OrderTarget.of(cartItems, products, List.of(), timeSales);
+			return OrderTarget.of(cartItems, products, List.of(), timeSales, originalProducts);
 		}
 
 		// true: 주문 가능, false: 제외
@@ -52,7 +52,7 @@ public class OrderTargetLoader {
 		List<Long> excludedCartItemIds = partitioned.get(false).stream()
 			.map(CartItemInfo::getCartItemId)
 			.toList();
-		return OrderTarget.of(orderable, products, excludedCartItemIds, timeSales);
+		return OrderTarget.of(orderable, products, excludedCartItemIds, timeSales, originalProducts);
 	}
 
 	// 주문 생성 : 주문할 수 없는 상품이 하나라도 있으면 예외
@@ -62,7 +62,7 @@ public class OrderTargetLoader {
 		Map<Long, TimeSaleOrderInfo> timeSales = findTimeSaleMap(originalProducts);
 		Map<Long, ProductOrderInfo> products = applySalePrice(originalProducts, timeSales);
 		validateOrderable(cartItems, products, timeSales);
-		return OrderTarget.of(cartItems, products, List.of(), timeSales);
+		return OrderTarget.of(cartItems, products, List.of(), timeSales, originalProducts);
 	}
 
 	// ================================ Helper ==================================

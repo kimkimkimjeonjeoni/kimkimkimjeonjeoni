@@ -129,12 +129,10 @@ class OrderFacadeTest {
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
-			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
-			new OrderCouponResolver(couponService), new OrderCalculator(),
-			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 			couponService, cartService, customerService, timeSaleStockService,
 			new OrderTargetLoader(cartService, productService, timeSaleService),
-			new OrderCouponResolver(couponService), new OrderCalculator());
+			new OrderCouponResolver(couponService), new OrderCalculator(),
+			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 
 		Customer customer = Customer.create("customer", "password", "회원", "customer@example.com", "010-0000-0000",
 			"서울시");
@@ -494,6 +492,9 @@ class OrderFacadeTest {
 		// then
 		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getProductAmount)
 			.containsExactly(salePrice, PRICE);
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::isTimeSale).containsExactly(true, false);
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getRegularAmount)
+			.containsExactly(PRICE, null);
 	}
 
 	@Test
