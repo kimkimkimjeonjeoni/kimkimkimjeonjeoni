@@ -10,7 +10,7 @@ a { color: inherit; }
 img { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* 배치 */
 .wrap { width: min(100% - 32px, var(--page)); margin-inline: auto; }

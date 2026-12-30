@@ -31,6 +31,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
@@ -498,6 +499,44 @@ class OrderFacadeTest {
 		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::isTimeSale).containsExactly(true, false);
 		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getRegularAmount)
 			.containsExactly(PRICE, null);
+	}
+
+	@Test
+	@DisplayName("타임세일 남은 수량이 부족하면 선택 미리보기와 주문 생성에서 예외가 발생한다")
+	void previewAndCreate_timeSaleQuantityNotEnough_throws() {
+		// given : 남은 수량 1개, 주문 수량 2개
+		addItem(1L, null, 100, 2);
+		long salePrice = PRICE - 5_000;
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, salePrice, 1)));
+		OrderPreviewRequest previewRequest = previewRequest();
+		ReflectionTestUtils.setField(previewRequest, "cartItemIds", List.of(1L));
+		OrderCreateRequest createRequest = createRequest(salePrice * 2 + DELIVERY_FEE);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest),
+			TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest),
+			TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		then(orderRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("미리보기: 전체 주문이면 타임세일 남은 수량이 부족한 상품만 제외한다")
+	void preview_wholeCartWithTimeSaleQuantityNotEnough_excludesIt() {
+		// given : 1번 상품은 남은 수량 1개, 주문 수량 2개
+		addItem(1L, null, 100, 2);
+		addItem(2L, null);
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, PRICE - 5_000, 1)));
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getCartItemId).containsExactly(2L);
+		assertThat(response.getExcludedCartItemIds()).containsExactly(1L);
+		assertThat(response.getTotalProductAmount()).isEqualTo(PRICE);
 	}
 
 	@Test
