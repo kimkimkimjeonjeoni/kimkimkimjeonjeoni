@@ -58,16 +58,10 @@ public class OrderCouponOptionLoader {
 			sellerOptions.put(cartItemId, options);
 		}
 
-		// 4. 플랫폼 쿠폰 선택지 (셀러 쿠폰 할인 후 금액 기준, 계산기와 같음)
-		long amountAfterSeller = calculation.getItems().stream()
-			.mapToLong(OrderItemCalculation::getAmountAfterSellerDiscount).sum();
-		List<Long> appliedSellerCouponIds = calculation.getItems().stream()
-			.map(OrderItemCalculation::getSellerCouponId)
-			.filter(Objects::nonNull)
-			.toList();
+		// 4. 플랫폼 쿠폰 선택지
 		List<OrderCouponOptionResponse> platformOptions = coupons.values().stream()
 			.filter(CouponOrderInfo::isPlatformCoupon)
-			.map(coupon -> createPlatformOption(coupon, amountAfterSeller, appliedSellerCouponIds, coupons))
+			.map(coupon -> createPlatformOption(coupon, target, overrides, calculation, coupons))
 			.sorted(BY_USABLE_THEN_DISCOUNT)
 			.toList();
 
@@ -104,7 +98,7 @@ public class OrderCouponOptionLoader {
 		Map<Long, Long> nextOverrides = new HashMap<>(overrides);
 		nextOverrides.put(cartItemId, couponId);
 		Map<Long, Long> nextCouponIds = orderCouponResolver.resolveSellerCouponIds(target, nextOverrides, coupons,
-			LocalDateTime.now());
+			calculation.getPlatformCouponId(), LocalDateTime.now());
 
 		// 함께 쓰게 될 쿠폰 = 다른 상품의 셀러 쿠폰 + 플랫폼 쿠폰
 		List<Long> others = new ArrayList<>(nextCouponIds.values());
@@ -118,28 +112,39 @@ public class OrderCouponOptionLoader {
 
 		// 할인 후에도 적용 중인 플랫폼 쿠폰의 최소 주문 금액을 채워야 함
 		CouponOrderInfo platformCoupon = findCoupon(coupons, calculation.getPlatformCouponId());
-		long amountAfterSeller = calculation.getItems().stream()
-			.mapToLong(other -> other.getProductAmount()
-				- discount(findCoupon(coupons, nextCouponIds.get(other.getCartItem().getCartItemId())),
-					other.getProductAmount()))
-			.sum();
-		if (platformCoupon != null && !platformCoupon.isMinOrderAmountMet(amountAfterSeller)) {
+		if (platformCoupon != null
+			&& !platformCoupon.isMinOrderAmountMet(calculateAmountAfterSeller(calculation, nextCouponIds, coupons))) {
 			return OrderCouponOptionResponse.createUnusableOption(coupon, PLATFORM_MIN_ORDER_AMOUNT_NOT_MET);
 		}
 
 		return OrderCouponOptionResponse.createUsableOption(coupon, discount(coupon, item.getProductAmount()));
 	}
 
-	// 주문 전체에 이 플랫폼 쿠폰을 고르면?
-	private OrderCouponOptionResponse createPlatformOption(CouponOrderInfo coupon, long amountAfterSeller,
-		Collection<Long> appliedSellerCouponIds, Map<Long, CouponOrderInfo> coupons) {
+	// 주문 전체에 이 플랫폼 쿠폰을 고르면? (함께 쓸 수 없는 저장 쿠폰은 빠지므로, 고른 뒤의 셀러 쿠폰을 기준으로 판단)
+	private OrderCouponOptionResponse createPlatformOption(CouponOrderInfo coupon, OrderTarget target,
+		Map<Long, Long> overrides, OrderCalculation calculation, Map<Long, CouponOrderInfo> coupons) {
+		Map<Long, Long> nextCouponIds = orderCouponResolver.resolveSellerCouponIds(target, overrides, coupons,
+			coupon.getCustomerCouponId(), LocalDateTime.now());
+		long amountAfterSeller = calculateAmountAfterSeller(calculation, nextCouponIds, coupons);
+
 		if (!coupon.isMinOrderAmountMet(amountAfterSeller)) {
 			return OrderCouponOptionResponse.createUnusableOption(coupon, MIN_ORDER_AMOUNT_NOT_MET);
 		}
-		if (!isStackableWith(coupon, appliedSellerCouponIds, coupons)) {
+		if (!isStackableWith(coupon, nextCouponIds.values(), coupons)) {
 			return OrderCouponOptionResponse.createUnusableOption(coupon, NOT_STACKABLE);
 		}
 		return OrderCouponOptionResponse.createUsableOption(coupon, discount(coupon, amountAfterSeller));
+	}
+
+	// 셀러 쿠폰 할인 후 주문 금액 (계산기와 같음)
+	private long calculateAmountAfterSeller(OrderCalculation calculation, Map<Long, Long> sellerCouponIds,
+		Map<Long, CouponOrderInfo> coupons) {
+		return calculation.getItems().stream()
+			.mapToLong(item -> {
+				CouponOrderInfo coupon = findCoupon(coupons, sellerCouponIds.get(item.getCartItem().getCartItemId()));
+				return item.getProductAmount() - discount(coupon, item.getProductAmount());
+			})
+			.sum();
 	}
 
 	// 다른 쿠폰과 같이 쓸 때 하나라도 중복 불가면 안 됨
