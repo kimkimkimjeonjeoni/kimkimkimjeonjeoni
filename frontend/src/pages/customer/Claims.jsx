@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
 import { Btn, Confirm, Empty, Loaded, Pager, Photo, Tabs, useToast } from '../../components/ui'
-import { CLAIM_REASON, CLAIM_TYPE, ClaimStatus, ClaimSteps, RefundSums, refundBreakdown, SELLER_FAULT } from '../../components/Claim'
+import { CANCEL_ENABLED, CLAIM_REASON, CLAIM_TYPE, ClaimStatus, ClaimSteps, RefundSums, refundBreakdown, SELLER_FAULT } from '../../components/Claim'
 import { date, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 
@@ -10,10 +10,18 @@ import { useLoad } from '../../lib/hooks'
 export function ClaimRequest() {
   const { id } = useParams()
   const [params] = useSearchParams()
+  const cancel = params.get('type') === 'CANCEL'
   const order = useLoad(() => customerApi.get(`/customer/orders/${id}`), [id])
+  if (cancel && !CANCEL_ENABLED) {
+    return (
+      <Empty action={<Link className="btn" to={`/my/orders/${id}`}>주문 상세로 가기</Link>}>
+        주문 취소는 아직 준비 중이에요.
+      </Empty>
+    )
+  }
   return (
     <Loaded state={order}>
-      {(o) => <ClaimForm orderId={Number(id)} order={o} cancel={params.get('type') === 'CANCEL'} firstItemId={Number(params.get('item'))} />}
+      {(o) => <ClaimForm orderId={Number(id)} order={o} cancel={cancel} firstItemId={Number(params.get('item'))} />}
     </Loaded>
   )
 }

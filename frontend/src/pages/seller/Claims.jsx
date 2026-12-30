@@ -115,12 +115,10 @@ function SellerClaimDetail({ id, onChanged }) {
   const [rejecting, setRejecting] = useState(false)
 
   const update = async (body, done) => {
-    // 동시에 구매자가 철회했으면 서버가 거절하고, 그 이유가 알림으로 뜬다
+    // 동시에 구매자가 철회했으면 서버가 거절하고, 그 이유가 알림으로 뜬다 (실패해도 최신 상태로 다시 불러온다)
     const ok = await run(() => sellerApi.patch(`/seller/claims/${id}/status`, body), done)
-    if (ok) {
-      detail.reload()
-      onChanged()
-    }
+    detail.reload()
+    onChanged()
     return ok
   }
 

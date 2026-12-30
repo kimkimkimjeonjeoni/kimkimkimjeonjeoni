@@ -2,6 +2,9 @@ import { won } from '../lib/format'
 
 // 클레임 화면 공통: 유형 · 상태 · 사유 이름, 진행 단계, 환불 금액 내역
 
+// 취소는 요청 즉시 환불까지 처리해야 해서, 환불 기능이 들어오기 전까지 막아 둔다
+export const CANCEL_ENABLED = false
+
 export const CLAIM_TYPE = { CANCEL: '취소', RETURN: '반품', EXCHANGE: '교환' }
 
 // [화면에 보일 이름, 색] (주문 상태의 COMPLETED '주문 완료'와 겹치지 않게 따로 둔다)
@@ -65,7 +68,7 @@ export function RefundSums({ type, productAmount, discountAmount, shippingFee, d
   )
 }
 
-// 클레임 상세의 상품별 금액으로 환불 내역을 만든다 (배송비 환불 = 환불 금액 - 상품 환불액 + 반품 배송비)
+// 클레임 상세의 상품별 금액으로 환불 내역을 만든다 (배송비 환불은 취소에만 있다 = 환불 금액 - 상품 환불액)
 export function refundBreakdown(claim) {
   const productAmount = claim.items.reduce((sum, i) => sum + i.productAmount, 0)
   const itemRefundAmount = claim.items.reduce((sum, i) => sum + i.refundAmount, 0)
@@ -74,7 +77,7 @@ export function refundBreakdown(claim) {
     productAmount,
     discountAmount: productAmount - itemRefundAmount,
     shippingFee: claim.shippingFee,
-    deliveryFeeRefund: Math.max(claim.refundAmount - itemRefundAmount + claim.shippingFee, 0),
+    deliveryFeeRefund: claim.claimType === 'CANCEL' ? claim.refundAmount - itemRefundAmount : 0,
     refundAmount: claim.refundAmount,
   }
 }

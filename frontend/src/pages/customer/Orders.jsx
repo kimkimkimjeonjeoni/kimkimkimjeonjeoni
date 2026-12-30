@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
+import { CANCEL_ENABLED } from '../../components/Claim'
 import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, Status, Tabs, useToast } from '../../components/ui'
 import { dateTime, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
@@ -68,9 +69,6 @@ function ItemSteps({ status }) {
     </ol>
   )
 }
-
-// 취소는 요청 즉시 환불까지 처리해야 해서, 환불 기능이 들어오기 전까지 버튼을 숨긴다
-const CANCEL_ENABLED = false
 
 // 결제 대기 주문이 자동으로 취소되는 시각 (주문 후 30분, 서버의 만료 시간과 같음)
 const PAYMENT_DEADLINE_MINUTES = 30
