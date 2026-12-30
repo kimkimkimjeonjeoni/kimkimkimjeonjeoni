@@ -36,6 +36,7 @@ import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimItemRepository;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimRepository;
+import com.kimkimkimjeonjeoni.domain.order.entity.DeliveryInfoSnapshot;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.entity.ProductSnapshot;
@@ -68,6 +69,8 @@ class ClaimServiceTest {
 	private ClaimRepository claimRepository;
 	@Mock
 	private ClaimItemRepository claimItemRepository;
+	@Captor
+	private ArgumentCaptor<Claim> claimCaptor;
 	@Captor
 	private ArgumentCaptor<List<ClaimItem>> claimItemsCaptor;
 
@@ -134,6 +137,25 @@ class ClaimServiceTest {
 		assertThat(claimItemsCaptor.getAllValues()).flatExtracting(items -> items)
 			.extracting(ClaimItem::getRefundAmount)
 			.containsExactly(PRICE * 2, PRICE);
+	}
+
+	@Test
+	@DisplayName("반품 수거지를 입력하지 않으면 주문 배송지를, 입력하면 입력한 주소를 사용한다")
+	void createClaim_pickupAddress_defaultsToDeliveryAddress() {
+		givenClaimSaved();
+		ReflectionTestUtils.setField(order, "deliveryInfo",
+			DeliveryInfoSnapshot.of("홍길동", "010-1234-5678", "부산시 해운대구", null));
+		ReflectionTestUtils.setField(orderItem, "status", OrderItemStatus.DELIVERED);
+		ReflectionTestUtils.setField(orderItem, "deliveredAt", LocalDateTime.now());
+
+		ClaimCreateRequest blankAddress = request(ClaimType.RETURN, item(ITEM_ID, 1));
+		ReflectionTestUtils.setField(blankAddress, "pickupAddress", " ");
+		claimService.createClaim(CUSTOMER_ID, blankAddress);
+		claimService.createClaim(CUSTOMER_ID, request(ClaimType.RETURN, item(ITEM_ID, 1)));
+
+		verify(claimRepository, times(2)).save(claimCaptor.capture());
+		assertThat(claimCaptor.getAllValues()).extracting(Claim::getPickupAddress)
+			.containsExactly("부산시 해운대구", "서울시 강남구");
 	}
 
 	@Test

@@ -145,10 +145,10 @@ public class OrderItem {
 		return isConfirmable() && deliveredAt != null && deliveredAt.isBefore(deadline);
 	}
 
-	public boolean isReturnable() {
+	public boolean isReturnable(LocalDateTime now) {
 		return status.canTransitionTo(OrderItemStatus.RETURNED)
 			&& deliveredAt != null
-			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
+			&& deliveredAt.isAfter(now.minusDays(RETURN_PERIOD_DAYS));
 	}
 
 	// 주문 상품 구매 확정 (배송 완료, 이후 반품 불가)
@@ -192,7 +192,7 @@ public class OrderItem {
 		this.refundedAmount += amount;
 	}
 
-	// 수량만큼의 환불 금액
+	// 수량만큼의 환불 금액 (나눠떨어지지 않는 금액은 마지막 환불에 포함)
 	public long calculateRefundAmount(int quantity) {
 		if (quantity == getRemainingQuantity()) {
 			return getRefundableAmount();

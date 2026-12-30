@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.claim.service;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
@@ -74,6 +75,7 @@ public class ClaimService {
 	// 기능 : 클레임 생성 (주문 잠금)
 	@Transactional
 	public ClaimCreateResponse createClaim(Long customerId, ClaimCreateRequest request) {
+		LocalDateTime now = LocalDateTime.now();
 
 		// 1. 주문 조회 + 검증
 		Order order = orderService.findMyOrderForUpdate(customerId, request.getOrderId());
@@ -82,7 +84,7 @@ public class ClaimService {
 		// 2. 주문 상품 조회 + 검증
 		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
 		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
-		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems);
+		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
 
 		// 3. 같은 브랜드 상품만 클레임 가능
 		Long brandId = findBrandId(orderItems);
@@ -101,7 +103,7 @@ public class ClaimService {
 			request.getClaimType(),
 			request.getClaimReasonType(),
 			request.getReason(),
-			request.getPickupAddress(),
+			findPickupAddress(request, order),
 			totalRefundAmount));
 
 		// 6. 클레임 상품 저장
@@ -141,6 +143,7 @@ public class ClaimService {
 
 	// 기능 : 클레임 예상 환불 금액 조회
 	public ClaimEstimateResponse findClaimEstimate(Long customerId, ClaimEstimateRequest request) {
+		LocalDateTime now = LocalDateTime.now();
 
 		// 1. 사유 검증 + 주문 조회 + 클레임 가능한지 검증
 		Claim.validateExchangeReason(request.getClaimType(), request.getClaimReasonType());
@@ -150,7 +153,7 @@ public class ClaimService {
 		// 2. 주문 상품 조회 + 검증
 		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
 		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
-		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems);
+		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
 
 		// 3. 같은 브랜드 상품인지 검증
 		findBrandId(orderItems);
@@ -183,6 +186,15 @@ public class ClaimService {
 
 	// ====================== Helper ================================
 
+	// 수거지를 입력하지 않으면 주문 배송지로 (취소는 수거 없음)
+	private String findPickupAddress(ClaimCreateRequest request, Order order) {
+		String pickupAddress = request.getPickupAddress();
+		if (request.getClaimType().isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
+			return order.getDeliveryInfo().getAddress();
+		}
+		return pickupAddress;
+	}
+
 	// 결제 완료된 주문만 클레임 가능
 	private void validateOrderClaimable(Order order) {
 		if (!order.isPaid()) {
@@ -192,11 +204,11 @@ public class ClaimService {
 
 	// 상품마다 클레임 가능한지 검증
 	private void validateOrderItemsClaimable(ClaimType claimType, List<ClaimItemRequest> items,
-		Map<Long, OrderItem> orderItems) {
+		Map<Long, OrderItem> orderItems, LocalDateTime now) {
 		Set<Long> activeClaimItemIds = findActiveClaimOrderItemIds(orderItems.keySet());
 		for (ClaimItemRequest item : items) {
 			OrderItem orderItem = orderItems.get(item.getOrderItemId());
-			if (!isClaimable(claimType, orderItem)) {
+			if (!isClaimable(claimType, orderItem, now)) {
 				throw new BusinessException(ClaimErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
 			}
 			if (activeClaimItemIds.contains(orderItem.getId())) {
@@ -277,8 +289,8 @@ public class ClaimService {
 				|| Objects.equals(quantities.get(orderItem.getId()), orderItem.getRemainingQuantity()));
 	}
 
-	private boolean isClaimable(ClaimType claimType, OrderItem orderItem) {
-		return claimType == ClaimType.CANCEL ? orderItem.isCancellable() : orderItem.isReturnable();
+	private boolean isClaimable(ClaimType claimType, OrderItem orderItem, LocalDateTime now) {
+		return claimType == ClaimType.CANCEL ? orderItem.isCancellable() : orderItem.isReturnable(now);
 	}
 
 	// 클레임 하나는 한 브랜드의 상품만 처리

@@ -46,6 +46,7 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 	// 다른 브랜드의 클레임이면 비어 있다
 	Optional<Claim> findByIdAndBrandId(Long claimId, Long brandId);
 
+	// 다른 사람의 클레임이면 비어 있다
 	Optional<Claim> findByIdAndCustomerId(Long claimId, Long customerId);
 
 	// 내 클레임 목록 조회
