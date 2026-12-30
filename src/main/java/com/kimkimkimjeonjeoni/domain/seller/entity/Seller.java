@@ -114,6 +114,11 @@ public class Seller {
 		this.suspendReason = reason;
 	}
 
+	// 비밀번호 변경 (암호화된 값을 받는다)
+	public void updatePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
+
 	// 승인 대기 상태에서만 심사할 수 있다
 	private void validatePending() {
 		if (status != SellerStatus.PENDING) {

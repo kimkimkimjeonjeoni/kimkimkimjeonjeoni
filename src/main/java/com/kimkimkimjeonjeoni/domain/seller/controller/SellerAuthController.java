@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.seller.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
@@ -84,5 +86,17 @@ public class SellerAuthController {
 		SellerPasswordVerifyResponse response = sellerAuthService.verifyPassword(request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
+	}
+
+	// 비밀번호 변경: 본인 확인에서 받은 토큰으로 새 비밀번호를 저장한다
+	@PatchMapping("/password")
+	public ResponseEntity<ApiResponse<Void>> updatePassword(
+		@Valid
+		@RequestBody
+		SellerPasswordUpdateRequest request) {
+
+		sellerAuthService.updatePassword(request);
+
+		return ResponseEntity.ok(ApiResponse.ok());
 	}
 }

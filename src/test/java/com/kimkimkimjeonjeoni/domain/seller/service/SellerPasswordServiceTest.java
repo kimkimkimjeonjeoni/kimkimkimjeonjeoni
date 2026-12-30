@@ -9,11 +9,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
+import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerPasswordVerifyResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
@@ -33,6 +37,12 @@ class SellerPasswordServiceTest {
 
 	@Autowired
 	private SellerPasswordResetTokenRepository sellerPasswordResetTokenRepository;
+
+	@Autowired
+	private RefreshTokenRepository refreshTokenRepository;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
 
 	private Seller seller;
 
@@ -67,10 +77,46 @@ class SellerPasswordServiceTest {
 		assertErrorCode(() -> sellerAuthService.verifyPassword(
 			verifyRequest("000-00-00000", seller.getLoginId(), OWNER_PHONE)), SellerErrorCode.SELLER_NOT_FOUND);
 		assertErrorCode(() -> sellerAuthService.verifyPassword(
-				verifyRequest(seller.getBusinessNumber(), seller.getLoginId(), "010-0000-0000")),
+			verifyRequest(seller.getBusinessNumber(), seller.getLoginId(), "010-0000-0000")),
 			SellerErrorCode.SELLER_NOT_FOUND);
 		assertErrorCode(() -> sellerAuthService.verifyPassword(
 			verifyRequest(seller.getBusinessNumber(), "nobody", OWNER_PHONE)), SellerErrorCode.SELLER_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("재설정 토큰으로 비밀번호를 바꾸면 새 비밀번호로 저장되고, 토큰과 로그인 토큰은 지워진다")
+	void updatePassword_success() {
+		String resetToken = sellerAuthService.verifyPassword(
+			verifyRequest(seller.getBusinessNumber(), seller.getLoginId(), OWNER_PHONE)).getResetToken();
+		refreshTokenRepository.save(UserRole.SELLER, seller.getId(), "old-refresh-token");
+
+		sellerAuthService.updatePassword(updateRequest(resetToken, "NewPassw0rd!"));
+
+		Seller updated = sellerRepository.findById(seller.getId()).orElseThrow();
+		assertThat(passwordEncoder.matches("NewPassw0rd!", updated.getPassword())).isTrue();
+		assertThat(sellerPasswordResetTokenRepository.findSellerId(resetToken)).isEmpty();
+		assertThat(refreshTokenRepository.find(UserRole.SELLER, seller.getId())).isEmpty();
+	}
+
+	@Test
+	@DisplayName("없거나 이미 쓴 재설정 토큰이면 SELLER-010을 던진다")
+	void updatePassword_invalidToken() {
+		String resetToken = sellerAuthService.verifyPassword(
+			verifyRequest(seller.getBusinessNumber(), seller.getLoginId(), OWNER_PHONE)).getResetToken();
+		sellerAuthService.updatePassword(updateRequest(resetToken, "NewPassw0rd!"));
+
+		// 한 번 쓴 토큰으로 다시 바꿀 수 없다
+		assertErrorCode(() -> sellerAuthService.updatePassword(updateRequest(resetToken, "Another0rd!")),
+			SellerErrorCode.INVALID_RESET_TOKEN);
+		assertErrorCode(() -> sellerAuthService.updatePassword(updateRequest("no-such-token", "Another0rd!")),
+			SellerErrorCode.INVALID_RESET_TOKEN);
+	}
+
+	private SellerPasswordUpdateRequest updateRequest(String resetToken, String newPassword) {
+		SellerPasswordUpdateRequest request = new SellerPasswordUpdateRequest();
+		ReflectionTestUtils.setField(request, "resetToken", resetToken);
+		ReflectionTestUtils.setField(request, "newPassword", newPassword);
+		return request;
 	}
 
 	private SellerPasswordVerifyRequest verifyRequest(String businessNumber, String loginId, String ownerPhone) {

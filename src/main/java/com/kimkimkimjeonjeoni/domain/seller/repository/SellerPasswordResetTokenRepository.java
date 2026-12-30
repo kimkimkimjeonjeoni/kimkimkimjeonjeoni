@@ -28,6 +28,11 @@ public class SellerPasswordResetTokenRepository {
 		return Optional.ofNullable(redisTemplate.opsForValue().get(createKey(resetToken))).map(Long::valueOf);
 	}
 
+	// 조회와 삭제를 한 번에 (GETDEL): 같은 토큰으로 동시에 두 번 요청해도 한 번만 성공한다
+	public Optional<Long> consume(String resetToken) {
+		return Optional.ofNullable(redisTemplate.opsForValue().getAndDelete(createKey(resetToken))).map(Long::valueOf);
+	}
+
 	// 삭제
 	public void remove(String resetToken) {
 		redisTemplate.delete(createKey(resetToken));

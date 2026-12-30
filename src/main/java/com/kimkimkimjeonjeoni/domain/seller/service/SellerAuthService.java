@@ -15,6 +15,7 @@ import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
@@ -162,5 +163,22 @@ public class SellerAuthService {
 
 		return SellerPasswordVerifyResponse.of(resetToken,
 			SellerPasswordResetTokenRepository.TOKEN_TTL.toSeconds());
+	}
+
+	// 비밀번호 변경: 재설정 토큰 확인 -> 새 비밀번호 암호화 저장 -> 로그인 토큰 삭제
+	@Transactional
+	public void updatePassword(SellerPasswordUpdateRequest request) {
+
+		// 1. 토큰으로 셀러 id 꺼내기 (꺼내면서 바로 지워서 한 번만 쓸 수 있다)
+		Long sellerId = sellerPasswordResetTokenRepository.consume(request.getResetToken())
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.INVALID_RESET_TOKEN));
+
+		// 2. 새 비밀번호 암호화 후 변경
+		Seller seller = sellerRepository.findById(sellerId)
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+		seller.updatePassword(passwordEncoder.encode(request.getNewPassword()));
+
+		// 3. 예전 비밀번호로 받은 refresh token을 지워서 다시 로그인하게 한다
+		refreshTokenRepository.remove(UserRole.SELLER, sellerId);
 	}
 }
