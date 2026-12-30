@@ -19,8 +19,10 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
+import com.kimkimkimjeonjeoni.domain.customer.service.PurchaseService;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
+import com.kimkimkimjeonjeoni.domain.order.entity.ProductSnapshot;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
@@ -28,13 +30,17 @@ import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 @ExtendWith(MockitoExtension.class)
 class OrderAutoConfirmProcessorTest {
 
+	private static final Long CUSTOMER_ID = 1L;
 	private static final Long ORDER_ID = 100L;
+	private static final long PRICE = 10_000L;
 	private static final LocalDateTime DEADLINE = LocalDateTime.now().minusDays(7);
 
 	@Mock
 	private OrderService orderService;
 	@Mock
 	private ClaimService claimService;
+	@Mock
+	private PurchaseService purchaseService;
 
 	@InjectMocks
 	private OrderAutoConfirmProcessor processor;
@@ -44,6 +50,7 @@ class OrderAutoConfirmProcessorTest {
 	@BeforeEach
 	void setUp() {
 		order = BeanUtils.instantiateClass(Order.class);
+		ReflectionTestUtils.setField(order, "customerId", CUSTOMER_ID);
 		ReflectionTestUtils.setField(order, "status", OrderStatus.PAID);
 		given(orderService.findOrderForUpdate(ORDER_ID)).willReturn(order);
 	}
@@ -61,6 +68,8 @@ class OrderAutoConfirmProcessorTest {
 		assertThat(expired.getStatus()).isEqualTo(OrderItemStatus.CONFIRMED);
 		assertThat(recent.getStatus()).isEqualTo(OrderItemStatus.DELIVERED);
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+		verify(purchaseService).addPurchase(CUSTOMER_ID, ORDER_ID, 1L, PRICE);
+		verifyNoMoreInteractions(purchaseService);
 	}
 
 	@Test
@@ -74,6 +83,7 @@ class OrderAutoConfirmProcessorTest {
 
 		assertThat(claimed.getStatus()).isEqualTo(OrderItemStatus.DELIVERED);
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+		verifyNoInteractions(purchaseService);
 	}
 
 	private OrderItem deliveredItem(Long id, LocalDateTime deliveredAt) {
@@ -81,6 +91,10 @@ class OrderAutoConfirmProcessorTest {
 		ReflectionTestUtils.setField(item, "id", id);
 		ReflectionTestUtils.setField(item, "status", OrderItemStatus.DELIVERED);
 		ReflectionTestUtils.setField(item, "deliveredAt", deliveredAt);
+		ProductSnapshot product = BeanUtils.instantiateClass(ProductSnapshot.class);
+		ReflectionTestUtils.setField(product, "unitPrice", PRICE);
+		ReflectionTestUtils.setField(item, "product", product);
+		ReflectionTestUtils.setField(item, "quantity", 1);
 		return item;
 	}
 }
