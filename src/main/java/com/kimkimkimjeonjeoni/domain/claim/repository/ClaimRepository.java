@@ -46,6 +46,15 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 	// 다른 브랜드의 클레임이면 비어 있다
 	Optional<Claim> findByIdAndBrandId(Long claimId, Long brandId);
 
+	// 상태 변경용 잠금 조회: 동시에 온 요청이 같은 상태를 보고 함께 처리되지 않게 한다
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT c FROM Claim c WHERE c.id = :claimId AND c.brandId = :brandId")
+	Optional<Claim> findByIdAndBrandIdForUpdate(
+		@Param("claimId")
+		Long claimId,
+		@Param("brandId")
+		Long brandId);
+
 	// 다른 사람의 클레임이면 비어 있다
 	Optional<Claim> findByIdAndCustomerId(Long claimId, Long customerId);
 

@@ -14,9 +14,11 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.SellerClaimSearchRequest;
+import com.kimkimkimjeonjeoni.domain.claim.dto.request.SellerClaimStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimDetailResponse;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimItemResponse;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimListResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.claim.entity.Claim;
 import com.kimkimkimjeonjeoni.domain.claim.entity.ClaimItem;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimItemRepository;
@@ -61,6 +63,19 @@ public class SellerClaimService {
 		List<SellerClaimItemResponse> items = findItemsByClaimId(List.of(claimId)).getOrDefault(claimId, List.of());
 
 		return SellerClaimDetailResponse.of(claim, orderNumber, items);
+	}
+
+	// 셀러 클레임 상태 변경 (승인, 수거, 검수, 거절)
+	@Transactional
+	public SellerClaimStatusUpdateResponse updateClaimStatus(Long sellerId, Long claimId,
+		SellerClaimStatusUpdateRequest request) {
+		Long brandId = brandService.findBrandId(sellerId);
+		Claim claim = claimRepository.findByIdAndBrandIdForUpdate(claimId, brandId)
+			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+
+		claim.updateStatusBySeller(request.getStatus(), request.getRejectReason());
+
+		return SellerClaimStatusUpdateResponse.from(claim);
 	}
 
 	// 클레임마다 따로 조회하지 않도록 클레임 상품과 주문 상품을 각각 IN 한 번으로 조회한다

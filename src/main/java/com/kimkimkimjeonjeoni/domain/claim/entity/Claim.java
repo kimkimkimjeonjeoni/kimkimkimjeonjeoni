@@ -133,6 +133,20 @@ public class Claim {
 		this.completedAt = now;
 	}
 
+	// 셀러의 반품·교환 처리 단계 변경 (취소는 셀러 승인 없이 완료되므로 바꿀 수 없다)
+	public void updateStatusBySeller(ClaimStatus target, String rejectReason) {
+		if (claimType == ClaimType.CANCEL || !status.canTransitionTo(target)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		if (target == ClaimStatus.REJECTED) {
+			if (rejectReason == null || rejectReason.isBlank()) {
+				throw new BusinessException(ClaimErrorCode.REJECT_REASON_REQUIRED);
+			}
+			this.rejectReason = rejectReason;
+		}
+		this.status = target;
+	}
+
 	// 클레임 철회 (셀러가 처리하기 전에만 가능)
 	public void withdraw() {
 		if (!status.canTransitionTo(ClaimStatus.WITHDRAWN)) {
