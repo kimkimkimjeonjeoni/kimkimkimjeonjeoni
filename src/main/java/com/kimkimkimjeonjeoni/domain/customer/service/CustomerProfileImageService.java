@@ -30,7 +30,7 @@ public class CustomerProfileImageService {
 
 		// 2. 프로필 사진 url 발급
 		PresignedUpload response = s3ImageClient.createUploadUrl("customer/" + customer.getId(),
-			request.getContentType());
+			request.getContentType(), request.getContentLength());
 
 		return response;
 	}

@@ -50,12 +50,18 @@ public class S3ImageClient {
 	 *
 	 * @param directory 저장할 폴더
 	 * @param contentType 올릴 파일의 종류
+	 * @param contentLength 파일 크기(바이트)
 	 * @return 업로드 URL, key 값
 	 */
-	public PresignedUpload createUploadUrl(String directory, String contentType) {
+	public PresignedUpload createUploadUrl(String directory, String contentType, long contentLength) {
 
 		// 1. 형식 검사 -> 값이 null or 허용 목록에 x -> error
 		if (contentType == null || !EXTENSIONS.containsKey(contentType)) {
+			throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+		}
+
+		// +) 크기 검사 -> 0 이하 or 최대 크기 초과 -> error
+		if (contentLength <= 0 || contentLength > MAX_SIZE) {
 			throw new BusinessException(CommonErrorCode.INVALID_INPUT);
 		}
 
@@ -67,6 +73,7 @@ public class S3ImageClient {
 			.bucket(bucket)
 			.key(key)
 			.contentType(contentType)
+			.contentLength(contentLength) // 이 크기로만 업로드 가능 (다른 크기 불가능)
 			.ifNoneMatch("*") // 아직 파일이 없을 때만 저장한다.
 			.build();
 
