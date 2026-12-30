@@ -35,7 +35,6 @@ public class LoginAttemptRepository {
 		redisTemplate.expire(key, policy.getBlockTime());
 	}
 
-
 	public void remove(LoginAttemptPolicy policy, String loginId) {
 		redisTemplate.delete(createKey(policy, loginId));
 	}
@@ -45,5 +44,3 @@ public class LoginAttemptRepository {
 		return KEY_PREFIX + policy.name() + ":" + loginId.toLowerCase(Locale.ROOT);
 	}
 }
-
-

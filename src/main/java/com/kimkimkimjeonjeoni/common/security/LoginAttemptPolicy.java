@@ -16,7 +16,4 @@ public enum LoginAttemptPolicy {
 	private final int maxAttempts;
 	private final Duration blockTime;
 
-
 }
-
-
