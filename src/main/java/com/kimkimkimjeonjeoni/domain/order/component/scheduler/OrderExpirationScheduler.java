@@ -92,12 +92,14 @@ public class OrderExpirationScheduler {
 		try {
 			return paymentConfirmer.confirm(payment.getPortonePaymentId()).isSuccess();
 		} catch (BusinessException e) {
-			// 자동 취소에 실패한 결제도 승인할 수 없으므로 만료해서 재고와 쿠폰을 돌려줌
+			// 승인할 수 없는 결제의 취소를 확인하지 못함 -> 결제 이슈로 남았으므로 만료해서 재고와 쿠폰을 돌려준다
+			// (재시도는 관리자 화면에서만, 매분 다시 조회하지 않음)
 			if (e.getErrorCode() == PaymentErrorCode.PAYMENT_NOT_FOUND
-				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CANCEL_FAILED) {
+				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CANCEL_FAILED
+				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CHECK_REQUIRED) {
 				return false;
 			}
-			throw e; // PortOne 장애 -> 건너뜀
+			throw e; // PortOne 장애 -> 건너뜀 (다음 주기에 다시)
 		}
 	}
 }
