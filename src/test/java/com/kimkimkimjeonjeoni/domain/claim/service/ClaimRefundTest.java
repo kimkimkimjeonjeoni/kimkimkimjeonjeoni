@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.brand.entity.Brand;
 import com.kimkimkimjeonjeoni.domain.brand.repository.BrandRepository;
@@ -36,9 +39,17 @@ import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
+import com.kimkimkimjeonjeoni.domain.order.component.scheduler.OrderExpirationProcessor;
 import com.kimkimkimjeonjeoni.domain.order.dto.request.OrderCreateRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.SellerOrderItemSearchRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.SellerOrderItemStatusUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.order.dto.request.SellerOrderItemSummaryRequest;
 import com.kimkimkimjeonjeoni.domain.order.dto.response.OrderCreateResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemListResponse;
+import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.facade.OrderFacade;
+import com.kimkimkimjeonjeoni.domain.order.facade.SellerOrderFacade;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGateway;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayCancelInfo;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
@@ -61,6 +72,10 @@ class ClaimRefundTest {
 	private SellerClaimService sellerClaimService;
 	@Autowired
 	private OrderFacade orderFacade;
+	@Autowired
+	private SellerOrderFacade sellerOrderFacade;
+	@Autowired
+	private OrderExpirationProcessor orderExpirationProcessor;
 	@Autowired
 	private CustomerRepository customerRepository;
 	@Autowired
@@ -173,6 +188,96 @@ class ClaimRefundTest {
 		assertState("CANCELLED", "RETURNED", "PARTIALLY_CANCELLED", 20_000L, 100); // 배송비는 환불하지 않음
 	}
 
+	@Test
+	@DisplayName("전체 환불로 취소된 주문은 셀러 목록, 상세, 상태별 개수에 나오지만 배송 상태는 바꿀 수 없다")
+	void fullyRefundedOrder_isVisibleToSeller() {
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		createClaim(ClaimType.CANCEL, 2);
+		assertState("CANCELLED", "CANCELLED", "CANCELLED", PAYMENT_AMOUNT, 100);
+
+		assertThat(findSellerOrderItemIds()).containsExactly(orderItemId);
+		assertThat(sellerOrderFacade.findOrderItem(SELLER_ID, orderItemId).getStatus())
+			.isEqualTo(OrderItemStatus.CANCELLED);
+		assertThat(findSellerSummary().getCancelledCount()).isEqualTo(1);
+
+		SellerOrderItemStatusUpdateRequest request = new SellerOrderItemStatusUpdateRequest();
+		ReflectionTestUtils.setField(request, "status", OrderItemStatus.PREPARING);
+		assertThatThrownBy(() -> sellerOrderFacade.updateOrderItemStatus(SELLER_ID, orderItemId, request))
+			.extracting("errorCode").isEqualTo(OrderErrorCode.ORDER_ITEM_NOT_FOUND);
+	}
+
+	@Test
+	@DisplayName("결제 전에 만료되어 취소된 주문은 셀러 목록, 상세, 상태별 개수에 나오지 않는다")
+	void expiredOrder_isHiddenFromSeller() {
+		jdbcTemplate.update("update payments set status = 'READY', paid_at = null where order_id = ?",
+			order.getOrderId());
+		jdbcTemplate.update("update orders set status = 'PENDING_PAYMENT' where id = ?", order.getOrderId());
+		orderExpirationProcessor.expire(order.getOrderId());
+		assertState("CANCELLED", "CANCELLED", "FAILED", 0L, 100);
+
+		assertThat(findSellerOrderItemIds()).isEmpty();
+		assertThatThrownBy(() -> sellerOrderFacade.findOrderItem(SELLER_ID, orderItemId))
+			.extracting("errorCode").isEqualTo(OrderErrorCode.ORDER_ITEM_NOT_FOUND);
+		assertThat(findSellerSummary().getCancelledCount()).isZero();
+	}
+
+	@Test
+	@DisplayName("같은 멱등성 키로 다시 보내면 처음 결과를 돌려주고, 새 키를 쓰면 나머지를 취소한다")
+	void cancel_sameKey_returnsFirstClaim() {
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		UUID firstKey = UUID.randomUUID();
+		ClaimCreateResponse first = createClaim(firstKey, ClaimType.CANCEL, 1);
+
+		assertThat(createClaim(firstKey, ClaimType.CANCEL, 1)).usingRecursiveComparison().isEqualTo(first);
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+		assertThat(sumRefunds()).isEqualTo(10_000L);
+
+		// 주문 전체가 취소된 뒤의 재전송도 처음 결과를 돌려준다
+		UUID secondKey = UUID.randomUUID();
+		ClaimCreateResponse second = createClaim(secondKey, ClaimType.CANCEL, 1);
+		assertThat(second.getClaimId()).isNotEqualTo(first.getClaimId());
+		assertThat(createClaim(secondKey, ClaimType.CANCEL, 1).getClaimId()).isEqualTo(second.getClaimId());
+		assertState("CANCELLED", "CANCELLED", "CANCELLED", PAYMENT_AMOUNT, 100);
+	}
+
+	@Test
+	@DisplayName("같은 멱등성 키를 다른 내용의 요청에 쓰면 거절한다")
+	void cancel_sameKeyDifferentRequest_throws() {
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		UUID key = UUID.randomUUID();
+		createClaim(key, ClaimType.CANCEL, 1);
+
+		assertThatThrownBy(() -> createClaim(key, ClaimType.RETURN, 1))
+			.extracting("errorCode").isEqualTo(ClaimErrorCode.IDEMPOTENCY_KEY_REUSED);
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+	}
+
+	@Test
+	@DisplayName("같은 요청이 동시에 와도 한 번만 환불하고 모두 같은 클레임을 돌려준다")
+	void cancel_concurrentSameKey_refundsOnce() {
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		UUID key = UUID.randomUUID();
+
+		List<CompletableFuture<ClaimCreateResponse>> requests = IntStream.range(0, 5)
+			.mapToObj(i -> CompletableFuture.supplyAsync(() -> createClaim(key, ClaimType.CANCEL, 1)))
+			.toList();
+
+		assertThat(requests.stream().map(request -> request.join().getClaimId()).distinct()).hasSize(1);
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+		then(paymentGateway).should(times(1)).cancelPayment(any(), anyLong(), anyLong(), any(), any());
+	}
+
+	private List<Long> findSellerOrderItemIds() {
+		return sellerOrderFacade.findOrderItemList(SELLER_ID,
+			new SellerOrderItemSearchRequest(null, null, null, null, null, null, null)).getContent().stream()
+			.map(SellerOrderItemListResponse::getOrderItemId)
+			.toList();
+	}
+
+	private SellerOrderItemSummaryResponse findSellerSummary() {
+		return sellerOrderFacade.findOrderItemSummary(SELLER_ID, new SellerOrderItemSummaryRequest(null, null));
+	}
+
 	private void assertState(String orderStatus, String itemStatus, String paymentStatus, long cancelledAmount,
 		int stock) {
 		assertThat(jdbcTemplate.queryForMap("""
@@ -201,6 +306,10 @@ class ClaimRefundTest {
 	}
 
 	private ClaimCreateResponse createClaim(ClaimType claimType, int quantity) {
+		return createClaim(UUID.randomUUID(), claimType, quantity);
+	}
+
+	private ClaimCreateResponse createClaim(UUID idempotencyKey, ClaimType claimType, int quantity) {
 		ClaimItemRequest item = new ClaimItemRequest();
 		ReflectionTestUtils.setField(item, "orderItemId", orderItemId);
 		ReflectionTestUtils.setField(item, "quantity", quantity);
@@ -209,7 +318,7 @@ class ClaimRefundTest {
 		ReflectionTestUtils.setField(request, "claimType", claimType);
 		ReflectionTestUtils.setField(request, "claimReasonType", ClaimReasonType.DEFECT);
 		ReflectionTestUtils.setField(request, "items", List.of(item));
-		return claimService.createClaim(customerId, request);
+		return claimService.createClaim(customerId, idempotencyKey, request);
 	}
 
 	private void updateStatus(Long claimId, ClaimStatus status) {

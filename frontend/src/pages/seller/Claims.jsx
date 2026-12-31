@@ -34,6 +34,9 @@ const CANCEL_NOTE = {
   WITHDRAWN: NOTE.WITHDRAWN,
 }
 
+// 환불하지 않고 끝난 상태: 환불 금액을 보여 주지 않는다
+const NOT_REFUNDED = ['REJECTED', 'WITHDRAWN']
+
 const TYPE_TABS = [['', '전체'], ['RETURN', '반품'], ['EXCHANGE', '교환'], ['CANCEL', '취소']]
 const STATUS_OPTIONS = [['', '상태: 전체'], ['REQUESTED', '요청'], ['APPROVED', '승인'], ['PICKING_UP', '회수 중'], ['INSPECTING', '검수 중'], ['COMPLETED', '완료'], ['REJECTED', '거절'], ['WITHDRAWN', '철회']]
 
@@ -145,8 +148,8 @@ function SellerClaimDetail({ id, onChanged }) {
               )}
             </dd>
             {c.pickupAddress && <><dt>회수지</dt><dd>{c.pickupAddress}</dd></>}
-            {c.refundAmount !== undefined && c.claimType !== 'EXCHANGE' && (
-              <><dt>환불 예정</dt><dd>{won(c.refundAmount)}{c.shippingFee > 0 && <span className="small muted"> (반품 배송비 {won(c.shippingFee)} 차감)</span>}</dd></>
+            {c.claimType !== 'EXCHANGE' && !NOT_REFUNDED.includes(c.status) && (
+              <><dt>{c.status === 'COMPLETED' ? '환불 금액' : '환불 예정'}</dt><dd>{won(c.refundAmount)}{c.shippingFee > 0 && <span className="small muted"> (반품 배송비 {won(c.shippingFee)} 차감)</span>}</dd></>
             )}
             {c.rejectReason && <><dt>거절 사유</dt><dd>{c.rejectReason}</dd></>}
             <dt>처리</dt>
@@ -162,7 +165,7 @@ function SellerClaimDetail({ id, onChanged }) {
                     {c.status === 'INSPECTING' && (
                       // 검수 완료: 반품은 서버가 환불, 재고, 쿠폰 복구까지, 교환은 완료만 처리한다
                       <Btn disabled={busy} onClick={() => update({ status: 'COMPLETED' }, c.claimType === 'EXCHANGE' ? '교환을 완료했어요.' : '환불했어요.')}>
-                        {c.claimType === 'EXCHANGE' ? '검수 완료 · 교환 발송' : '검수 완료 · 환불'}
+                        {c.claimType === 'EXCHANGE' ? '검수 완료 · 교환 발송' : `검수 완료 · ${won(c.refundAmount)} 환불`}
                       </Btn>
                     )}
                     {REJECTABLE.includes(c.status) && <Btn kind="danger" disabled={busy} onClick={() => setRejecting(true)}>거절</Btn>}

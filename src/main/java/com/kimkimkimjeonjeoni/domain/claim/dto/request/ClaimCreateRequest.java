@@ -1,7 +1,9 @@
 package com.kimkimkimjeonjeoni.domain.claim.dto.request;
 
+import java.util.Arrays;
 import java.util.List;
 
+import com.kimkimkimjeonjeoni.common.util.HashUtil;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimReasonType;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
 
@@ -33,4 +35,14 @@ public class ClaimCreateRequest {
 	@NotEmpty(message = "요청할 상품을 1개 이상 선택해주세요.")
 	@Valid
 	private List<@NotNull(message = "요청 상품은 null일 수 없습니다.") ClaimItemRequest> items;
+
+	// 요청 내용의 SHA-256 해시
+	public String createHash() {
+		List<String> sortedItems = items.stream()
+			.map(item -> item.getOrderItemId() + ":" + item.getQuantity())
+			.sorted()
+			.toList();
+		return HashUtil.sha256(
+			Arrays.asList(orderId, claimType, claimReasonType, reason, pickupAddress, sortedItems).toString());
+	}
 }

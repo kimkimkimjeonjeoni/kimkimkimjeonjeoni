@@ -11,3 +11,9 @@ create table refunds
 );
 
 create index idx_refund_payment_id on refunds (payment_id);
+
+-- 클레임 중복 요청 방지
+alter table claims
+    add column idempotency_key varchar(36) null,
+    add column request_hash    varchar(64) null,
+    add constraint uk_clm_customer_idempotency_key unique (customer_id, idempotency_key);
