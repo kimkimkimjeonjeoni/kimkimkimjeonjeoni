@@ -34,9 +34,15 @@ public interface PaymentIssueRepository extends JpaRepository<PaymentIssue, Long
 		WHERE i.type = :type AND i.status = :status AND i.attemptCount < :maxAttempts AND i.id > :afterId
 		ORDER BY i.id ASC
 		""")
-	List<PaymentIssue> findRetryableList(@Param("type") PaymentIssueType type,
-		@Param("status") PaymentIssueStatus status, @Param("maxAttempts") int maxAttempts,
-		@Param("afterId") long afterId, Limit limit);
+	List<PaymentIssue> findRetryableList(
+		@Param("type")
+		PaymentIssueType type,
+		@Param("status")
+		PaymentIssueStatus status,
+		@Param("maxAttempts")
+		int maxAttempts,
+		@Param("afterId")
+		long afterId, Limit limit);
 
 	// 관리자 목록
 	Page<PaymentIssue> findAllByStatus(PaymentIssueStatus status, Pageable pageable);

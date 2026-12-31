@@ -16,6 +16,7 @@ public class PaymentGatewayInfo {
 	private static final String STATUS_PARTIAL_CANCELLED = "PARTIAL_CANCELLED";
 	private static final String CURRENCY_KRW = "KRW";
 	private static final String STATUS_SUCCEEDED = "SUCCEEDED";
+	private static final String STATUS_REQUESTED = "REQUESTED";
 
 	private final String portonePaymentId;
 	private final String status;
@@ -63,6 +64,11 @@ public class PaymentGatewayInfo {
 		return amount - cancelledAmount;
 	}
 
+	// 아직 처리 중인 취소가 있는지
+	public boolean hasPendingCancellation() {
+		return cancellations.stream().anyMatch(Cancellation::isRequested);
+	}
+
 	public String findCancellationId(long amount, Collection<String> recordedIds) {
 		return cancellations.stream()
 			.filter(cancellation -> cancellation.isSucceeded() && cancellation.getAmount() == amount
@@ -81,6 +87,10 @@ public class PaymentGatewayInfo {
 
 		public boolean isSucceeded() {
 			return STATUS_SUCCEEDED.equals(status);
+		}
+
+		public boolean isRequested() {
+			return STATUS_REQUESTED.equals(status);
 		}
 	}
 }

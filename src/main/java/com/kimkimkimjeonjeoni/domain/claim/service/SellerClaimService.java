@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
 import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
@@ -87,6 +88,12 @@ public class SellerClaimService {
 
 		Claim claim = claimRepository.findByIdAndBrandIdForUpdate(claimId, brandId)
 			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+
+		// 환불 결과를 확인 중이면 이미 환불됐을 수 있으므로 거절할 수 없다
+		if (request.getStatus() == ClaimStatus.REJECTED
+			&& paymentIssueService.hasUnconfirmedRefund(claim.getOrderId())) {
+			throw new BusinessException(PaymentErrorCode.REFUND_CHECKING);
+		}
 
 		claim.updateStatusBySeller(request.getStatus(), request.getRejectReason());
 

@@ -138,6 +138,34 @@ public class PaymentIssue {
 		this.resolvedAt = null;
 	}
 
+	// 닫힌 이슈와 같은 환불이 다시 확인되지 않음 (새 요청이므로 요청 내용과 시도 횟수를 새로 시작)
+	public void reopen(String claimRequest, String lastError, LocalDateTime now) {
+		this.claimRequest = claimRequest;
+		this.attemptCount = 0;
+		recordFailure(lastError, now);
+	}
+
+	// PortOne 이 거절해 환불되지 않은 것이 확인됨
+	public void closeRefused(LocalDateTime now) {
+		this.lastError = "PortOne 이 취소를 거절함 (환불되지 않음)";
+		resolve(now);
+	}
+
+	// 관리자가 확인하고 닫음 (누가 닫았는지는 관리자 로그에 남는다)
+	public void closeByAdmin(String memo, LocalDateTime now) {
+		this.lastError = truncate("관리자 확인: " + memo);
+		resolve(now);
+	}
+
+	// 다시 실행할 수 있는지 (반품 환불은 판매자가 검수 완료를 다시 처리해야 한다)
+	public boolean isRetryable() {
+		return isOpen() && (type == PaymentIssueType.AUTO_CANCEL_FAILED || claimRequest != null);
+	}
+
+	public boolean isOpen() {
+		return status == PaymentIssueStatus.OPEN;
+	}
+
 	public void resolve(LocalDateTime now) {
 		this.status = PaymentIssueStatus.RESOLVED;
 		this.resolvedAt = now;

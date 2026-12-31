@@ -12,5 +12,7 @@ public interface RefundRepository extends JpaRepository<Refund, Long> {
 
 	// 이 결제에서 이미 환불로 기록한 PortOne 취소 건
 	@Query("SELECT r.portoneCancelId FROM Refund r WHERE r.paymentId = :paymentId")
-	List<String> findPortoneCancelIdListByPaymentId(@Param("paymentId") Long paymentId);
+	List<String> findPortoneCancelIdListByPaymentId(
+		@Param("paymentId")
+		Long paymentId);
 }
