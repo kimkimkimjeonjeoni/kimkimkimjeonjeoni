@@ -57,7 +57,7 @@ public class RefundService {
 		PaymentGatewayCancelInfo cancelInfo = paymentIssueService.isOpen(idempotencyKey)
 			? reconcileCancel(payment, cancelledBefore, amount, cancellableAmount, reason, idempotencyKey)
 			: paymentGateway.cancelPayment(payment.getPortonePaymentId(), amount, cancellableAmount, reason,
-			idempotencyKey);
+				idempotencyKey);
 		if (cancelInfo.isFailed()) {
 			throw new BusinessException(PaymentErrorCode.REFUND_FAILED);
 		}
