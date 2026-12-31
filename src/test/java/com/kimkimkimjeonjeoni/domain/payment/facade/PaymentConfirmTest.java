@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -57,6 +58,8 @@ class PaymentConfirmTest {
 	@Autowired
 	private PaymentFacade paymentFacade;
 	@Autowired
+	private PaymentIssueAdminFacade paymentIssueAdminFacade;
+	@Autowired
 	private OrderFacade orderFacade;
 	@Autowired
 	private OrderExpirationProcessor orderExpirationProcessor;
@@ -99,6 +102,7 @@ class PaymentConfirmTest {
 
 	@AfterEach
 	void tearDown() {
+		jdbcTemplate.update("delete from payment_issues where portone_payment_id = ?", order.getPortonePaymentId());
 		jdbcTemplate.update("delete from payments where order_id in (select id from orders where customer_id = ?)",
 			customerId);
 		jdbcTemplate.update("delete from order_items where order_id in (select id from orders where customer_id = ?)",
@@ -167,10 +171,14 @@ class PaymentConfirmTest {
 		assertThatThrownBy(this::confirm)
 			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
 
+		assertThat(findIssue()).containsEntry("type", "AUTO_CANCEL_FAILED").containsEntry("status", "OPEN")
+			.containsEntry("amount", 1_000L).containsEntry("attempts", 2);
+
 		orderExpirationProcessor.expire(order.getOrderId());
 		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
 		assertThatThrownBy(this::confirm)
 			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_AMOUNT_MISMATCH);
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
 
 		ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
 		ArgumentCaptor<String> idempotencyKey = ArgumentCaptor.forClass(String.class);
@@ -178,6 +186,30 @@ class PaymentConfirmTest {
 			idempotencyKey.capture());
 		assertThat(reason.getAllValues()).containsOnly(reason.getValue());
 		assertThat(idempotencyKey.getAllValues()).containsOnly(idempotencyKey.getValue());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"PAID, 0, 2", "CANCELLED, 13000, 1"})
+	@DisplayName("관리자가 자동 취소를 다시 시도하면 남은 결제를 취소하고, 이미 취소됐으면 이슈만 닫는다")
+	void retryAutoCancelIssue(String portOneStatus, long cancelledAmount, int cancelCount) {
+		orderExpirationProcessor.expire(order.getOrderId());
+		givenPortOnePaid(PAYMENT_AMOUNT, "KRW");
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
+		assertThatThrownBy(this::confirm)
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+		Long issueId = jdbcTemplate.queryForObject("select id from payment_issues where portone_payment_id = ?",
+			Long.class, order.getPortonePaymentId());
+
+		given(paymentGateway.findPayment(order.getPortonePaymentId())).willReturn(PaymentGatewayInfo.of(
+			order.getPortonePaymentId(), portOneStatus, PAYMENT_AMOUNT, cancelledAmount, "KRW", "CARD",
+			LocalDateTime.now()));
+		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
+		paymentIssueAdminFacade.retryPaymentIssue(issueId);
+
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertThat(findOrderStatus()).isEqualTo("CANCELLED");
+		then(paymentGateway).should(times(cancelCount)).cancelPayment(any(), eq(PAYMENT_AMOUNT), eq(PAYMENT_AMOUNT),
+			any(), any());
 	}
 
 	@ParameterizedTest
@@ -217,6 +249,12 @@ class PaymentConfirmTest {
 		ReflectionTestUtils.setField(request, "expectedPaymentAmount", PAYMENT_AMOUNT);
 		ReflectionTestUtils.setField(request, "deliveryAddress", "서울시");
 		return request;
+	}
+
+	private Map<String, Object> findIssue() {
+		return jdbcTemplate.queryForMap("""
+			select type, status, amount, attempt_count as attempts from payment_issues
+			where portone_payment_id = ?""", order.getPortonePaymentId());
 	}
 
 	private String findPaymentStatus() {
