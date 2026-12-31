@@ -7,6 +7,8 @@ import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptPolicy;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
@@ -29,6 +31,7 @@ public class AdminAuthService {
 	// 속성
 	private final AdminRepository adminRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final LoginAttemptRepository loginAttemptRepository;
 	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
@@ -44,6 +47,9 @@ public class AdminAuthService {
 	// 기능
 	public AdminLoginResponse login(AdminLoginRequest request) {
 
+		// +) 로그인 횟수 count
+		loginAttemptRepository.validateAttempt(LoginAttemptPolicy.ADMIN, request.getLoginId());
+
 		// 1. 해당하는 id가 있는지 확인 -> 없으면 에러
 		Admin admin = adminRepository.findByLoginId(request.getLoginId())
 			.orElse(null);
@@ -57,6 +63,9 @@ public class AdminAuthService {
 		if (!passwordEncoder.matches(request.getPassword(), admin.getPassword())) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
+
+		// +) 로그인에 성공하면 실패횟수를 0으로 되돌린다.
+		loginAttemptRepository.remove(LoginAttemptPolicy.ADMIN, request.getLoginId());
 
 		// 3. password 일치 -> 상태 확인
 		if (admin.getStatus() != AdminStatus.ACTIVE) {

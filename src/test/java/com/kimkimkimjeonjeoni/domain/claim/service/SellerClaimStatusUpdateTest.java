@@ -147,6 +147,6 @@ class SellerClaimStatusUpdateTest {
 
 	private Long saveClaim(Long claimBrandId, ClaimType claimType) {
 		return claimRepository.save(Claim.create(1L, 1L, claimBrandId, claimType, ClaimReasonType.DEFECT, null, "서울시",
-			10_000L)).getId();
+			10_000L, UUID.randomUUID().toString(), "hash")).getId();
 	}
 }

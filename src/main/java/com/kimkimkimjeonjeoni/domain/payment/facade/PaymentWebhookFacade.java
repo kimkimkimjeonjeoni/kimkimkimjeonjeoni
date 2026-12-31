@@ -46,13 +46,11 @@ public class PaymentWebhookFacade {
 
 		// 승인 후 취소된 결제
 		PaymentGatewayInfo portOnePayment = paymentGateway.findPayment(portonePaymentId);
-		if (portOnePayment.getCancelledAmount() <= payment.getCancelledAmount()) {
-			return PaymentWebhookResult.NOTHING_TO_APPLY;
+		if (!paymentService.hasUnknownCancel(portonePaymentId, portOnePayment.getCancelledAmount())) {
+			return PaymentWebhookResult.NOTHING_TO_APPLY; //환불(클레임)로 이미 반영된 취소
 		}
 
 		// API 밖에서 취소
-		// TODO: 환불 기록(Refund)에 cancellationId 저장 후, 기록에 없는 취소만 외부 취소로 판단
-		// TODO: 전체 취소는 환불 API 의 주문 상품 취소를 재사용해서 반영
 		log.error("PortOne 외부 취소 감지, 수동 확인 필요: portonePaymentId={}, portOneCancelled={}, ourCancelled={}",
 			portonePaymentId, portOnePayment.getCancelledAmount(), payment.getCancelledAmount());
 		return PaymentWebhookResult.CHECK_REQUIRED;

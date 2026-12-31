@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +25,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.ErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
@@ -69,6 +71,8 @@ class ClaimServiceTest {
 	private ClaimRepository claimRepository;
 	@Mock
 	private ClaimItemRepository claimItemRepository;
+	@Mock
+	private ClaimRefundProcessor claimRefundProcessor;
 	@Captor
 	private ArgumentCaptor<Claim> claimCaptor;
 	@Captor
@@ -82,7 +86,7 @@ class ClaimServiceTest {
 	@BeforeEach
 	void setUp() {
 		claimService = new ClaimService(new OrderService(orderRepository, orderItemRepository), claimRepository,
-			orderItemRepository, claimItemRepository);
+			orderItemRepository, claimItemRepository, claimRefundProcessor);
 
 		order = BeanUtils.instantiateClass(Order.class);
 		ReflectionTestUtils.setField(order, "id", ORDER_ID);
@@ -103,7 +107,7 @@ class ClaimServiceTest {
 	void createClaim_success_savesClaimAndItems() {
 		givenClaimSaved();
 
-		ClaimCreateResponse response = claimService.createClaim(CUSTOMER_ID,
+		ClaimCreateResponse response = claimService.createClaim(CUSTOMER_ID, UUID.randomUUID(),
 			request(ClaimType.CANCEL, item(ITEM_ID, 2)));
 
 		assertThat(response.getClaimId()).isEqualTo(CLAIM_ID);
@@ -122,13 +126,13 @@ class ClaimServiceTest {
 		givenClaimSaved();
 
 		ReflectionTestUtils.setField(otherBrandItem, "status", OrderItemStatus.CANCELLED);
-		ClaimCreateResponse cancel = claimService.createClaim(CUSTOMER_ID,
+		ClaimCreateResponse cancel = claimService.createClaim(CUSTOMER_ID, UUID.randomUUID(),
 			request(ClaimType.CANCEL, item(ITEM_ID, 2)));
 		assertThat(cancel.getRefundAmount()).isEqualTo(PRICE * 2 + DELIVERY_FEE);
 
 		ReflectionTestUtils.setField(orderItem, "status", OrderItemStatus.DELIVERED);
 		ReflectionTestUtils.setField(orderItem, "deliveredAt", LocalDateTime.now());
-		ClaimCreateResponse returned = claimService.createClaim(CUSTOMER_ID,
+		ClaimCreateResponse returned = claimService.createClaim(CUSTOMER_ID, UUID.randomUUID(),
 			request(ClaimType.RETURN, item(ITEM_ID, 1)));
 		assertThat(returned.getRefundAmount()).isEqualTo(PRICE - 3_000L);
 
@@ -150,8 +154,8 @@ class ClaimServiceTest {
 
 		ClaimCreateRequest blankAddress = request(ClaimType.RETURN, item(ITEM_ID, 1));
 		ReflectionTestUtils.setField(blankAddress, "pickupAddress", " ");
-		claimService.createClaim(CUSTOMER_ID, blankAddress);
-		claimService.createClaim(CUSTOMER_ID, request(ClaimType.RETURN, item(ITEM_ID, 1)));
+		claimService.createClaim(CUSTOMER_ID, UUID.randomUUID(), blankAddress);
+		claimService.createClaim(CUSTOMER_ID, UUID.randomUUID(), request(ClaimType.RETURN, item(ITEM_ID, 1)));
 
 		verify(claimRepository, times(2)).save(claimCaptor.capture());
 		assertThat(claimCaptor.getAllValues()).extracting(Claim::getPickupAddress)
@@ -214,7 +218,7 @@ class ClaimServiceTest {
 	@DisplayName("요청 상태의 클레임만 철회할 수 있다")
 	void withdrawClaim_onlyRequested() {
 		Claim claim = Claim.create(ORDER_ID, CUSTOMER_ID, BRAND_ID, ClaimType.CANCEL, ClaimReasonType.CHANGE_OF_MIND,
-			null, null, PRICE);
+			null, null, PRICE, "key", "hash");
 		given(claimRepository.findByIdAndCustomerIdForUpdate(CLAIM_ID, CUSTOMER_ID)).willReturn(Optional.of(claim));
 
 		assertThat(claimService.withdrawClaim(CUSTOMER_ID, CLAIM_ID).getStatus()).isEqualTo(ClaimStatus.WITHDRAWN);
@@ -237,7 +241,7 @@ class ClaimServiceTest {
 	}
 
 	private void assertRejected(Long customerId, ClaimCreateRequest request, ErrorCode errorCode) {
-		assertThatThrownBy(() -> claimService.createClaim(customerId, request))
+		assertThatThrownBy(() -> claimService.createClaim(customerId, UUID.randomUUID(), request))
 			.isInstanceOf(BusinessException.class)
 			.extracting("errorCode")
 			.isEqualTo(errorCode);

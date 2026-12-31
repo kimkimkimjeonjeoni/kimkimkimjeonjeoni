@@ -46,6 +46,5 @@ public class PaymentConfirmer {
 			throw new BusinessException(
 				partial ? PaymentErrorCode.PAYMENT_CHECK_REQUIRED : PaymentErrorCode.PAYMENT_CANCEL_FAILED);
 		}
-		// TODO: refund 기록
 	}
 }

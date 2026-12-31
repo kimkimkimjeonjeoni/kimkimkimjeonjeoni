@@ -85,9 +85,10 @@ class SellerClaimServiceTest {
 	}
 
 	@Test
-	@DisplayName("상세: 주문번호와 클레임을 요청한 수량을 보여 준다")
+	@DisplayName("상세: 주문번호, 클레임을 요청한 수량, 반품 배송비를 뺀 환불 금액을 보여 준다")
 	void findClaim_returnsDetail() {
-		Claim claim = claim(10L);
+		Claim claim = Claim.create(ORDER_ID, 4L, BRAND_ID, ClaimType.RETURN, ClaimReasonType.CHANGE_OF_MIND, null,
+			"서울시", 20_000L, "key", "hash");
 		OrderItem orderItem = orderItem(100L, "셔츠");
 		Order order = mock(Order.class);
 		given(order.getOrderNumber()).willReturn("ORDER-1");
@@ -101,6 +102,8 @@ class SellerClaimServiceTest {
 
 		assertThat(response.getOrderNumber()).isEqualTo("ORDER-1");
 		assertThat(response.getPickupAddress()).isEqualTo("서울시");
+		assertThat(response.getRefundAmount()).isEqualTo(17_000L);
+		assertThat(response.getShippingFee()).isEqualTo(3_000L);
 		assertThat(response.getItems()).extracting(SellerClaimItemResponse::getQuantity).containsExactly(2);
 	}
 
@@ -116,7 +119,7 @@ class SellerClaimServiceTest {
 
 	private Claim claim(Long id) {
 		Claim claim = Claim.create(ORDER_ID, 4L, BRAND_ID, ClaimType.RETURN, ClaimReasonType.DEFECT, null, "서울시",
-			20_000L);
+			20_000L, "key", "hash");
 		ReflectionTestUtils.setField(claim, "id", id);
 		return claim;
 	}

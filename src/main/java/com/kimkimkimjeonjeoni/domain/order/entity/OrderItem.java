@@ -164,6 +164,12 @@ public class OrderItem {
 		this.status = OrderItemStatus.CANCELLED;
 	}
 
+	// 주문 반품 완료
+	public void markReturned() {
+		validateTransition(OrderItemStatus.RETURNED);
+		this.status = OrderItemStatus.RETURNED;
+	}
+
 	// 배손 단계 변경 (셀러)
 	public void updateShippingStatus(OrderItemStatus target, LocalDateTime now) {
 		if (!target.isShippingStatus()) {
