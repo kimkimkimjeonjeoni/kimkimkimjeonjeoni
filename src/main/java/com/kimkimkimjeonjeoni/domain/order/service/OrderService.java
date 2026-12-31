@@ -84,6 +84,13 @@ public class OrderService {
 				Integer::sum));
 	}
 
+	// 기능 : 주문 상품별 타임세일 수량 ( Map<타임세일 상품 ID, 수량> )
+	public Map<Long, Integer> findTimeSaleQuantities(Long orderId) {
+		return findOrderItemList(orderId).stream()
+			.filter(item -> item.getTimeSaleProductId() != null)
+			.collect(Collectors.toMap(OrderItem::getTimeSaleProductId, OrderItem::getQuantity, Integer::sum));
+	}
+
 	// 기능 : 주문 상품 목록 페이지 조회
 	public Page<OrderListResponse> findOrderList(Long customerId, OrderSearchRequest request) {
 		return orderRepository.findOrderList(customerId, request).map(OrderListResponse::from);

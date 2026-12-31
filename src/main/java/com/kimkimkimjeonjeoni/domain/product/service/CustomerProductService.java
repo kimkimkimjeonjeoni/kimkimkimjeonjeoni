@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.product.service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +23,13 @@ import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductDetailResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.enums.ProductStatus;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +43,7 @@ public class CustomerProductService {
 
 	private final ProductRepository productRepository;
 	private final CategoryRepository categoryRepository;
+	private final TimeSaleService timeSaleService;
 
 	// 승인된 상품만 보여준다. 카테고리를 고르면 그 아래 모든 소분류의 상품을 함께 조회한다
 	public PageResponse<CustomerProductResponse> findProductList(Long categoryId, Pageable pageable) {
@@ -50,10 +55,18 @@ public class CustomerProductService {
 	}
 
 	// 승인 전·반려·삭제된 상품과 정지된 셀러의 상품은 고객에게 없는 상품과 같다
-	public CustomerProductResponse findProduct(Long productId) {
-		return productRepository.findApprovedProduct(productId)
-			.map(CustomerProductResponse::from)
+	public CustomerProductDetailResponse findProduct(Long productId) {
+		Product product = productRepository.findApprovedProduct(productId)
 			.orElseThrow(() -> new BusinessException(ProductErrorCode.PRODUCT_NOT_FOUND));
+		return CustomerProductDetailResponse.from(product, findTimeSale(product));
+	}
+
+	// 주문과 같은 기준으로 타임세일을 고른다. 세일가가 정가보다 싸지 않으면 할인이 아니므로 적용하지 않는다
+	private TimeSaleOrderInfo findTimeSale(Product product) {
+		TimeSaleOrderInfo timeSale = timeSaleService
+			.findInProgressTimeSaleMap(List.of(product.getId()), LocalDateTime.now())
+			.get(product.getId());
+		return timeSale != null && timeSale.getSalePrice() < product.getPrice() ? timeSale : null;
 	}
 
 	// 상품명에 검색어가 포함된 승인 상품을 찾고, 카테고리·브랜드·가격 조건은 값이 있을 때만 적용한다

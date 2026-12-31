@@ -41,6 +41,8 @@ public class RefreshTokenValidator {
 			.orElseThrow(() -> new BusinessException(AuthErrorCode.INVALID_TOKEN));
 
 		if (!storedToken.equals(token)) {
+			// 서명은 유효한데 이미 교체된 토큰: 탈취됐을 수 있으므로 현재 세션도 끊음
+			refreshTokenRepository.remove(userRole, userId);
 			throw new BusinessException(AuthErrorCode.INVALID_TOKEN);
 		}
 	}

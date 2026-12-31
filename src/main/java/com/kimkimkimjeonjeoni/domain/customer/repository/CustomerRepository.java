@@ -26,7 +26,9 @@ public interface CustomerRepository extends JpaRepository<Customer, Long>, Custo
 
 	Optional<Customer> findByIdAndDeletedAtIsNull(Long id);
 
-	// 회원 잠금 조회 (탈퇴 회원 제외)
+	boolean existsByIdAndDeletedAtIsNull(Long id);
+
+	// 회원 잠금 조회 (비관적 락, 탈퇴 회원 제외)
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT c FROM Customer c WHERE c.id = :customerId AND c.deletedAt IS NULL")
 	Optional<Customer> findActiveByIdForUpdate(

@@ -18,7 +18,7 @@ public class GradeUpdateScheduler {
 
 	// 기능
 	// cron = "초 분 시 일 월 요일"
-	@Scheduled(cron = "0 0 3 1 * *", zone = "Asia/Seoul")
+	@Scheduled(cron = "0 0 5 1 * *", zone = "Asia/Seoul")
 	public void updateGrades() {
 		gradeService.updateCustomerGrades();
 	}

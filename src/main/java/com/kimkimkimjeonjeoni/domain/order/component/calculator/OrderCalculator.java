@@ -23,7 +23,8 @@ public class OrderCalculator {
 
 		// 1. 상품별 금액 + 셀러 쿠폰 할인
 		List<OrderItemCalculation> items = target.getCartItems().stream()
-			.map(cartItem -> calculateItem(cartItem, target.getProducts().get(cartItem.getProductId()), coupons))
+			.map(cartItem -> calculateItem(cartItem, target.getProducts().get(cartItem.getProductId()), coupons,
+				target.getTimeSaleProductId(cartItem.getProductId())))
 			.toList();
 		validateTotalAmount(items);
 
@@ -45,11 +46,12 @@ public class OrderCalculator {
 	// ==================================== Helper =========================================
 
 	// 상품 금액 + 셀러 쿠폰 할인 계산
-	private OrderItemCalculation calculateItem(CartItemInfo cartItem, ProductOrderInfo product, OrderCoupons coupons) {
+	private OrderItemCalculation calculateItem(CartItemInfo cartItem, ProductOrderInfo product, OrderCoupons coupons,
+		Long timeSaleProductId) {
 		long productAmount = product.calculateAmount(cartItem.getQuantity());
 		long sellerDiscount = coupons.calculateSellerDiscount(cartItem.getCartItemId(), productAmount);
 		return OrderItemCalculation.of(cartItem, product, coupons.getSellerCouponId(cartItem.getCartItemId()),
-			sellerDiscount);
+			sellerDiscount, timeSaleProductId);
 	}
 
 	// 상품 금액 합계가 표현할 수 있는 범위인지 검증

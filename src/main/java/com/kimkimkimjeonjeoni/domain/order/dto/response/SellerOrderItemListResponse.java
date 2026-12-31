@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-@JsonPropertyOrder({"orderItemId", "orderId", "orderNumber", "orderedAt", "product", "quantity",
+@JsonPropertyOrder({"orderItemId", "orderId", "orderNumber", "orderedAt", "product", "quantity", "remainingQuantity",
 	"paymentAmount", "status", "receiverName"})
 public class SellerOrderItemListResponse {
 	private final Long orderItemId;
@@ -23,6 +23,7 @@ public class SellerOrderItemListResponse {
 	private final LocalDateTime orderedAt;
 	private final OrderProductResponse product;
 	private final int quantity;
+	private final int remainingQuantity;
 	private final long paymentAmount;
 	private final OrderItemStatus status;
 	private final String receiverName;
@@ -37,6 +38,7 @@ public class SellerOrderItemListResponse {
 			order.getCreatedAt(),
 			OrderProductResponse.from(item.getProduct()),
 			item.getQuantity(),
+			item.getRemainingQuantity(),
 			item.getPaymentAmount(),
 			item.getStatus(),
 			order.getDeliveryInfo().getReceiverName());
