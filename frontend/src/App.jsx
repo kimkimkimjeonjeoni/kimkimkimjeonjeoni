@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import CustomerLayout from './components/CustomerLayout'
 import DeskLayout from './components/DeskLayout'
+import { StompProvider } from './components/StompProvider'
 import { Empty } from './components/ui'
 import { useSession } from './lib/hooks'
 import { Login, Signup } from './pages/auth/Auth'
@@ -16,7 +17,6 @@ import { OrderDetail, Orders } from './pages/customer/Orders'
 import { ClaimDetail, ClaimRequest, Claims } from './pages/customer/Claims'
 import { CouponEvents, MyCoupons } from './pages/customer/Coupons'
 import { MyLayout, MyProfile, MyReviews } from './pages/customer/My'
-import { CustomerChat, NewInquiry } from './pages/customer/Inquiry'
 import { SellerBrand, SellerCoupons, SellerProducts } from './pages/seller/Seller'
 import { SellerOrders } from './pages/seller/Orders'
 import { SellerClaims } from './pages/seller/Claims'
@@ -52,7 +52,7 @@ export default function App() {
   }, [pathname])
   return (
     <Routes>
-      <Route element={<CustomerLayout />}>
+      <Route element={<StompProvider role="customer"><CustomerLayout /></StompProvider>}>
         <Route index element={<Home />} />
         <Route path="login" element={<Login role="customer" />} />
         <Route path="signup" element={<Signup role="customer" />} />
@@ -76,8 +76,6 @@ export default function App() {
           <Route path="claims/:id" element={<ClaimDetail />} />
           <Route path="coupons" element={<MyCoupons />} />
           <Route path="reviews" element={<MyReviews />} />
-          <Route path="inquiry" element={<NewInquiry />} />
-          <Route path="inquiry/:id" element={<CustomerChat />} />
         </Route>
         <Route path="*" element={<Empty action={<Link className="btn" to="/">첫 화면으로 가기</Link>}>없는 페이지예요.</Empty>} />
       </Route>
@@ -89,7 +87,7 @@ export default function App() {
         <Route path="orders" element={<SellerOrders />} />
         <Route path="orders/returns" element={<SellerClaims />} />
       </Route>
-      <Route path="admin" element={<Guard role="admin"><DeskLayout role="admin" /></Guard>}>
+      <Route path="admin" element={<Guard role="admin"><StompProvider role="admin"><DeskLayout role="admin" /></StompProvider></Guard>}>
         <Route index element={<AdminIndex />} />
         <Route path="sellers" element={manage(<AdminSellers />)} />
         <Route path="products" element={manage(<AdminProducts />)} />

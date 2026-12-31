@@ -64,7 +64,7 @@ async function send(method, path, body, token, headers) {
 
 // 동시에 여러 요청이 401을 받아도 재발급은 한 번만 한다
 const refreshing = {}
-function reissue(role) {
+export function reissue(role) {
   refreshing[role] ??= (async () => {
     const session = getSession(role)
     if (!session?.refreshToken) return null

@@ -16,7 +16,6 @@ export const MyLayout = () => (
       <NavLink to="/my/claims">취소/반품 내역</NavLink>
       <NavLink to="/my/coupons">내 쿠폰</NavLink>
       <NavLink to="/my/reviews">내 리뷰</NavLink>
-      <NavLink to="/my/inquiry">문의하기</NavLink>
     </nav>
     <Outlet />
   </div>
