@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
+import java.util.Optional;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -130,12 +132,16 @@ public class ConversationService {
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
 	}
 
-	/** 읽음 처리 */
+	/** 읽음 처리. 읽은 위치가 바뀐 경우에만 이벤트 발행 */
 	@Transactional
 	public void readConversation(Long conversationId, Long userId, SenderType sender, ConversationReadRequest request) {
 		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, userId, sender);
-		Long lastReadMessageId = conversation.read(sender, request.getLastReadMessageId());
-		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId);
+		Optional<Long> lastReadMessageId = conversation.read(sender, request.getLastReadMessageId());
+
+		if (lastReadMessageId.isEmpty()) {
+			return;
+		}
+		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId.get());
 		eventPublisher.publishEvent(ConversationReadEvent.of(conversationId, response));
 	}
 
