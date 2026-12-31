@@ -7,6 +7,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 
@@ -25,6 +27,7 @@ public class OrderAutoConfirmScheduler {
 
 	// 매일 배송 완료 후 반품 기간이 지난 상품을 자동 구매 확정
 	@Scheduled(cron = "0 0 19 * * *", zone = "UTC")
+	@SchedulerLock(name = "order-auto-confirm", lockAtMostFor = "30m", lockAtLeastFor = "1m")
 	public void confirmDeliveredOrders() {
 		LocalDateTime deadline = LocalDateTime.now().minusDays(OrderItem.RETURN_PERIOD_DAYS);
 		Long lastOrderId = 0L;
