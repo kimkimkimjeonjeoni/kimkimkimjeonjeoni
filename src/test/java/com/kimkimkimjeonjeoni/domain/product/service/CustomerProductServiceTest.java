@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.*;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
@@ -25,9 +26,11 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
 import com.kimkimkimjeonjeoni.domain.category.entity.Category;
 import com.kimkimkimjeonjeoni.domain.category.repository.CategoryRepository;
 import com.kimkimkimjeonjeoni.domain.product.dto.request.ProductSearchRequest;
-import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductDetailResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerProductServiceTest {
@@ -37,6 +40,9 @@ class CustomerProductServiceTest {
 
 	@Mock
 	private CategoryRepository categoryRepository;
+
+	@Mock
+	private TimeSaleService timeSaleService;
 
 	@InjectMocks
 	private CustomerProductService customerProductService;
@@ -109,10 +115,43 @@ class CustomerProductServiceTest {
 		given(productRepository.findApprovedProduct(100L))
 			.willReturn(Optional.of(approvedProduct()));
 
-		CustomerProductResponse response = customerProductService.findProduct(100L);
+		CustomerProductDetailResponse response = customerProductService.findProduct(100L);
 
 		assertThat(response.getName()).isEqualTo("반소매 티셔츠");
 		assertThat(response.isSoldOut()).isFalse();
+		assertThat(response.getSalePrice()).isNull();
+		assertThat(response.getSaleRemainingQuantity()).isNull();
+	}
+
+	@Test
+	@DisplayName("타임세일 중인 상품 상세는 정가와 세일가, 남은 수량을 함께 보여준다")
+	void findProduct_timeSale_returnsSalePrice() {
+		givenTimeSale(15_000, 3);
+
+		CustomerProductDetailResponse response = customerProductService.findProduct(100L);
+
+		assertThat(response.getPrice()).isEqualTo(19_000);
+		assertThat(response.getSalePrice()).isEqualTo(15_000);
+		assertThat(response.getSaleRemainingQuantity()).isEqualTo(3);
+	}
+
+	@Test
+	@DisplayName("타임세일 수량이 다 팔리면 남은 수량을 0으로 보여준다")
+	void findProduct_timeSaleSoldOut_returnsZeroRemaining() {
+		givenTimeSale(15_000, 0);
+
+		CustomerProductDetailResponse response = customerProductService.findProduct(100L);
+
+		assertThat(response.getSalePrice()).isEqualTo(15_000);
+		assertThat(response.getSaleRemainingQuantity()).isZero();
+	}
+
+	@Test
+	@DisplayName("세일가가 정가보다 싸지 않으면 타임세일을 보여주지 않는다")
+	void findProduct_timeSaleNotCheaper_hidesSale() {
+		givenTimeSale(19_000, 3);
+
+		assertThat(customerProductService.findProduct(100L).getSalePrice()).isNull();
 	}
 
 	@Test
@@ -193,5 +232,11 @@ class CustomerProductServiceTest {
 		Category category = Category.create(name, parent, 0);
 		ReflectionTestUtils.setField(category, "id", id);
 		return category;
+	}
+
+	private void givenTimeSale(long salePrice, int remainingQuantity) {
+		given(productRepository.findApprovedProduct(100L)).willReturn(Optional.of(approvedProduct()));
+		given(timeSaleService.findInProgressTimeSaleMap(eq(List.of(100L)), any()))
+			.willReturn(Map.of(100L, new TimeSaleOrderInfo(1L, 100L, salePrice, remainingQuantity)));
 	}
 }

@@ -16,6 +16,7 @@ import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.common.util.VisitorKeyUtil;
 import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductDetailResponse;
 import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 
@@ -42,13 +43,13 @@ public class CustomerProductController {
 	}
 
 	@GetMapping("/{productId}")
-	public ResponseEntity<ApiResponse<CustomerProductResponse>> findProduct(
+	public ResponseEntity<ApiResponse<CustomerProductDetailResponse>> findProduct(
 		@PathVariable
 		Long productId,
 		@AuthenticationPrincipal
 		AuthUser authUser,
 		HttpServletRequest httpRequest) {
-		CustomerProductResponse response = customerProductService.findProduct(productId);
+		CustomerProductDetailResponse response = customerProductService.findProduct(productId);
 		popularCategoryService.createViewRecord(response.getCategoryId(),
 			VisitorKeyUtil.createVisitorKey(authUser, httpRequest));
 		return ResponseEntity.ok(ApiResponse.ok(response));
