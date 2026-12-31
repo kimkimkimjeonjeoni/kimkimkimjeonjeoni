@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
@@ -32,6 +33,7 @@ import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentIssueService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class SellerClaimService {
 
+	private final PaymentIssueService paymentIssueService;
 	private final ClaimRefundProcessor claimRefundProcessor;
 	private final ClaimRepository claimRepository;
 	private final ClaimItemRepository claimItemRepository;
@@ -124,10 +127,21 @@ public class SellerClaimService {
 		LocalDateTime now = LocalDateTime.now();
 		if (claim.getClaimType() == ClaimType.RETURN) {
 			List<ClaimItem> claimItems = claimItemRepository.findAllByClaimIdInOrderByIdAsc(List.of(claimId));
-			claimRefundProcessor.refund(order, claim, claimItems, now);
+			refundReturnClaim(order, claim, claimItems, now);
 		} else {
 			claim.complete(now);
 		}
 		return claim;
+	}
+
+	// 반품 환불
+	private void refundReturnClaim(Order order, Claim claim, List<ClaimItem> claimItems, LocalDateTime now) {
+		try {
+			claimRefundProcessor.refund(order, claim, claimItems, now);
+		} catch (RefundUnconfirmedException e) {
+			paymentIssueService.recordRefundUnconfirmed(order.getId(), e.getPortonePaymentId(), e.getAmount(),
+				e.getReason(), e.getIdempotencyKey(), null, "PortOne 반품 환불 결과를 확인하지 못함");
+			throw e;
+		}
 	}
 }
