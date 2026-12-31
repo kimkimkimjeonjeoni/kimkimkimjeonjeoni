@@ -14,6 +14,10 @@ public class WebSocketAuthUser implements Principal {
 
 	@Override
 	public String getName() {
+		return getPrincipalName(type, id);
+	}
+
+	public static String getPrincipalName(WebSocketUserType type, Long id) {
 		return type + ":" + id;
 	}
 }

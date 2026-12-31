@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.order.dto.response;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.time.LocalDateTime;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
@@ -16,15 +18,20 @@ import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 class OrderDetailItemResponseTest {
 
 	@Test
-	@DisplayName("주문 접수 상품은 결제된 주문일 때만 취소할 수 있다고 표시한다")
-	void of_cancellable_onlyWhenOrderIsPaid() {
+	@DisplayName("주문 접수 상품은 결제된 주문이고 남은 수량이 있을 때만 취소할 수 있다고 표시한다")
+	void of_cancellable_onlyWhenPaidAndRemaining() {
+		LocalDateTime now = LocalDateTime.now();
 		OrderItem item = BeanUtils.instantiateClass(OrderItem.class);
 		ReflectionTestUtils.setField(item, "status", OrderItemStatus.ORDERED);
+		ReflectionTestUtils.setField(item, "quantity", 1);
 		ReflectionTestUtils.setField(item, "product", BeanUtils.instantiateClass(ProductSnapshot.class));
 
-		assertThat(OrderDetailItemResponse.of(item, order(OrderStatus.PENDING_PAYMENT), false).isCancellable())
+		assertThat(OrderDetailItemResponse.of(item, order(OrderStatus.PENDING_PAYMENT), false, now).isCancellable())
 			.isFalse();
-		assertThat(OrderDetailItemResponse.of(item, order(OrderStatus.PAID), false).isCancellable()).isTrue();
+		assertThat(OrderDetailItemResponse.of(item, order(OrderStatus.PAID), false, now).isCancellable()).isTrue();
+
+		ReflectionTestUtils.setField(item, "refundedQuantity", 1);
+		assertThat(OrderDetailItemResponse.of(item, order(OrderStatus.PAID), false, now).isCancellable()).isFalse();
 	}
 
 	private Order order(OrderStatus status) {

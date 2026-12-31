@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.common.websocket;
+package com.kimkimkimjeonjeoni.common.websocket.session;
 
 import java.io.IOException;
 import java.time.Instant;
@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 웹 소켓 세션 관리
  *
- * <p> 웹 소켓 세션을 따로 보관하여 토큰 만료시 스케줄러로 연결 끊음
+ * <p> 웹 소켓 세션을 따로 보관하여 토큰 만료, 계정 상태 변경 시 연결을 끊음
  * <br> 서버 자원 낭비 및 보안 위험 해결
  */
 @Component
@@ -36,8 +36,8 @@ public class WebSocketSessionManager {
 		sessions.remove(sessionId);
 	}
 
-	// 연결 강제 해제 (인증 실패, 토큰 만료 스케줄링에 사용)
-	private void close(String sessionId) {
+	// 연결 강제 해제 (토큰 만료 스케줄링, 계정 상태 변경 이벤트)
+	public void close(String sessionId, WebSocketCloseStatus status) {
 		WebSocketSession session = sessions.get(sessionId);
 
 		if (session == null || !session.isOpen()) {
@@ -45,15 +45,16 @@ public class WebSocketSessionManager {
 		}
 
 		try {
-			session.close();
+			session.close(status.getStatus());
 		} catch (IOException e) {
 			// 별도 스레드에서 처리되므로 로깅
 			log.warn("웹 소켓 세션 연결 끊기 실패. sessionId={}, cause={}", sessionId, e.getMessage());
 		}
 	}
 
-	public void scheduleClose(String sessionId, Instant closeAt) {
-		expireScheduler.schedule(() -> close(sessionId), closeAt);
+	// 토큰 만료 시각 소켓 종료 스케줄링
+	public void scheduleCloseOnExpiry(String sessionId, Instant expiresAt) {
+		expireScheduler.schedule(() -> close(sessionId, WebSocketCloseStatus.AUTHENTICATION_FAILED), expiresAt);
 	}
 
 	private static ThreadPoolTaskScheduler createCloseScheduler() {

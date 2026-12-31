@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -22,7 +23,15 @@ public class ConversationSummaryResponse {
 	private final LastMessage lastMessage;
 	private final LocalDateTime createdAt; // 관리자가 대기중인 문의 생성 시각 확인
 
-	public static ConversationSummaryResponse of(Conversation conversation, boolean hasUnread) {
+	public static ConversationSummaryResponse forCustomer(Conversation conversation) {
+		return of(conversation, conversation.hasUnread(SenderType.CUSTOMER));
+	}
+
+	public static ConversationSummaryResponse forAdmin(Conversation conversation) {
+		return of(conversation, conversation.hasUnread(SenderType.ADMIN));
+	}
+
+	private static ConversationSummaryResponse of(Conversation conversation, boolean hasUnread) {
 		return new ConversationSummaryResponse(
 			conversation.getId(),
 			conversation.getInquiryType(),

@@ -73,6 +73,9 @@ public class Claim {
 	private String rejectReason;
 
 	@Column(nullable = false)
+	private long refundAmount; // 고객에게 돌려줄 금액 (반품 배송비 차감 후)
+
+	@Column(nullable = false)
 	private long shippingFee;
 
 	private String pickupAddress;
@@ -89,7 +92,7 @@ public class Claim {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
-		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimReasonType claimReasonType, String reason, String pickupAddress, long totalRefundAmount) {
 		this.claimNumber = claimNumber;
 		this.orderId = orderId;
 		this.customerId = customerId;
@@ -100,11 +103,13 @@ public class Claim {
 		this.reason = reason;
 		this.pickupAddress = pickupAddress;
 		validate();
-		this.shippingFee = calculateShippingFee();
+		this.shippingFee = calculateShippingFee(claimType, claimReasonType);
+		this.refundAmount = calculateRefundAmount(claimType, totalRefundAmount, shippingFee);
 	}
 
 	public static Claim create(Long orderId, Long customerId, Long brandId,
-		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress,
+		long totalRefundAmount) {
 		return Claim.builder()
 			.claimNumber(NumberGenUtil.generateClaimNumber())
 			.orderId(orderId)
@@ -114,10 +119,11 @@ public class Claim {
 			.claimReasonType(claimReasonType)
 			.reason(reason)
 			.pickupAddress(pickupAddress)
+			.totalRefundAmount(totalRefundAmount)
 			.build();
 	}
 
-	// 클레임 완료 처리 (
+	// 클레임 완료 처리
 	public void complete(LocalDateTime now) {
 		ClaimStatus required = claimType == ClaimType.CANCEL ? ClaimStatus.REQUESTED : ClaimStatus.INSPECTING;
 		if (status != required) {
@@ -127,14 +133,56 @@ public class Claim {
 		this.completedAt = now;
 	}
 
-	// ================================== Helper =========================================
+	// 셀러의 반품·교환 처리 단계 변경 (취소는 셀러 승인 없이 완료되므로 바꿀 수 없다)
+	public void updateStatusBySeller(ClaimStatus target, String rejectReason) {
+		if (claimType == ClaimType.CANCEL || !status.canTransitionTo(target)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		if (target == ClaimStatus.REJECTED) {
+			if (rejectReason == null || rejectReason.isBlank()) {
+				throw new BusinessException(ClaimErrorCode.REJECT_REASON_REQUIRED);
+			}
+			this.rejectReason = rejectReason;
+		}
+		this.status = target;
+	}
 
-	private long calculateShippingFee() {
+	// 클레임 철회 (셀러가 처리하기 전에만 가능)
+	public void withdraw() {
+		if (!status.canTransitionTo(ClaimStatus.WITHDRAWN)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		this.status = ClaimStatus.WITHDRAWN;
+	}
+
+	// 교환은 판매자 귀책 사유만 가능
+	public static void validateExchangeReason(ClaimType claimType, ClaimReasonType claimReasonType) {
+		if (claimType == ClaimType.EXCHANGE && claimReasonType.isBuyerFault()) {
+			throw new BusinessException(ClaimErrorCode.EXCHANGE_REASON_NOT_ALLOWED);
+		}
+	}
+
+	// 반품 배송비
+	public static long calculateShippingFee(ClaimType claimType, ClaimReasonType claimReasonType) {
 		if (claimType == ClaimType.CANCEL || !claimReasonType.isBuyerFault()) {
 			return 0; // 취소 + 판매자 귀책은 배송비 무료
 		}
 		return RETURN_SHIPPING_FEE;
 	}
+
+	// 환불 금액 = 상품 환불액 (+ 전체 취소면 배송비) - 반품 배송비
+	public static long calculateRefundAmount(ClaimType claimType, long totalRefundAmount, long shippingFee) {
+		if (claimType == ClaimType.EXCHANGE) {
+			return 0;
+		}
+		return Math.max(totalRefundAmount - shippingFee, 0);
+	}
+
+	public boolean isRefundable() {
+		return status != ClaimStatus.REJECTED && status != ClaimStatus.WITHDRAWN;
+	}
+
+	// ================================== Helper =========================================
 
 	private void validate() {
 		if (claimNumber == null || orderId == null || customerId == null || brandId == null
@@ -144,6 +192,8 @@ public class Claim {
 		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.PICKUP_ADDRESS_REQUIRED);
 		}
+
+		validateExchangeReason(claimType, claimReasonType);
 
 		if (claimReasonType.isReasonRequired() && (reason == null || reason.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.CLAIM_REASON_REQUIRED);

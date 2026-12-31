@@ -19,7 +19,9 @@ public enum WebSocketErrorCode implements ErrorCode {
 	STOMP_UNSUPPORTED_REQUEST("WEBSOCKET-002", "지원하지 않는 STOMP 요청입니다.", WebSocketErrorCode.NO_HTTP_STATUS),
 
 	// 이후 AuthErrorCode에서도 같은 에러 코드가 사용되면 해당 위치의 에러코드를 사용합니다.
-	WEBSOCKET_NOT_ACCESS_TOKEN("WEBSOCKET-003", "액세스 토큰이 아닙니다.", WebSocketErrorCode.NO_HTTP_STATUS);
+	WEBSOCKET_NOT_ACCESS_TOKEN("WEBSOCKET-003", "액세스 토큰이 아닙니다.", WebSocketErrorCode.NO_HTTP_STATUS),
+
+	WEBSOCKET_INACTIVE_USER("WEBSOCKET-004", "탈퇴했거나 비활성화된 계정입니다.", WebSocketErrorCode.NO_HTTP_STATUS);
 
 	private static final int NO_HTTP_STATUS = -1;
 

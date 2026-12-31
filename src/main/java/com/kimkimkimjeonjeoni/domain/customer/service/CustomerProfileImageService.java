@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.customer.service;
 
 import org.springframework.stereotype.Service;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.customer.dto.request.CustomerProfileImageUploadUrlRequest;
@@ -46,7 +47,13 @@ public class CustomerProfileImageService {
 		String newUrl = s3ImageClient.confirmUpload("customer/" + authUser.getId(), request.getKey());
 
 		// 2. 프로필 사진 변경 메서드 수행 (트랜잭션)
-		String oldUrl = customerService.updateProfileImageUrl(authUser.getId(), newUrl);
+		String oldUrl;
+		try {
+			oldUrl = customerService.updateProfileImageUrl(authUser.getId(), newUrl);
+		} catch (BusinessException e) {
+			s3ImageClient.remove(newUrl); // db 저장 실패 시 복사본 삭제 처리
+			throw e;
+		}
 
 		// 3. 기존 프로필 사진 url 제거(같은 key 2번 보내면 프로필 사진 삭제되는 것을 방지)
 		if (!newUrl.equals(oldUrl)) {

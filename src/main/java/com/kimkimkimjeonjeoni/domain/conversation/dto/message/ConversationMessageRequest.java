@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.conversation.dto.message;
 
+import static com.kimkimkimjeonjeoni.domain.conversation.dto.ValidationMessage.*;
+
 import com.kimkimkimjeonjeoni.common.websocket.payload.StompRequest;
 
 import jakarta.validation.constraints.NotBlank;
@@ -9,11 +11,11 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
-public class ConversationMessageSendRequest extends StompRequest {
+public class ConversationMessageRequest extends StompRequest {
 
-	@NotBlank(message = "content는 필수입니다.")
+	@NotBlank(message = CONTENT_NOT_BLANK)
 	@Size(
 		max = 1000,
-		message = "content는 1000자 이하여야 합니다.")
+		message = CONTENT_MAX)
 	private String content;
 }

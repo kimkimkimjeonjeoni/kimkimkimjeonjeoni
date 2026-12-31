@@ -18,4 +18,6 @@ public interface AdminRepository extends JpaRepository<Admin, Long> {
 	boolean existsByLoginId(String loginId);
 
 	Page<Admin> findAllByStatus(AdminStatus status, Pageable pageable);
+
+	boolean existsByIdAndStatus(Long id, AdminStatus status);
 }
