@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { customerApi } from '../../api/client'
+import { Banner } from '../../components/Banner'
 import { ProductCard, ProductGrid } from '../../components/ProductCard'
 import { Loaded, Photo, Price } from '../../components/ui'
 import { dateTime, num, won } from '../../lib/format'
@@ -7,57 +8,42 @@ import { useLoad } from '../../lib/hooks'
 
 export default function Home() {
   const latest = useLoad(() => customerApi.get('/customer/products', { size: 12 }), [])
-  const popular = useLoad(() => customerApi.get('/customer/products', { size: 3, sort: 'likeCount,desc' }), [])
+  const popular = useLoad(() => customerApi.get('/customer/products', { size: 4, sort: 'likeCount,desc' }), [])
   const keywords = useLoad(() => customerApi.get('/customer/search/popular-keywords'), [])
-  const categories = useLoad(() => customerApi.get('/customer/categories/popular'), [])
 
   return (
     <>
-      <section className="stall">
-        <div className="wrap stall-in">
-          <div className="stack">
-            <h1>여러 브랜드를 한 장바구니에 담으세요</h1>
-            <p>브랜드가 달라도 한 번에 주문하고, 브랜드 쿠폰과 플랫폼 쿠폰을 함께 써요.</p>
-            <div className="row">
-              <Link className="btn" to="/products">상품 둘러보기</Link>
-              <Link className="btn plain" to="/coupons">쿠폰 받기</Link>
-            </div>
-          </div>
-          <div className="stall-goods">
-            {(popular.data?.content || []).map((p) => <ProductCard key={p.id} product={p} />)}
-          </div>
-        </div>
-      </section>
+      <Banner />
 
       <div className="wrap main stack-l">
-        {(keywords.data?.length > 0 || categories.data?.length > 0) && (
+        {keywords.data?.length > 0 && (
+          <div className="chips">
+            <span className="muted">요즘 많이 찾아요</span>
+            {keywords.data.map((k) => <Link key={k.rank} to={`/products?keyword=${encodeURIComponent(k.keyword)}`}>{k.keyword}</Link>)}
+          </div>
+        )}
+        {popular.data?.content.length > 0 && (
           <section className="stack">
-            {keywords.data?.length > 0 && (
-              <div className="stack">
-                <h2>많이 찾는 검색어</h2>
-                <div className="ranks">
-                  {keywords.data.map((k) => (
-                    <Link key={k.rank} to={`/products?keyword=${encodeURIComponent(k.keyword)}`}><b>{k.rank}</b>{k.keyword}</Link>
-                  ))}
-                </div>
-              </div>
-            )}
-            {categories.data?.length > 0 && (
-              <div className="stack">
-                <h2>많이 보는 카테고리</h2>
-                <div className="ranks">
-                  {categories.data.map((c) => (
-                    <Link key={c.categoryId} to={`/products?categoryId=${c.categoryId}`}><b>{c.rank}</b>{c.name}</Link>
-                  ))}
-                </div>
-              </div>
-            )}
+            <div className="row between">
+              <h2>지금 가장 사랑받는 상품</h2>
+              <Link to="/products">전체 보기</Link>
+            </div>
+            <div className="four">
+              {popular.data.content.map((p, i) => <div key={p.id}><b className="rank">{i + 1}</b><ProductCard product={p} /></div>)}
+            </div>
           </section>
         )}
         <TimeSales />
+        <div className="band">
+          <div>
+            <h2>담기 전에, 쿠폰부터</h2>
+            <p className="muted">브랜드 쿠폰과 플랫폼 쿠폰을 함께 쓸 수 있어요.</p>
+          </div>
+          <Link className="btn" to="/coupons">쿠폰 받기</Link>
+        </div>
         <section className="stack">
           <div className="row between">
-            <h2>새로 들어온 상품</h2>
+            <h2>방금 들어왔어요</h2>
             <Link to="/products">전체 보기</Link>
           </div>
           <Loaded state={latest} empty="아직 판매 중인 상품이 없어요.">{(d) => <ProductGrid products={d.content} />}</Loaded>

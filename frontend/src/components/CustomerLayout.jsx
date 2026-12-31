@@ -24,7 +24,7 @@ export default function CustomerLayout() {
     <>
       <header className="top">
         <div className="wrap top-in">
-          <Link to="/" className="brand">김김김전전이</Link>
+          <Link to="/" className="brand">KJL</Link>
           <form className="search" role="search" onSubmit={search}>
             <input className="input" type="search" maxLength={100} aria-label="상품 검색" placeholder="어떤 상품을 찾으세요?" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             <button className="btn">검색</button>
@@ -56,7 +56,7 @@ export default function CustomerLayout() {
       <main>{pathname === '/' ? <Outlet /> : <div className="wrap main"><Outlet /></div>}</main>
       <footer className="foot">
         <div className="wrap row">
-          <span>김김김전전이</span>
+          <span>KJL</span>
           <Link to="/seller">셀러 센터</Link>
           <Link to="/admin">관리자</Link>
         </div>

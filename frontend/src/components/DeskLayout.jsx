@@ -34,7 +34,7 @@ export default function DeskLayout({ role }) {
     <div className="desk">
       <aside className="side">
         <div className="row between">
-          <Link to="/" className="brand">김김김전전이</Link>
+          <Link to="/" className="brand">KJL</Link>
         </div>
         <p className="small">
           {role === 'seller' ? `셀러 센터, ${session.ownerName}님` : `${ADMIN_ROLE[session.role]}, ${session.name}님`}
