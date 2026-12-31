@@ -5,7 +5,7 @@ import { Btn, Loaded, Pager, Status, Tabs, useAction } from '../../components/ui
 import { couponRule, dateTime, discount, num } from '../../lib/format'
 import { useLoad, useSession } from '../../lib/hooks'
 
-const Coupon = ({ coupon, children }) => (
+export const Coupon = ({ coupon, children }) => (
   <li className="coupon">
     <strong>{discount(coupon)}</strong>
     <h3>{coupon.name || coupon.couponName}</h3>
