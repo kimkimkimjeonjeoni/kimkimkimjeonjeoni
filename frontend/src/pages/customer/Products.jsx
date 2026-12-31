@@ -29,7 +29,17 @@ export default function Products() {
   // 소분류를 골라도 제목과 탭은 맨 위 카테고리 기준으로 유지한다
   const has = (c) => flatCategories([c]).some((x) => String(x.id) === q.categoryId)
   const root = (categories.data || []).find(has)
-  const tabs = [[root?.id ?? '', '전체'], ...(root ? root.children || [] : categories.data || []).map((c) => [c.id, c.name, has(c)])]
+  const tabs = [[root?.id ?? '', '전체', !(root ? root.children || [] : categories.data || []).some(has)], ...(root ? root.children || [] : categories.data || []).map((c) => [c.id, c.name, has(c)])]
+  // 중분류를 고르면 그 아래 소분류를 한 줄 더 보여준다
+  const mid = root?.children?.find(has)
+  const subTabs = mid?.children?.length ? [[mid.id, '전체', String(mid.id) === q.categoryId], ...mid.children.map((c) => [c.id, c.name, has(c)])] : []
+  const catRow = (label, options) => (
+    <nav className="cat-tabs" aria-label={label}>
+      {options.map(([id, name, active]) => (
+        <button key={id} type="button" aria-pressed={active} onClick={() => update({ categoryId: String(id) })}>{name}</button>
+      ))}
+    </nav>
+  )
   const title = q.keyword ? `‘${q.keyword}’ 검색 결과` : root?.name || picked?.name || '전체 상품'
 
   return (
@@ -38,14 +48,8 @@ export default function Products() {
         <h1>{title}</h1>
         {list.data && <strong>{num(list.data.totalElements)}개 상품</strong>}
       </div>
-      {!q.keyword && (
-        <nav className="cat-tabs" aria-label="세부 분류">
-          {tabs.map(([id, name, active], i) => {
-            const on = i === 0 ? !tabs.some((t) => t[2]) : active
-            return <button key={id} type="button" aria-pressed={on} onClick={() => update({ categoryId: String(id) })}>{name}</button>
-          })}
-        </nav>
-      )}
+      {!q.keyword && catRow('세부 분류', tabs)}
+      {!q.keyword && subTabs.length > 0 && catRow('소분류', subTabs)}
       {q.keyword && (
         <form
           key={params.toString()}
