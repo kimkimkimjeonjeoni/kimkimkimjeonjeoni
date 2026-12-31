@@ -92,4 +92,21 @@ public interface CustomerCouponRepository extends JpaRepository<CustomerCoupon, 
 		Long customerId,
 		@Param("orderId")
 		Long orderId);
+
+	// 등급 쿠폰 일괄 지급 (탈퇴, 정지 회원 제외)
+	@Modifying(flushAutomatically = true)
+	@Query(value = """
+		insert into customer_coupons (customer_id, coupon_id, status, issued_at, expires_at)
+		select id, :couponId, 'UNUSED', :issuedAt, :expiresAt from customers
+		where grade = :grade and status = 'ACTIVE' and deleted_at is null
+		""", nativeQuery = true)
+	int issueToGrade(
+		@Param("couponId")
+		Long couponId,
+		@Param("grade")
+		String grade,
+		@Param("issuedAt")
+		LocalDateTime issuedAt,
+		@Param("expiresAt")
+		LocalDateTime expiresAt);
 }
