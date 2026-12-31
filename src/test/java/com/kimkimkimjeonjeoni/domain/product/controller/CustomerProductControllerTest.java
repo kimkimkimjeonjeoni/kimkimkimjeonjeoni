@@ -32,7 +32,7 @@ import com.kimkimkimjeonjeoni.common.security.SecurityErrorResponder;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
 import com.kimkimkimjeonjeoni.domain.category.service.PopularCategoryService;
-import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductResponse;
+import com.kimkimkimjeonjeoni.domain.product.dto.response.CustomerProductDetailResponse;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
@@ -122,9 +122,9 @@ class CustomerProductControllerTest {
 	}
 
 	// 카테고리 id 가 2인 상품
-	private CustomerProductResponse createProductResponse() {
-		return CustomerProductResponse.from(
-			Product.create(1L, 10L, 2L, "반소매 티셔츠", 10_000L, "설명", 5, "thumb.png"));
+	private CustomerProductDetailResponse createProductResponse() {
+		return CustomerProductDetailResponse.from(
+			Product.create(1L, 10L, 2L, "반소매 티셔츠", 10_000L, "설명", 5, "thumb.png"), null);
 	}
 
 	// JwtAuthFilter 가 만드는 것과 같은 형태(AuthUser principal + ROLE_ 권한)로 로그인 상태를 만든다
