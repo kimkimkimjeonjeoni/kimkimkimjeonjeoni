@@ -92,7 +92,7 @@ public class OrderExpirationScheduler {
 		try {
 			return paymentConfirmer.confirm(payment.getPortonePaymentId()).isSuccess();
 		} catch (BusinessException e) {
-			// 자동 취소에 실패한 결제도 승인할 수 없으므로 만료해서 재고와 쿠폰을 돌려줌 (취소 실패는 로그를 보고 직접 확인)
+			// 자동 취소에 실패한 결제도 승인할 수 없으므로 만료해서 재고와 쿠폰을 돌려줌
 			if (e.getErrorCode() == PaymentErrorCode.PAYMENT_NOT_FOUND
 				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CANCEL_FAILED) {
 				return false;

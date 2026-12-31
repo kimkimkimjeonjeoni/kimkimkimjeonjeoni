@@ -124,6 +124,10 @@ th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertic
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.date { white-space: nowrap; font-size: var(--text-s); }
 td .row { flex-wrap: nowrap; }
+td .row.end { justify-content: flex-end; }
+td.nowrap { white-space: nowrap; }
+td.text { min-width: 220px; font-size: var(--text-s); }
+td .sub { display: block; font-size: var(--text-s); color: var(--ink-soft); }
 
 /* 관리 화면 */
 .desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
@@ -135,6 +139,10 @@ td .row { flex-wrap: nowrap; }
 .side .btn.plain { color: var(--paper); border-color: var(--paper); }
 .side .btn.plain:hover { background: #244c45; }
 .desk-main { padding: var(--s6) var(--s5) var(--s7); }
+
+/* 구역 제목: 왼쪽 제목과 설명, 오른쪽 필터 */
+.section-head { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); justify-content: space-between; align-items: flex-end; }
+.section-head > div:first-child { display: grid; gap: var(--s1); }
 
 /* 탭, 페이지 이동 */
 .tabs { display: flex; gap: var(--s1); flex-wrap: wrap; }

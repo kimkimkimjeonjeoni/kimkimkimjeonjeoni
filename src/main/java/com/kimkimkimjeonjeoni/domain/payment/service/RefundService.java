@@ -57,7 +57,7 @@ public class RefundService {
 		PaymentGatewayCancelInfo cancelInfo = paymentIssueService.isOpen(idempotencyKey)
 			? reconcileCancel(payment, cancelledBefore, amount, cancellableAmount, reason, idempotencyKey)
 			: paymentGateway.cancelPayment(payment.getPortonePaymentId(), amount, cancellableAmount, reason,
-				idempotencyKey);
+			idempotencyKey);
 		if (cancelInfo.isFailed()) {
 			throw new BusinessException(PaymentErrorCode.REFUND_FAILED);
 		}
@@ -77,6 +77,11 @@ public class RefundService {
 	private PaymentGatewayCancelInfo reconcileCancel(Payment payment, long cancelledBefore, long amount,
 		long cancellableAmount, String reason, String idempotencyKey) {
 		PaymentGatewayInfo info = paymentGateway.findPayment(payment.getPortonePaymentId());
+
+		// 처리 중인 취소가 있으면 결과가 나올 때까지 기다림
+		if (info.hasPendingCancellation()) {
+			return PaymentGatewayCancelInfo.unknown();
+		}
 
 		// 아직 취소되지 않음 -> 지금 취소
 		if (info.getCancelledAmount() == cancelledBefore) {
@@ -100,7 +105,7 @@ public class RefundService {
 		return PaymentGatewayCancelInfo.unknown();
 	}
 
-	// PortOne 이 취소를 거절함 -> 취소된 금액이 없는 것까지 확인되면 이슈를 닫아 주문을 다시 진행할 수 있게 한다
+	// PortOne 이 취소를 거절함
 	private PaymentGatewayCancelInfo confirmRefused(Payment payment, long cancelledBefore, String idempotencyKey,
 		PaymentGatewayCancelInfo refused) {
 		PaymentGatewayInfo info = paymentGateway.findPayment(payment.getPortonePaymentId());
