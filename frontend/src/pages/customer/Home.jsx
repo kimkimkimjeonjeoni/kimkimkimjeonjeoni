@@ -1,69 +1,91 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { ProductCard, ProductGrid } from '../../components/ProductCard'
-import { Loaded, Photo, Price } from '../../components/ui'
+import { Features, Hero } from '../../components/Banner'
+import { ProductCard } from '../../components/ProductCard'
+import { Loaded, Photo, Price, Tabs } from '../../components/ui'
 import { dateTime, num, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 
 export default function Home() {
-  const latest = useLoad(() => customerApi.get('/customer/products', { size: 12 }), [])
-  const popular = useLoad(() => customerApi.get('/customer/products', { size: 3, sort: 'likeCount,desc' }), [])
-  const keywords = useLoad(() => customerApi.get('/customer/search/popular-keywords'), [])
+  const tree = useLoad(() => customerApi.get('/customer/categories'), [])
+  const brandPage = useLoad(() => customerApi.get('/customer/brands', { size: 100 }), [])
+  const tabs = [['', '전체'], ...(tree.data || []).map((c) => [String(c.id), c.name])]
+  const brands = Object.fromEntries((brandPage.data?.content || []).map((b) => [b.brandId, b.name]))
   const categories = useLoad(() => customerApi.get('/customer/categories/popular'), [])
+  const keywords = useLoad(() => customerApi.get('/customer/search/popular-keywords'), [])
 
   return (
     <>
-      <section className="stall">
-        <div className="wrap stall-in">
-          <div className="stack">
-            <h1>여러 브랜드를 한 장바구니에 담으세요</h1>
-            <p>브랜드가 달라도 한 번에 주문하고, 브랜드 쿠폰과 플랫폼 쿠폰을 함께 써요.</p>
-            <div className="row">
-              <Link className="btn" to="/products">상품 둘러보기</Link>
-              <Link className="btn plain" to="/coupons">쿠폰 받기</Link>
-            </div>
-          </div>
-          <div className="stall-goods">
-            {(popular.data?.content || []).map((p) => <ProductCard key={p.id} product={p} />)}
-          </div>
-        </div>
-      </section>
+      <Hero />
 
-      <div className="wrap main stack-l">
-        {(keywords.data?.length > 0 || categories.data?.length > 0) && (
-          <section className="stack">
-            {keywords.data?.length > 0 && (
-              <div className="stack">
-                <h2>많이 찾는 검색어</h2>
-                <div className="ranks">
-                  {keywords.data.map((k) => (
-                    <Link key={k.rank} to={`/products?keyword=${encodeURIComponent(k.keyword)}`}><b>{k.rank}</b>{k.keyword}</Link>
-                  ))}
-                </div>
-              </div>
-            )}
-            {categories.data?.length > 0 && (
-              <div className="stack">
-                <h2>많이 보는 카테고리</h2>
-                <div className="ranks">
-                  {categories.data.map((c) => (
-                    <Link key={c.categoryId} to={`/products?categoryId=${c.categoryId}`}><b>{c.rank}</b>{c.name}</Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
-        )}
+      <div className="wrap main home">
+        <Ranking tabs={tabs} brands={brands} />
+        <div className="pair">
+          <RankList title="인기 카테고리" items={(categories.data || []).map((c) => [c.rank, c.name, `/products?categoryId=${c.categoryId}`])} />
+          <RankList title="인기 검색어" items={(keywords.data || []).map((k) => [k.rank, k.keyword, `/products?keyword=${encodeURIComponent(k.keyword)}`])} />
+        </div>
         <TimeSales />
-        <section className="stack">
-          <div className="row between">
-            <h2>새로 들어온 상품</h2>
-            <Link to="/products">전체 보기</Link>
+        <div className="band">
+          <div>
+            <h2>올겨울, 더 따뜻한 가격</h2>
+            <p>지금 받을 수 있는 쿠폰을 확인해 보세요.</p>
           </div>
-          <Loaded state={latest} empty="아직 판매 중인 상품이 없어요.">{(d) => <ProductGrid products={d.content} />}</Loaded>
-        </section>
+          <Link to="/coupons">쿠폰 받기</Link>
+        </div>
+        <Features />
+        <NewArrivals tabs={tabs} brands={brands} />
       </div>
     </>
+  )
+}
+
+function RankList({ title, items }) {
+  if (items.length === 0) return null
+  return (
+    <section>
+      <h2>{title}</h2>
+      <ol>
+        {items.slice(0, 5).map(([rank, name, to]) => <li key={rank}><Link to={to}><b>{rank}</b>{name}</Link></li>)}
+      </ol>
+    </section>
+  )
+}
+
+// 상품 클릭 수를 주는 API가 없어서 좋아요 순으로 매긴다
+function Ranking({ tabs, brands }) {
+  const [categoryId, setCategoryId] = useState('')
+  const ranked = useLoad(() => customerApi.get('/customer/products', { categoryId, size: 4, sort: 'likeCount,desc' }), [categoryId])
+  return (
+    <section className="stack showcase">
+      <h2>인기 랭킹</h2>
+      <p className="muted">지금 가장 사랑받는 상품</p>
+      <Tabs options={tabs} value={categoryId} onChange={setCategoryId} />
+      <Loaded state={ranked} empty="아직 판매 중인 상품이 없어요.">
+        {(d) => (
+          <div className="four">
+            {d.content.map((p, i) => <div key={p.id}><b className="no">{String(i + 1).padStart(2, '0')}</b><ProductCard product={p} brand={brands[p.brandId]} /></div>)}
+          </div>
+        )}
+      </Loaded>
+      <Link className="btn plain" style={{ justifySelf: 'center' }} to={`/products?sort=likeCount,desc&categoryId=${categoryId}`}>랭킹 더 보기</Link>
+    </section>
+  )
+}
+
+function NewArrivals({ tabs, brands }) {
+  const [categoryId, setCategoryId] = useState('')
+  const latest = useLoad(() => customerApi.get('/customer/products', { categoryId, size: 8 }), [categoryId])
+  return (
+    <section className="stack showcase">
+      <h2>신상품</h2>
+      <p className="muted">새로 들어온 상품</p>
+      <Tabs options={tabs} value={categoryId} onChange={setCategoryId} />
+      <Loaded state={latest} empty="아직 판매 중인 상품이 없어요.">
+        {(d) => <div className="four">{d.content.map((p) => <ProductCard key={p.id} product={p} brand={brands[p.brandId]} />)}</div>}
+      </Loaded>
+      <Link className="btn plain" style={{ justifySelf: 'center' }} to={categoryId ? `/products?categoryId=${categoryId}` : '/products'}>전체 보기</Link>
+    </section>
   )
 }
 

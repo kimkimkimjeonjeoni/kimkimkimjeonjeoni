@@ -6,7 +6,7 @@ import { Btn } from './ui'
 
 const MANAGE = ['SUPER', 'OPERATOR']
 const MENU = {
-  seller: [['orders', '주문 내역'], ['products', '내 상품'], ['brand', '브랜드'], ['coupons', '쿠폰']],
+  seller: [['orders', '주문 내역'], ['products', '내 상품'], ['brand', '브랜드'], ['coupons', '쿠폰'], ['sales', '매출'], ['me', '내 정보']],
   admin: [
     ['sellers', '셀러 심사', MANAGE],
     ['products', '상품 심사', MANAGE],
@@ -34,7 +34,7 @@ export default function DeskLayout({ role }) {
     <div className="desk">
       <aside className="side">
         <div className="row between">
-          <Link to="/" className="brand">김김김전전이</Link>
+          <Link to="/" className="brand">KJL</Link>
         </div>
         <p className="small">
           {role === 'seller' ? `셀러 센터, ${session.ownerName}님` : `${ADMIN_ROLE[session.role]}, ${session.name}님`}

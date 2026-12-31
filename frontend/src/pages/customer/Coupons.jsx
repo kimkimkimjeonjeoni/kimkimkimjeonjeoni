@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { customerApi } from '../../api/client'
 import { Btn, Loaded, Pager, Status, Tabs, useAction } from '../../components/ui'
-import { couponRule, dateTime, discount, num } from '../../lib/format'
+import { couponRule, dateTime, discount, GRADE, num, won } from '../../lib/format'
 import { useLoad, useSession } from '../../lib/hooks'
 
-const Coupon = ({ coupon, children }) => (
+export const Coupon = ({ coupon, children }) => (
   <li className="coupon">
     <strong>{discount(coupon)}</strong>
     <h3>{coupon.name || coupon.couponName}</h3>
@@ -50,7 +50,24 @@ export function CouponEvents() {
           </>
         )}
       </Loaded>
+      <GradeBenefits />
     </div>
+  )
+}
+
+function GradeBenefits() {
+  const grades = useLoad(() => customerApi.get('/customer/grades'), [])
+  if (!grades.data?.length) return null
+  return (
+    <section className="panel stack">
+      <h2>등급 혜택</h2>
+      <p className="small muted">매월 1일에 등급별 쿠폰을 드려요.</p>
+      <dl className="facts">
+        {grades.data.map((g) => (
+          <div key={g.gradeId} style={{ display: 'contents' }}><dt>{GRADE[g.name]}</dt><dd>누적 {won(g.minAmount)}부터, {g.couponName}</dd></div>
+        ))}
+      </dl>
+    </section>
   )
 }
 
