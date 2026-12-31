@@ -17,7 +17,6 @@ import { OrderDetail, Orders } from './pages/customer/Orders'
 import { ClaimDetail, ClaimRequest, Claims } from './pages/customer/Claims'
 import { CouponEvents, MyCoupons } from './pages/customer/Coupons'
 import { MyLayout, MyProfile, MyReviews } from './pages/customer/My'
-import { CustomerChat, NewInquiry } from './pages/customer/Inquiry'
 import { SellerBrand, SellerCoupons, SellerProducts } from './pages/seller/Seller'
 import { SellerOrders } from './pages/seller/Orders'
 import { SellerClaims } from './pages/seller/Claims'
@@ -77,8 +76,6 @@ export default function App() {
           <Route path="claims/:id" element={<ClaimDetail />} />
           <Route path="coupons" element={<MyCoupons />} />
           <Route path="reviews" element={<MyReviews />} />
-          <Route path="inquiry" element={<NewInquiry />} />
-          <Route path="inquiry/:id" element={<CustomerChat />} />
         </Route>
         <Route path="*" element={<Empty action={<Link className="btn" to="/">첫 화면으로 가기</Link>}>없는 페이지예요.</Empty>} />
       </Route>

@@ -221,3 +221,11 @@ dialog::backdrop { background: rgb(23 58 52 / 0.55); }
 
 .inquiry-row { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; gap: var(--s3); align-items: center; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; width: 100%; }
 .inquiry-preview { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 문의 위젯 */
+.widget-fab { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 40; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--ink); color: var(--paper); font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgb(23 58 52 / 0.3); }
+.widget-fab .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--alert); color: var(--paper); font-size: 0.75rem; line-height: 20px; }
+.widget { position: fixed; right: var(--s5); bottom: calc(var(--s5) + 68px); z-index: 40; width: min(380px, calc(100% - 32px)); height: min(600px, calc(100dvh - 120px)); display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--paper); border: 1px solid var(--line); border-radius: var(--round-panel); box-shadow: 0 8px 24px rgb(23 58 52 / 0.2); overflow: hidden; }
+.widget-head { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.widget-head h2 { margin-right: auto; font-size: var(--text-l); }
+.widget-body { overflow-y: auto; padding: var(--s4); }
+.widget .chat { height: min(440px, calc(100dvh - 280px)); }

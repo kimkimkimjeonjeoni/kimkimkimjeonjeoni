@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { customerApi, logout } from '../api/client'
 import { useLoad, useSession } from '../lib/hooks'
+import InquiryWidget from './InquiryWidget'
 
 export default function CustomerLayout() {
   const session = useSession('customer')
@@ -60,6 +61,7 @@ export default function CustomerLayout() {
           <Link to="/admin">관리자</Link>
         </div>
       </footer>
+      {session && <InquiryWidget />}
     </>
   )
 }

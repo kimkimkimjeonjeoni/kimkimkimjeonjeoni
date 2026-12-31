@@ -136,7 +136,7 @@ export function OrderDetail() {
             </div>
           </section>
           <div className="row">
-            <Link to={`/my/inquiry?orderId=${id}`}>이 주문 문의하기</Link>
+            <Link to={`?inquiry=new&orderId=${id}`}>이 주문 문의하기</Link>
             <Link to="/my/claims">취소/반품 내역 보기</Link>
           </div>
           {confirming && (
