@@ -23,7 +23,8 @@ public enum PaymentErrorCode implements ErrorCode {
 	INVALID_WEBHOOK("PAYMENT-013", "웹훅 서명 또는 본문이 올바르지 않습니다.", 400),
 	WEBHOOK_PROCESSING_FAILED("PAYMENT-014", "웹훅 처리에 실패했습니다.", 500),
 	INVALID_REFUND("PAYMENT-015", "환불 정보가 올바르지 않습니다.", 400),
-	REFUND_FAILED("PAYMENT-016", "환불을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+	REFUND_FAILED("PAYMENT-016", "환불을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.", 502),
+	REFUND_CHECKING("PAYMENT-017", "환불 결과를 확인하고 있는 주문입니다. 확인이 끝난 뒤 다시 시도해 주세요.", 409);
 
 	private final String code;
 	private final String message;
