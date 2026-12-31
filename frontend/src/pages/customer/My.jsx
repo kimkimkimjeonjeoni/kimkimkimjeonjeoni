@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { customerApi, setSession } from '../../api/client'
 import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, useAction, useToast } from '../../components/ui'
 import { newPassword } from '../../lib/fields'
@@ -84,6 +84,7 @@ export function MyProfile() {
             <section className="panel stack">
               <h2>{GRADE[grade.grade]} 등급</h2>
               <p>지금까지 {won(grade.totalPurchaseAmount)}을 구매했어요.</p>
+              <p className="small muted">매월 1일에 등급별 쿠폰을 드려요. 그달 말까지 쓸 수 있고 다른 쿠폰과 함께 쓸 수 없어요. <Link to="/my/coupons">내 쿠폰 보기</Link></p>
               {grade.nextGrade && <p>{won(grade.amountToNextGrade)} 더 구매하면 {GRADE[grade.nextGrade]} 등급이 돼요.</p>}
               <dl className="facts">
                 {grade.grades.map((g) => (

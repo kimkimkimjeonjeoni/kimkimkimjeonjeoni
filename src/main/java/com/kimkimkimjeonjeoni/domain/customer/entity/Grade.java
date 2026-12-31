@@ -41,7 +41,7 @@ public class Grade {
 	@Column(nullable = false, length = 50)
 	private String couponName; // 쿠폰 이름
 
-	private Long couponPolicyId; // 매달 지급할 쿠폰 정책, 정책이 정해지기 전까지 null
+	private Long couponPolicyId; // 마지막으로 지급한 쿠폰 id
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Grade(GradeName name, long minAmount, String couponName) {
@@ -56,5 +56,9 @@ public class Grade {
 			.minAmount(minAmount)
 			.couponName(couponName)
 			.build();
+	}
+
+	public void assignCoupon(Long couponId) {
+		this.couponPolicyId = couponId;
 	}
 }
