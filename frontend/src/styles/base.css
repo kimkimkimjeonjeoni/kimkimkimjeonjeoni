@@ -213,3 +213,6 @@ dialog::backdrop { background: rgb(23 58 52 / 0.55); }
 /* 클레임: 유형 표시(검은 바탕), 상품 선택 체크박스 */
 .status.claim-type { background: var(--ink); color: var(--paper); }
 .claim-check { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
+
+.inquiry-row { display: grid; grid-template-columns: 10px minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; gap: var(--s3); align-items: center; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; width: 100%; }
+.inquiry-preview { display: block; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
