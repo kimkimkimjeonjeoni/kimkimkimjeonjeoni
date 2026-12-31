@@ -21,6 +21,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -32,7 +33,8 @@ import lombok.NoArgsConstructor;
 	@Index(name = "idx_clm_order_id", columnList = "order_id"),
 	@Index(name = "idx_clm_customer_created", columnList = "customer_id, created_at"),
 	@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
-})
+}, uniqueConstraints = @UniqueConstraint(
+	name = "uk_clm_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
 
@@ -80,6 +82,12 @@ public class Claim {
 
 	private String pickupAddress;
 
+	@Column(name = "idempotency_key", updatable = false, length = 36)
+	private String idempotencyKey;
+
+	@Column(name = "request_hash", updatable = false, length = 64)
+	private String requestHash;
+
 	private LocalDateTime completedAt;
 
 	@CreationTimestamp
@@ -92,7 +100,8 @@ public class Claim {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
-		ClaimReasonType claimReasonType, String reason, String pickupAddress, long totalRefundAmount) {
+		ClaimReasonType claimReasonType, String reason, String pickupAddress, long totalRefundAmount,
+		String idempotencyKey, String requestHash) {
 		this.claimNumber = claimNumber;
 		this.orderId = orderId;
 		this.customerId = customerId;
@@ -102,6 +111,8 @@ public class Claim {
 		this.claimReasonType = claimReasonType;
 		this.reason = reason;
 		this.pickupAddress = pickupAddress;
+		this.idempotencyKey = idempotencyKey;
+		this.requestHash = requestHash;
 		validate();
 		this.shippingFee = calculateShippingFee(claimType, claimReasonType);
 		this.refundAmount = calculateRefundAmount(claimType, totalRefundAmount, shippingFee);
@@ -109,7 +120,7 @@ public class Claim {
 
 	public static Claim create(Long orderId, Long customerId, Long brandId,
 		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress,
-		long totalRefundAmount) {
+		long totalRefundAmount, String idempotencyKey, String requestHash) {
 		return Claim.builder()
 			.claimNumber(NumberGenUtil.generateClaimNumber())
 			.orderId(orderId)
@@ -120,7 +131,14 @@ public class Claim {
 			.reason(reason)
 			.pickupAddress(pickupAddress)
 			.totalRefundAmount(totalRefundAmount)
+			.idempotencyKey(idempotencyKey)
+			.requestHash(requestHash)
 			.build();
+	}
+
+	// 같은 내용의 요청으로 만든 클레임인지
+	public boolean isCreatedBy(String requestHash) {
+		return requestHash.equals(this.requestHash);
 	}
 
 	// 클레임 완료 처리
@@ -186,7 +204,7 @@ public class Claim {
 
 	private void validate() {
 		if (claimNumber == null || orderId == null || customerId == null || brandId == null
-			|| claimType == null || claimReasonType == null) {
+			|| claimType == null || claimReasonType == null || idempotencyKey == null || requestHash == null) {
 			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM);
 		}
 		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {

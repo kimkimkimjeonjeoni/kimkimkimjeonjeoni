@@ -22,7 +22,8 @@ public enum ClaimErrorCode implements ErrorCode {
 	MULTIPLE_BRANDS_NOT_ALLOWED("CLAIM-011", "한 번에 한 브랜드의 상품만 요청할 수 있습니다.", 400),
 	CLAIM_NOT_FOUND("CLAIM-012", "클레임을 찾을 수 없습니다.", 404),
 	REJECT_REASON_REQUIRED("CLAIM-013", "거절 사유를 입력해주세요.", 400),
-	EXCHANGE_REASON_NOT_ALLOWED("CLAIM-014", "교환은 상품 불량 또는 오배송인 경우에만 요청할 수 있습니다.", 400);
+	EXCHANGE_REASON_NOT_ALLOWED("CLAIM-014", "교환은 상품 불량 또는 오배송인 경우에만 요청할 수 있습니다.", 400),
+	IDEMPOTENCY_KEY_REUSED("CLAIM-015", "이미 다른 요청에 사용한 멱등성 키입니다. 새로운 키로 다시 요청해주세요.", 409);
 
 	private final String code;
 	private final String message;

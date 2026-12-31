@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
 import { Btn, Confirm, Empty, Loaded, Pager, Photo, Tabs, useToast } from '../../components/ui'
@@ -43,6 +43,7 @@ function ClaimForm({ orderId, order, cancel, firstItemId }) {
   const [estimate, setEstimate] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const attempt = useRef({}) // 같은 내용으로 다시 누르면 같은 키를 써서 중복 취소 · 환불을 막는다
 
   const items = Object.entries(picked).map(([orderItemId, quantity]) => ({ orderItemId: Number(orderItemId), quantity }))
   // 클레임 하나는 한 브랜드의 상품만 담는다 (브랜드 셀러가 각자 처리)
@@ -85,14 +86,17 @@ function ClaimForm({ orderId, order, cancel, firstItemId }) {
     setBusy(true)
     setError(null)
     try {
-      const claim = await customerApi.post('/customer/claims', {
+      const body = {
         orderId,
         claimType: type,
         claimReasonType: reasonType,
         reason: reason.trim() || null,
         pickupAddress: type === 'CANCEL' ? null : pickupAddress.trim(),
         items,
-      })
+      }
+      const content = JSON.stringify(body)
+      if (attempt.current.content !== content) attempt.current = { content, id: crypto.randomUUID() }
+      const claim = await customerApi.post('/customer/claims', body, { 'Idempotency-Key': attempt.current.id })
       toast(type === 'CANCEL' ? '주문을 취소했어요.' : `${CLAIM_TYPE[type]}을 요청했어요.`)
       navigate(`/my/claims/${claim.claimId}`, { replace: true })
     } catch (err) {

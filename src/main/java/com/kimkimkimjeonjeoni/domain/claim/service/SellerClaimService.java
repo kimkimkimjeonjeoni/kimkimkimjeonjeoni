@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.claim.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -7,12 +8,14 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
+import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.SellerClaimSearchRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.SellerClaimStatusUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimDetailResponse;
@@ -21,8 +24,11 @@ import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimListResponse;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.SellerClaimStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.claim.entity.Claim;
 import com.kimkimkimjeonjeoni.domain.claim.entity.ClaimItem;
+import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
+import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimType;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimItemRepository;
 import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimRepository;
+import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
@@ -34,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class SellerClaimService {
 
+	private final ClaimRefundProcessor claimRefundProcessor;
 	private final ClaimRepository claimRepository;
 	private final ClaimItemRepository claimItemRepository;
 	private final OrderItemRepository orderItemRepository;
@@ -66,10 +73,15 @@ public class SellerClaimService {
 	}
 
 	// 셀러 클레임 상태 변경 (승인, 수거, 검수, 거절)
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public SellerClaimStatusUpdateResponse updateClaimStatus(Long sellerId, Long claimId,
 		SellerClaimStatusUpdateRequest request) {
 		Long brandId = brandService.findBrandId(sellerId);
+
+		if (request.getStatus() == ClaimStatus.COMPLETED) {
+			return SellerClaimStatusUpdateResponse.from(completeClaim(brandId, claimId));
+		}
+
 		Claim claim = claimRepository.findByIdAndBrandIdForUpdate(claimId, brandId)
 			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
 
@@ -94,5 +106,28 @@ public class SellerClaimService {
 				Collectors.mapping(
 					claimItem -> SellerClaimItemResponse.of(claimItem, orderItemById.get(claimItem.getOrderItemId())),
 					Collectors.toList())));
+	}
+
+	// 검수 완료 (반품은 환불까지, 교환은 완료만)
+	private Claim completeClaim(Long brandId, Long claimId) {
+		Long orderId = claimRepository.findOrderIdByIdAndBrandId(claimId, brandId)
+			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+		Order order = orderService.findOrderForUpdate(orderId);
+		Claim claim = claimRepository.findByIdAndBrandIdForUpdate(claimId, brandId)
+			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+
+		// 취소는 셀러가 처리하지 않는다
+		if (claim.getClaimType() == ClaimType.CANCEL) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+
+		LocalDateTime now = LocalDateTime.now();
+		if (claim.getClaimType() == ClaimType.RETURN) {
+			List<ClaimItem> claimItems = claimItemRepository.findAllByClaimIdInOrderByIdAsc(List.of(claimId));
+			claimRefundProcessor.refund(order, claim, claimItems, now);
+		} else {
+			claim.complete(now);
+		}
+		return claim;
 	}
 }

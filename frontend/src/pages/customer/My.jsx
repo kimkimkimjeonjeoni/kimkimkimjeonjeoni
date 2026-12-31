@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { customerApi, setSession } from '../../api/client'
-import { Btn, Confirm, Form, Loaded, Modal, Pager, useToast } from '../../components/ui'
+import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, useAction, useToast } from '../../components/ui'
 import { newPassword } from '../../lib/fields'
-import { date, GRADE, won } from '../../lib/format'
+import { date, GRADE, statusOf, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 import { ratingField, reviewField } from './Orders'
 import { Stars } from './ProductDetail'
@@ -26,6 +26,38 @@ const EDIT = {
   nickname: ['닉네임 바꾸기', [{ name: 'nickname', label: '새 닉네임', required: true, pattern: '[가-힣a-zA-Z]{1,8}', title: '한글과 영문 8자 이하', hint: '한글과 영문 8자 이하' }]],
   address: ['배송지 바꾸기', [{ name: 'address', label: '새 배송지', required: true, maxLength: 255 }]],
   password: ['비밀번호 바꾸기', [{ name: 'currentPassword', label: '현재 비밀번호', type: 'password', required: true }, newPassword('newPassword', '새 비밀번호')]],
+}
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const PHOTO_MAX_SIZE = 10 * 1024 * 1024
+
+// 업로드 URL 발급 → S3에 직접 업로드 → 확정
+async function uploadProfileImage(file) {
+  // 화면 안내용 검사. 실제 제한은 서버와 S3가 한다
+  if (!PHOTO_TYPES.includes(file.type)) throw new Error('jpg, png, webp 사진만 올릴 수 있어요.')
+  if (file.size === 0 || file.size > PHOTO_MAX_SIZE) throw new Error('10MB 이하 사진만 올릴 수 있어요.')
+  const { uploadUrl, key } = await customerApi.post('/customer/me/profile-image/upload-url', { contentType: file.type, contentLength: file.size })
+  // S3로 바로 보내므로 customerApi를 쓰지 않는다. 두 헤더는 서버가 서명한 값과 같아야 한다
+  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type, 'If-None-Match': '*' }, body: file }).catch(() => null)
+  if (!res?.ok) throw new Error('사진을 올리지 못했어요. 다시 시도해 주세요.')
+  await customerApi.patch('/customer/me/profile-image', { key })
+}
+
+function ProfileImage({ src, name, onChange }) {
+  const input = useRef()
+  const [run, busy] = useAction()
+  const pick = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = '' // 실패한 뒤 같은 파일을 다시 고를 수 있게 비운다
+    if (file && (await run(() => uploadProfileImage(file), '프로필 사진을 바꿨어요.'))) onChange()
+  }
+  return (
+    <div className="row">
+      <Photo thumb src={src} name={name} />
+      <Btn kind="plain mini" disabled={busy} onClick={() => input.current.click()}>{busy ? '올리는 중이에요' : '사진 바꾸기'}</Btn>
+      <input ref={input} type="file" accept={PHOTO_TYPES.join(',')} onChange={pick} hidden />
+    </div>
+  )
 }
 
 export function MyProfile() {
@@ -61,7 +93,16 @@ export function MyProfile() {
             </section>
             <section className="panel stack">
               <h2>계정</h2>
-              <p>아이디 {profile.loginId}</p>
+              <ProfileImage src={profile.profileImageUrl} name={profile.nickname} onChange={me.reload} />
+              <dl className="facts">
+                <dt>아이디</dt><dd>{profile.loginId}</dd>
+                <dt>닉네임</dt><dd>{profile.nickname}</dd>
+                <dt>이메일</dt><dd>{profile.email}</dd>
+                <dt>전화번호</dt><dd>{profile.phone}</dd>
+                <dt>배송지</dt><dd>{profile.address || '없음'}</dd>
+                <dt>가입일</dt><dd>{date(profile.createdAt)}</dd>
+                <dt>상태</dt><dd>{statusOf(profile.status)[0]}</dd>
+              </dl>
               <div className="row">
                 {Object.entries(EDIT).map(([k, [title]]) => <Btn key={k} kind="plain" onClick={() => setOpen(k)}>{title}</Btn>)}
               </div>
