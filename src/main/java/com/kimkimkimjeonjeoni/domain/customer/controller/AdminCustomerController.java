@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.admin.controller;
+package com.kimkimkimjeonjeoni.domain.customer.controller;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -12,12 +12,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
-import com.kimkimkimjeonjeoni.domain.admin.dto.request.AdminCustomerStatusUpdateRequest;
-import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerGetResponse;
-import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerListGetResponse;
-import com.kimkimkimjeonjeoni.domain.admin.dto.response.AdminCustomerStatusUpdateResponse;
-import com.kimkimkimjeonjeoni.domain.admin.service.AdminService;
+import com.kimkimkimjeonjeoni.domain.customer.dto.request.AdminCustomerStatusUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.AdminCustomerGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.AdminCustomerListGetResponse;
+import com.kimkimkimjeonjeoni.domain.customer.dto.response.AdminCustomerStatusUpdateResponse;
 import com.kimkimkimjeonjeoni.domain.customer.enums.GradeName;
+import com.kimkimkimjeonjeoni.domain.customer.service.AdminCustomerService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -30,7 +30,7 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/admin/customers")
 public class AdminCustomerController {
 
-	private final AdminService adminService;
+	private final AdminCustomerService adminCustomerService;
 
 	private static final int MAX_PAGE = 10000;
 
@@ -39,7 +39,7 @@ public class AdminCustomerController {
 	public ResponseEntity<ApiResponse<AdminCustomerGetResponse>> findCustomer(
 		@PathVariable
 		Long customerId) {
-		AdminCustomerGetResponse response = adminService.findCustomer(customerId);
+		AdminCustomerGetResponse response = adminCustomerService.findCustomer(customerId);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
@@ -57,8 +57,8 @@ public class AdminCustomerController {
 		@Min(0)
 		@Max(MAX_PAGE)
 		int page) {
-		PageResponse<AdminCustomerListGetResponse> response = adminService.findCustomerList(keyword, grade, direction,
-			page);
+		PageResponse<AdminCustomerListGetResponse> response = adminCustomerService.findCustomerList(keyword, grade,
+			direction, page);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
@@ -71,7 +71,7 @@ public class AdminCustomerController {
 		@Valid
 		@RequestBody
 		AdminCustomerStatusUpdateRequest request) {
-		AdminCustomerStatusUpdateResponse response = adminService.updateCustomerStatus(customerId, request);
+		AdminCustomerStatusUpdateResponse response = adminCustomerService.updateCustomerStatus(customerId, request);
 
 		return ResponseEntity.ok(ApiResponse.ok(response));
 	}
