@@ -17,9 +17,12 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.WebSocketErrorCode;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
-import com.kimkimkimjeonjeoni.common.websocket.WebSocketSessionManager;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketUserType;
+import com.kimkimkimjeonjeoni.common.websocket.session.WebSocketSessionManager;
+import com.kimkimkimjeonjeoni.domain.admin.enums.AdminStatus;
+import com.kimkimkimjeonjeoni.domain.admin.repository.AdminRepository;
+import com.kimkimkimjeonjeoni.domain.customer.repository.CustomerRepository;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -43,6 +46,8 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 
 	private final JwtUtil jwtUtil;
 	private final WebSocketSessionManager sessionManager;
+	private final AdminRepository adminRepository;
+	private final CustomerRepository customerRepository;
 
 	// 연결 끊기 전 에러 프레임을 내보내기 위한 딜레이
 	private static final Duration AUTH_FAILURE_CLOSE_DELAY = Duration.ofSeconds(3);
@@ -96,10 +101,34 @@ public class StompAuthInterceptor implements ChannelInterceptor {
 			throw new BusinessException(WebSocketErrorCode.WEBSOCKET_NOT_ACCESS_TOKEN);
 		}
 
-		accessor.setUser(getAuthUser(claims));
+		WebSocketAuthUser authUser = getAuthUser(claims); // 웹 소켓 사용자 유형 검사 후 변환
+
+		validateActiveUser(authUser);
+		accessor.setUser(authUser);
 
 		// 토큰 만료시각에 맞춰 세션 닫는 시간도 설정
-		sessionManager.scheduleClose(accessor.getSessionId(), claims.getExpiration().toInstant());
+		sessionManager.scheduleCloseOnExpiry(accessor.getSessionId(), claims.getExpiration().toInstant());
+	}
+
+	/**
+	 * 계정 상태 확인
+	 *
+	 * <p> STOMP는 세션 기반이라 즉시 종료가 가능하므로 JWT 발급 이후 변경될 수 있는 계정 상태도 확인하여 종료
+	 * <br> CONNECT 시 : 상태(탈퇴, 비활성화 등) 변경 계정 연결 거부 (연결당 DB 조회 한 번이라 비용 적음)
+	 * <br> CONNECT 이후 : 상태 변경 시 이벤트 기반 또는 토큰 만료 시각에 종료
+	 *
+	 * <p> 우선 모든 관리자가 상담이 가능하다고 가정. 이후 권한별 인가 구현 예정
+	 */
+	private void validateActiveUser(WebSocketAuthUser authUser) {
+		boolean isActive = switch (authUser.getType()) {
+			case ADMIN -> adminRepository.existsByIdAndStatus(authUser.getId(), AdminStatus.ACTIVE);
+			case CUSTOMER -> customerRepository.existsByIdAndDeletedAtIsNull(authUser.getId());
+			// 웹 소켓 사용자 유형 추가 시 컴파일 에러로 규칙 강제
+		};
+
+		if (!isActive) {
+			throw new BusinessException(WebSocketErrorCode.WEBSOCKET_INACTIVE_USER);
+		}
 	}
 
 	private WebSocketAuthUser getAuthUser(Claims claims) {

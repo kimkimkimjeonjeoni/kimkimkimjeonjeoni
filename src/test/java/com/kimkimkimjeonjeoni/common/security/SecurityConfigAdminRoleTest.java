@@ -47,8 +47,8 @@ class SecurityConfigAdminRoleTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = {"/admin/products", "/admin/categories", "/admin/coupons", "/admin/coupon-events",
-		"/admin/time-sales"})
-	@DisplayName("CS 관리자는 상품, 카테고리, 쿠폰, 이벤트, 타임세일 관리자 API에 접근할 수 없다 (403)")
+		"/admin/time-sales", "/admin/payment-issues"})
+	@DisplayName("CS 관리자는 상품, 카테고리, 쿠폰, 이벤트, 타임세일, 결제 이슈 관리자 API에 접근할 수 없다 (403)")
 	void adminApi_byCsAdmin_returns403(String url) throws Exception {
 		AuthUser authUser = new AuthUser(1L, UserRole.ADMIN, AdminRole.CS);
 		UsernamePasswordAuthenticationToken csAdmin = new UsernamePasswordAuthenticationToken(authUser, null,

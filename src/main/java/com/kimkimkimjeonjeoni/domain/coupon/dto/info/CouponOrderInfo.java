@@ -53,4 +53,20 @@ public class CouponOrderInfo {
 			throw new BusinessException(CouponErrorCode.COUPON_NOT_APPLICABLE);
 		}
 	}
+
+	public String getCouponName() {
+		return customerCoupon.getCoupon().getName();
+	}
+
+	public boolean isPlatformCoupon() {
+		return customerCoupon.getCoupon().isPlatformCoupon();
+	}
+
+	public boolean isSellerCouponOf(Long brandId) {
+		return customerCoupon.getCoupon().isSellerCouponOf(brandId);
+	}
+
+	public boolean isMinOrderAmountMet(long amount) {
+		return customerCoupon.getCoupon().isMinOrderAmountMet(amount);
+	}
 }

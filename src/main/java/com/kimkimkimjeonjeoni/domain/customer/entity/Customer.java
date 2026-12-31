@@ -125,4 +125,12 @@ public class Customer {
 	public void updateAddress(String newAddress) {
 		this.address = newAddress;
 	}
+
+	public void addPurchaseAmount(long amount) {
+		this.totalPurchaseAmount += amount;
+	}
+
+	public void updateProfileImageUrl(String newUrl) {
+		this.profileImageUrl = newUrl;
+	}
 }

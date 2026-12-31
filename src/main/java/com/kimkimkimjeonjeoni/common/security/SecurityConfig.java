@@ -32,7 +32,7 @@ public class SecurityConfig {
 	// 만료된 토큰이 헤더에 남아 있어도 다시 로그인, 회원가입 할 수 있도록 필터에서 제외한다.
 	public static final String[] AUTH_WHITELIST = {
 		"/seller/auth/signup", "/seller/auth/password/verify", "/seller/auth/login", "/seller/auth/reissue",
-		"/seller/auth/logout",
+		"/seller/auth/logout", "/seller/auth/logout", "/seller/auth/password",
 		"/customer/auth/signup", "/customer/auth/login", "/customer/auth/reissue", "/customer/auth/logout",
 		"/admin/auth/login", "/admin/auth/reissue", "/admin/auth/logout",
 		"/ws/**", "/error"
@@ -42,7 +42,7 @@ public class SecurityConfig {
 		"/customer/v1/products/search", "/customer/v2/products/search",
 		"/customer/search/popular-keywords", "/customer/products", "/customer/products/*",
 		"/customer/products/*/reviews",
-		"/time-sales/current", "/coupon-events",
+		"/time-sales/current", "/coupon-events", "/brands/*/coupons",
 		// 카테고리 트리는 비로그인·고객·셀러(상품 등록)·관리자 모두 필요하다
 		"/customer/categories", "/customer/brands", "/customer/brands/*",
 		// 등급 정책 목록
@@ -89,6 +89,8 @@ public class SecurityConfig {
 				// 검색, 상품, 카테고리, 브랜드, 리뷰, 등급 정책 조회는 비로그인도 가능 (GET만 허용)
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_URLS)
 				.permitAll()
+				.requestMatchers(HttpMethod.POST, "/webhooks/portone")
+				.permitAll()
 				.requestMatchers("/seller/**").hasRole("SELLER")
 				// 관리자 세부 역할 (구체적인 규칙을 /admin/** 보다 먼저 적는다)
 				.requestMatchers("/admin/logs/**", "/admin/accounts/**").hasRole("SUPER")
@@ -96,7 +98,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.PATCH, "/admin/customers/*/status")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
-					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**")
+					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**",
+					"/admin/webhook-events/**", "/admin/payment-issues/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

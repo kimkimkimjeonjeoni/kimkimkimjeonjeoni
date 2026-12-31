@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.brand.service.BrandService;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
@@ -23,6 +24,7 @@ import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.order.service.SellerOrderService;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentIssueService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,6 +37,7 @@ public class SellerOrderFacade {
 	private final BrandService brandService;
 	private final SellerOrderService sellerOrderService;
 	private final OrderService orderService;
+	private final PaymentIssueService paymentIssueService;
 
 	// 기능 : 셀러 주문 상품 목록 페이지 조회
 	public PageResponse<SellerOrderItemListResponse> findOrderItemList(Long sellerId,
@@ -75,10 +78,15 @@ public class SellerOrderFacade {
 			throw new BusinessException(OrderErrorCode.ORDER_ITEM_HAS_ACTIVE_CLAIM);
 		}
 
-		// 4. 주문 상품 조회
+		// 4. 환불 결과를 확인 중인 주문은 배송을 진행하지 않음
+		if (paymentIssueService.hasUnconfirmedRefund(orderId)) {
+			throw new BusinessException(PaymentErrorCode.REFUND_CHECKING);
+		}
+
+		// 5. 주문 상품 조회
 		OrderItem orderItem = orderService.findOrderItem(orderId, orderItemId);
 
-		// 5. 상태 변경
+		// 6. 상태 변경
 		orderItem.updateShippingStatus(request.getStatus(), LocalDateTime.now());
 
 		return SellerOrderItemStatusUpdateResponse.from(orderItem);

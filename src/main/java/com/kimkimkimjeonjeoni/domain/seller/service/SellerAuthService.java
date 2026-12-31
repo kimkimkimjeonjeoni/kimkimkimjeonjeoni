@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.seller.service;
 
+import java.util.UUID;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,18 +10,24 @@ import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptPolicy;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLoginRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerLogoutRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerPasswordVerifyRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerReissueRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.request.SellerSignupRequest;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerLoginResponse;
+import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerPasswordVerifyResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerReissueResponse;
 import com.kimkimkimjeonjeoni.domain.seller.dto.response.SellerSignupResponse;
 import com.kimkimkimjeonjeoni.domain.seller.entity.Seller;
 import com.kimkimkimjeonjeoni.domain.seller.enums.SellerStatus;
+import com.kimkimkimjeonjeoni.domain.seller.repository.SellerPasswordResetTokenRepository;
 import com.kimkimkimjeonjeoni.domain.seller.repository.SellerRepository;
 
 import jakarta.annotation.PostConstruct;
@@ -31,6 +39,8 @@ public class SellerAuthService {
 
 	private final SellerRepository sellerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final SellerPasswordResetTokenRepository sellerPasswordResetTokenRepository;
+	private final LoginAttemptRepository loginAttemptRepository;
 	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
@@ -66,6 +76,9 @@ public class SellerAuthService {
 	// 셀러 로그인
 	public SellerLoginResponse login(SellerLoginRequest request) {
 
+		// +) 로그인 횟수 count
+		loginAttemptRepository.validateAttempt(LoginAttemptPolicy.SELLER, request.getLoginId());
+
 		// 1. 해당하는 id가 있는지 확인 -> 없으면 에러
 		Seller seller = sellerRepository.findByLoginId(request.getLoginId())
 			.orElse(null);
@@ -79,6 +92,9 @@ public class SellerAuthService {
 		if (!passwordEncoder.matches(request.getPassword(), seller.getPassword())) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
+
+		// +) 로그인 성공 시 횟수 0으로 초기화
+		loginAttemptRepository.remove(LoginAttemptPolicy.SELLER, request.getLoginId());
 
 		// 3. password 일치 -> 승인된 셀러인지 확인 (승인 대기, 반려, 정지 상태는 로그인 불가)
 		if (seller.getStatus() != SellerStatus.APPROVED) {
@@ -139,5 +155,40 @@ public class SellerAuthService {
 
 		// 6. dto 반환
 		return SellerReissueResponse.from(newAccessToken, newRefreshToken);
+	}
+
+	// 비밀번호 찾기 (본인 확인): 사업자번호, 아이디, 대표자 연락처가 모두 맞으면 재설정 토큰 발급
+	public SellerPasswordVerifyResponse verifyPassword(SellerPasswordVerifyRequest request) {
+
+		// 1. 세 값이 모두 일치하는 셀러 찾기 (어느 값이 틀렸는지는 알려주지 않는다)
+		Seller seller = sellerRepository.findByLoginId(request.getLoginId())
+			.filter(found -> found.getBusinessNumber().equals(request.getBusinessNumber()))
+			.filter(found -> found.getOwnerPhone().equals(request.getOwnerPhone()))
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+
+		// 2. 추측할 수 없는 랜덤 토큰을 만들어 Redis에 10분 저장
+		String resetToken = UUID.randomUUID().toString();
+		sellerPasswordResetTokenRepository.save(resetToken, seller.getId());
+
+		return SellerPasswordVerifyResponse.of(resetToken,
+			SellerPasswordResetTokenRepository.TOKEN_TTL.toSeconds());
+	}
+
+	// 비밀번호 변경: 재설정 토큰 확인 -> 새 비밀번호 암호화 저장 -> 로그인 토큰 삭제
+	@Transactional
+	public void updatePassword(SellerPasswordUpdateRequest request) {
+
+		// 1. 토큰으로 셀러 id 꺼내기 (꺼내면서 바로 지워서 한 번만 쓸 수 있다)
+		Long sellerId = sellerPasswordResetTokenRepository.consume(request.getResetToken())
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.INVALID_RESET_TOKEN));
+
+		// 2. 셀러 행을 잠그고 읽은 뒤 새 비밀번호 암호화 후 변경
+		// (잠그지 않으면 동시에 커밋된 관리자 정지를 읽기 전 상태로 덮어쓸 수 있다)
+		Seller seller = sellerRepository.findByIdForUpdate(sellerId)
+			.orElseThrow(() -> new BusinessException(SellerErrorCode.SELLER_NOT_FOUND));
+		seller.updatePassword(passwordEncoder.encode(request.getNewPassword()));
+
+		// 3. 예전 비밀번호로 받은 refresh token을 지워서 다시 로그인하게 한다
+		refreshTokenRepository.remove(UserRole.SELLER, sellerId);
 	}
 }

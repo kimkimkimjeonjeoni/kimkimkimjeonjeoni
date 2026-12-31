@@ -84,6 +84,12 @@ public class Payment {
 		return status == PaymentStatus.PAID;
 	}
 
+	public boolean isApproved() {
+		return status == PaymentStatus.PAID
+			|| status == PaymentStatus.PARTIALLY_CANCELLED
+			|| status == PaymentStatus.CANCELLED;
+	}
+
 	public boolean isReady() {
 		return status == PaymentStatus.READY;
 	}

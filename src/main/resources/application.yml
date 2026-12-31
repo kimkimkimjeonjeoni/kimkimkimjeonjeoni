@@ -28,6 +28,10 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 30MB
+  task:
+    scheduling:
+      pool:
+        size: 2
 server:
   request:
     header:

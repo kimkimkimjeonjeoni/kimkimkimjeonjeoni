@@ -114,6 +114,27 @@ public class Seller {
 		this.suspendReason = reason;
 	}
 
+	// 비밀번호 변경 (암호화된 값을 받는다)
+	public void updatePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
+
+	// 내 정보 수정: null이 아닌 값만 바꾼다
+	public void updateInfo(String email, String ownerName, String ownerPhone, String businessAddress) {
+		if (email != null) {
+			this.email = email;
+		}
+		if (ownerName != null) {
+			this.ownerName = ownerName;
+		}
+		if (ownerPhone != null) {
+			this.ownerPhone = ownerPhone;
+		}
+		if (businessAddress != null) {
+			this.businessAddress = businessAddress;
+		}
+	}
+
 	// 승인 대기 상태에서만 심사할 수 있다
 	private void validatePending() {
 		if (status != SellerStatus.PENDING) {

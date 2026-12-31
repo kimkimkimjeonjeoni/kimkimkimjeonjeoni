@@ -27,7 +27,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long>, Ord
 			JOIN Order o ON o.id = oi.orderId
 			WHERE oi.id = :orderItemId
 				AND oi.product.brandId = :brandId
-				AND o.status IN :orderStatuses
+				AND (o.status IN :orderStatuses OR oi.refundedQuantity > 0)
 		""")
 	Optional<OrderItemWithOrder> findOrderItem(
 		@Param("brandId")
@@ -43,7 +43,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long>, Ord
 		FROM OrderItem oi
 		JOIN Order o ON o.id = oi.orderId
 		WHERE oi.product.brandId = :brandId
-			AND o.status IN :orderStatuses
+			AND (o.status IN :orderStatuses OR oi.refundedQuantity > 0)
 			AND o.createdAt >= :from
 			AND o.createdAt < :to
 		GROUP BY oi.status
@@ -73,4 +73,14 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long>, Ord
 		Long orderItemId,
 		@Param("orderStatuses")
 		Collection<OrderStatus> orderStatuses);
+
+	// 상품 ID List 조회
+	@Query("""
+			SELECT DISTINCT oi.product.productId
+			FROM OrderItem oi
+			WHERE oi.orderId = :orderId
+		""")
+	List<Long> findProductIdListByOrderId(
+		@Param("orderId")
+		Long orderId);
 }

@@ -71,8 +71,8 @@ public class OrderService {
 	}
 
 	// 기능 : 결제 시간 지난 주문 ID 목록 조회
-	public List<Long> findExpiredOrderIdList(LocalDateTime deadline, int limit) {
-		return orderRepository.findExpiredOrderIdList(OrderStatus.PENDING_PAYMENT, deadline, Limit.of(limit));
+	public List<Long> findExpiredOrderIdList(LocalDateTime deadline, Long afterId, int limit) {
+		return orderRepository.findExpiredOrderIdList(OrderStatus.PENDING_PAYMENT, deadline, afterId, Limit.of(limit));
 	}
 
 	// 기능 : 주문 상품별 수량 ( Map<상품 ID, 수량> )
@@ -82,6 +82,13 @@ public class OrderService {
 				item -> item.getProduct().getProductId(),
 				OrderItem::getQuantity,
 				Integer::sum));
+	}
+
+	// 기능 : 주문 상품별 타임세일 수량 ( Map<타임세일 상품 ID, 수량> )
+	public Map<Long, Integer> findTimeSaleQuantities(Long orderId) {
+		return findOrderItemList(orderId).stream()
+			.filter(item -> item.getTimeSaleProductId() != null)
+			.collect(Collectors.toMap(OrderItem::getTimeSaleProductId, OrderItem::getQuantity, Integer::sum));
 	}
 
 	// 기능 : 주문 상품 목록 페이지 조회
@@ -142,5 +149,10 @@ public class OrderService {
 	public Long findOrderIdOfSellerItem(Long brandId, Long orderItemId) {
 		return orderItemRepository.findOrderIdOfSellerItem(brandId, orderItemId, OrderStatus.PAID_STATUSES).orElseThrow(
 			() -> new BusinessException(OrderErrorCode.ORDER_ITEM_NOT_FOUND));
+	}
+
+	// 주문에 포함된 상품 ID 목록
+	public List<Long> findProductIdList(Long orderId) {
+		return orderItemRepository.findProductIdListByOrderId(orderId);
 	}
 }
