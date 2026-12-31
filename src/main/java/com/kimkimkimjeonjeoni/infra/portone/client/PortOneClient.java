@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.infra.portone.client;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -68,7 +69,8 @@ public class PortOneClient implements PaymentGateway {
 			response.getCancelledAmount(),
 			response.getCurrency(),
 			toMethod(response.getMethod()),
-			toServerTime(response.getPaidAt()));
+			toServerTime(response.getPaidAt()),
+			toCancellations(response.getCancellations()));
 	}
 
 	@Override
@@ -125,6 +127,7 @@ public class PortOneClient implements PaymentGateway {
 		return PaymentGatewayCancelInfo.of(null, CANCEL_STATUS_REQUESTED);
 	}
 
+	// ================================ Helper =================================
 	private boolean waitBeforeRetry() {
 		try {
 			Thread.sleep(CANCEL_RETRY_DELAY_MILLIS);
@@ -149,5 +152,14 @@ public class PortOneClient implements PaymentGateway {
 			return null;
 		}
 		return OffsetDateTime.parse(paidAt).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+	}
+
+	// PortOne 취소 내역 -> 결제 게이트웨이 취소 건
+	private List<PaymentGatewayInfo.Cancellation> toCancellations(
+		List<PortOnePaymentResponse.Cancellation> cancellations) {
+		return cancellations.stream()
+			.map(cancellation -> PaymentGatewayInfo.Cancellation.of(
+				cancellation.getId(), cancellation.getStatus(), cancellation.getTotalAmount()))
+			.toList();
 	}
 }
