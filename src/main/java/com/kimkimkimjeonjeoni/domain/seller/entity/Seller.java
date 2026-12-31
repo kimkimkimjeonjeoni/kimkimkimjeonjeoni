@@ -114,6 +114,11 @@ public class Seller {
 		this.suspendReason = reason;
 	}
 
+	// 비밀번호 변경 (암호화된 값을 받는다)
+	public void updatePassword(String encodedPassword) {
+		this.password = encodedPassword;
+	}
+
 	// 내 정보 수정: null이 아닌 값만 바꾼다
 	public void updateInfo(String email, String ownerName, String ownerPhone, String businessAddress) {
 		if (email != null) {

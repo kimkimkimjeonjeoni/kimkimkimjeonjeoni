@@ -17,7 +17,8 @@ public enum SellerErrorCode implements ErrorCode {
 	INACTIVE_SELLER("SELLER-006", "승인된 셀러만 이용할 수 있습니다.", 403),
 	SELLER_NOT_APPROVED("SELLER-007", "승인된 셀러만 정지할 수 있습니다.", 409),
 	SELLER_NOT_SUSPENDED("SELLER-008", "정지된 셀러만 정지를 해제할 수 있습니다.", 409),
-	INVALID_SALES_PERIOD("SELLER-009", "조회 시작일은 종료일보다 늦을 수 없습니다.", 400);
+	INVALID_SALES_PERIOD("SELLER-009", "조회 시작일은 종료일보다 늦을 수 없습니다.", 400),
+	INVALID_RESET_TOKEN("SELLER-010", "비밀번호 재설정 토큰이 없거나 만료되었습니다.", 401);
 
 	private final String code;
 	private final String message;
