@@ -25,6 +25,7 @@ public class SellerClaimDetailResponse {
 	private final ClaimReasonType claimReasonType;
 	private final String reason;
 	private final String rejectReason;
+	private final long refundAmount;
 	private final long shippingFee;
 	private final String pickupAddress;
 	private final List<SellerClaimItemResponse> items;
@@ -42,6 +43,7 @@ public class SellerClaimDetailResponse {
 			claim.getClaimReasonType(),
 			claim.getReason(),
 			claim.getRejectReason(),
+			claim.getRefundAmount(),
 			claim.getShippingFee(),
 			claim.getPickupAddress(),
 			items,

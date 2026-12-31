@@ -8,7 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -20,6 +22,7 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
@@ -53,6 +56,7 @@ public class ClaimService {
 	private final ClaimRepository claimRepository;
 	private final OrderItemRepository orderItemRepository;
 	private final ClaimItemRepository claimItemRepository;
+	private final ClaimRefundProcessor claimRefundProcessor;
 
 	// 진행 중인 클레임
 	private static final Set<ClaimStatus> ACTIVE_STATUSES = Arrays.stream(ClaimStatus.values())
@@ -74,28 +78,35 @@ public class ClaimService {
 
 	// 기능 : 클레임 생성 (주문 잠금)
 	@Transactional
-	public ClaimCreateResponse createClaim(Long customerId, ClaimCreateRequest request) {
+	public ClaimCreateResponse createClaim(Long customerId, UUID idempotencyKey, ClaimCreateRequest request) {
 		LocalDateTime now = LocalDateTime.now();
 
-		// 1. 주문 조회 + 검증
+		// 1. 주문 조회 + 잠금
 		Order order = orderService.findMyOrderForUpdate(customerId, request.getOrderId());
-		validateOrderClaimable(order);
 
-		// 2. 주문 상품 조회 + 검증
+		// 2. 중복 요청이면 이미 만든 클레임을 그대로 반환
+		String requestHash = request.createHash();
+		Optional<Claim> duplicate = findDuplicateClaim(customerId, idempotencyKey, requestHash);
+		if (duplicate.isPresent()) {
+			return ClaimCreateResponse.from(duplicate.get());
+		}
+
+		// 3. 주문 + 주문 상품 검증
+		validateOrderClaimable(order);
 		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
 		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
 		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
 
-		// 3. 같은 브랜드 상품만 클레임 가능
+		// 4. 같은 브랜드 상품만 클레임 가능
 		Long brandId = findBrandId(orderItems);
 
-		// 4. 환불 금액 계산 (남은 상품을 모두 취소하면 배송비도 환불)
+		// 5. 환불 금액 계산 (남은 상품을 모두 취소하면 배송비도 환불)
 		Map<Long, Long> itemRefundAmounts = calculateItemRefundAmounts(request.getClaimType(), request.getItems(),
 			orderItems);
 		long totalRefundAmount = sumAmounts(itemRefundAmounts)
 			+ calculateDeliveryFeeRefund(request.getClaimType(), request.getItems(), order, allOrderItems);
 
-		// 5. 클레임 저장
+		// 6. 클레임 저장
 		Claim claim = claimRepository.save(Claim.create(
 			order.getId(),
 			customerId,
@@ -104,16 +115,23 @@ public class ClaimService {
 			request.getClaimReasonType(),
 			request.getReason(),
 			findPickupAddress(request, order),
-			totalRefundAmount));
+			totalRefundAmount,
+			idempotencyKey.toString(),
+			requestHash));
 
-		// 6. 클레임 상품 저장
-		claimItemRepository.saveAll(request.getItems().stream()
+		// 7. 클레임 상품 저장
+		List<ClaimItem> claimItems = claimItemRepository.saveAll(request.getItems().stream()
 			.map(item -> ClaimItem.create(
 				claim.getId(),
 				item.getOrderItemId(),
 				item.getQuantity(),
 				itemRefundAmounts.get(item.getOrderItemId())))
 			.toList());
+
+		// 8. 취소는 요청 즉시 환불 완료
+		if (claim.getClaimType() == ClaimType.CANCEL) {
+			claimRefundProcessor.refund(order, claim, claimItems, now);
+		}
 
 		return ClaimCreateResponse.from(claim);
 	}
@@ -185,6 +203,16 @@ public class ClaimService {
 	}
 
 	// ====================== Helper ================================
+
+	// 같은 멱등성 키로 이미 만든 클레임 (내용이 다르면 거절)
+	private Optional<Claim> findDuplicateClaim(Long customerId, UUID idempotencyKey, String requestHash) {
+		Optional<Claim> claim = claimRepository.findByCustomerIdAndIdempotencyKey(customerId,
+			idempotencyKey.toString());
+		if (claim.isPresent() && !claim.get().isCreatedBy(requestHash)) {
+			throw new BusinessException(ClaimErrorCode.IDEMPOTENCY_KEY_REUSED);
+		}
+		return claim;
+	}
 
 	// 수거지를 입력하지 않으면 주문 배송지로 (취소는 수거 없음)
 	private String findPickupAddress(ClaimCreateRequest request, Order order) {

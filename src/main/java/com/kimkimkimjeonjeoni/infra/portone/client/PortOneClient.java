@@ -35,6 +35,7 @@ public class PortOneClient implements PaymentGateway {
 	private static final int MAX_CANCEL_ATTEMPTS = 3;
 	private static final long CANCEL_RETRY_DELAY_MILLIS = 2_000;
 	private static final String ERROR_OUTSTANDING_REQUEST = "\"IDEMPOTENCY_OUTSTANDING_REQUEST\"";
+	private static final String ERROR_PG_PROVIDER = "\"type\":\"PG_PROVIDER\"";
 
 	private final RestClient portOneRestClient;
 	private final PortOneProperties portOneProperties;
@@ -90,8 +91,18 @@ public class PortOneClient implements PaymentGateway {
 				}
 				PortOneCancelResponse.Cancellation cancellation = response.getCancellation();
 				return PaymentGatewayCancelInfo.of(cancellation.getId(), cancellation.getStatus());
-			} catch (ResourceAccessException | HttpServerErrorException e) {
-				// 결과를 알 수 없으므로 같은 멱등성 키로 다시 시도한다
+			} catch (HttpServerErrorException e) {
+				// PG사가 거절한 경우(PG_PROVIDER)는 결과가 확정된 실패라 다시 시도하지 않는다 (예: 간편결제 부분취소 제한)
+				if (e.getResponseBodyAsString().contains(ERROR_PG_PROVIDER)) {
+					log.warn("PortOne 결제 취소 거절 (PG사): portonePaymentId={}, amount={}, response={}",
+						portonePaymentId, amount, e.getResponseBodyAsString());
+					return PaymentGatewayCancelInfo.of(null, CANCEL_STATUS_FAILED);
+				}
+				// 그 밖의 서버 오류는 결과를 알 수 없으므로 같은 멱등성 키로 다시 시도한다
+				log.warn("PortOne 결제 취소 통신 실패 (시도 {}/{}): portonePaymentId={}", attempt, MAX_CANCEL_ATTEMPTS,
+					portonePaymentId, e);
+			} catch (ResourceAccessException e) {
+				// 응답을 받지 못함 → 결과를 알 수 없으므로 같은 멱등성 키로 다시 시도한다
 				log.warn("PortOne 결제 취소 통신 실패 (시도 {}/{}): portonePaymentId={}", attempt, MAX_CANCEL_ATTEMPTS,
 					portonePaymentId, e);
 			} catch (HttpClientErrorException.Conflict e) {

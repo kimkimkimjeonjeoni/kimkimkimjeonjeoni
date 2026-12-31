@@ -2,6 +2,8 @@ package com.kimkimkimjeonjeoni.domain.claim.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +79,7 @@ class ClaimRepositoryTest {
 
 	private Claim save(Long brandId, ClaimType claimType) {
 		return claimRepository.saveAndFlush(
-			Claim.create(1L, 1L, brandId, claimType, ClaimReasonType.CHANGE_OF_MIND, null, "서울시", 10_000L));
+			Claim.create(1L, 1L, brandId, claimType, ClaimReasonType.CHANGE_OF_MIND, null, "서울시", 10_000L,
+				UUID.randomUUID().toString(), "hash"));
 	}
 }

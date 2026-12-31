@@ -116,7 +116,7 @@ export function SellerOrders() {
                         </td>
                         <td className="date">{date(i.orderedAt)}</td>
                         <td>{i.product.productName}</td>
-                        <td className="num">{i.quantity}</td>
+                        <td className="num">{i.quantity}{i.remainingQuantity < i.quantity && <span className="small muted"> (남은 수량 {i.remainingQuantity})</span>}</td>
                         <td className="num">{won(i.paymentAmount)}</td>
                         <td>{i.receiverName}</td>
                         <td><Status value={i.status} /></td>

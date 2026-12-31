@@ -92,7 +92,7 @@ export function OrderDetail() {
             <div className="row"><h1>주문 상세</h1><Status value={o.status} /></div>
             <p className="muted">{o.orderNumber}, {dateTime(o.orderedAt)}</p>
             {o.status === 'PENDING_PAYMENT' && <p className="note">결제가 완료되지 않은 주문이에요. {paymentDeadline(o.orderedAt)}까지 결제하지 않으면 자동으로 취소돼요.</p>}
-            {o.status === 'CANCELLED' && <p className="note">결제 시간이 지나 자동으로 취소된 주문이에요.</p>}
+            {o.status === 'CANCELLED' && <p className="note">{o.paidAt ? '모든 상품이 취소되거나 반품된 주문이에요.' : '결제 시간이 지나 자동으로 취소된 주문이에요.'}</p>}
           </div>
           <section>
             <h2>주문 상품</h2>

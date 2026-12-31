@@ -67,6 +67,17 @@ public class OrderCouponService {
 			.forEach(customerCoupon -> customerCoupon.restore(now));
 	}
 
+	// 쿠폰 일부 복구
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void restoreCouponListByIds(Long customerId, Collection<Long> customerCouponIds) {
+		LocalDateTime now = LocalDateTime.now();
+		customerCouponIds.stream().sorted().forEach(customerCouponId -> {
+			CustomerCoupon customerCoupon = findCustomerCouponList(customerId, List.of(customerCouponId)).get(0);
+			entityManager.refresh(customerCoupon, LockModeType.PESSIMISTIC_WRITE);
+			customerCoupon.restore(now);
+		});
+	}
+
 	// 주문서에서 보여 줄 사용 가능한 쿠폰
 	public List<CouponOrderInfo> findUsableCouponOrderInfoList(Long customerId) {
 		return customerCouponRepository.findAvailableList(customerId, CustomerCouponStatus.UNUSED, LocalDateTime.now())

@@ -57,12 +57,16 @@ public class OrderItemCustomRepositoryImpl implements OrderItemCustomRepository 
 	private BooleanExpression[] orderItemSearchConditions(Long brandId, SellerOrderItemSearchRequest request) {
 		return new BooleanExpression[] {
 			orderItem.product.brandId.eq(brandId),
-			order.status.in(OrderStatus.PAID_STATUSES),
+			paidOrRefundedCondition(),
 			statusCondition(request.getStatus()),
 			keywordCondition(request.getKeyword()),
 			startDateCondition(request.getStartDate()),
 			endDateCondition(request.getEndDate())
 		};
+	}
+
+	private BooleanExpression paidOrRefundedCondition() {
+		return order.status.in(OrderStatus.PAID_STATUSES).or(orderItem.refundedQuantity.gt(0));
 	}
 
 	private BooleanExpression statusCondition(OrderItemStatus status) {
