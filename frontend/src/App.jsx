@@ -20,6 +20,7 @@ import { MyLayout, MyProfile, MyReviews } from './pages/customer/My'
 import { SellerBrand, SellerCoupons, SellerProducts } from './pages/seller/Seller'
 import { SellerOrders } from './pages/seller/Orders'
 import { SellerClaims } from './pages/seller/Claims'
+import { SellerMe, SellerPassword, SellerSales } from './pages/seller/Account'
 import { AdminCategories, AdminProducts, AdminSellers } from './pages/admin/Catalog'
 import { AdminAccounts, AdminCustomers, AdminLogs, AdminMe } from './pages/admin/People'
 import { AdminCouponEvents, AdminCoupons, AdminTimeSales } from './pages/admin/Promotions'
@@ -58,6 +59,7 @@ export default function App() {
         <Route path="signup" element={<Signup role="customer" />} />
         <Route path="seller/login" element={<Login role="seller" />} />
         <Route path="seller/signup" element={<Signup role="seller" />} />
+        <Route path="seller/password" element={<SellerPassword />} />
         <Route path="admin/login" element={<Login role="admin" />} />
         <Route path="products" element={<Products />} />
         <Route path="products/:id" element={<ProductDetail />} />
@@ -86,6 +88,8 @@ export default function App() {
         <Route path="coupons" element={<SellerCoupons />} />
         <Route path="orders" element={<SellerOrders />} />
         <Route path="orders/returns" element={<SellerClaims />} />
+        <Route path="sales" element={<SellerSales />} />
+        <Route path="me" element={<SellerMe />} />
       </Route>
       <Route path="admin" element={<Guard role="admin"><StompProvider role="admin"><DeskLayout role="admin" /></StompProvider></Guard>}>
         <Route index element={<AdminIndex />} />

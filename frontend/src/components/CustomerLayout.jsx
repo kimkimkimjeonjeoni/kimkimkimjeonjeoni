@@ -4,6 +4,14 @@ import { customerApi, logout } from '../api/client'
 import { useLoad, useSession } from '../lib/hooks'
 import InquiryWidget from './InquiryWidget'
 
+const ICON = {
+  my: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 3.500-6 8-6s8 2 8 6',
+  cart: 'M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2',
+}
+const Icon = ({ d }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={d} /></svg>
+)
+
 export default function CustomerLayout() {
   const session = useSession('customer')
   const navigate = useNavigate()
@@ -30,17 +38,12 @@ export default function CustomerLayout() {
             <button className="btn">검색</button>
           </form>
           <nav className="nav" aria-label="내 메뉴">
+            <Link to="/my"><Icon d={ICON.my} />마이</Link>
+            <Link to="/cart"><Icon d={ICON.cart} />장바구니</Link>
             {session ? (
-              <>
-                <Link to="/cart">장바구니</Link>
-                <Link to="/my">마이페이지</Link>
-                <button type="button" className="link" onClick={() => logout('customer').then(() => navigate('/'))}>로그아웃</button>
-              </>
+              <button type="button" className="auth" onClick={() => logout('customer').then(() => navigate('/'))}>로그아웃</button>
             ) : (
-              <>
-                <Link to="/login">로그인</Link>
-                <Link to="/signup">회원가입</Link>
-              </>
+              <Link to="/login" className="auth">로그인 / 회원가입</Link>
             )}
           </nav>
         </div>
