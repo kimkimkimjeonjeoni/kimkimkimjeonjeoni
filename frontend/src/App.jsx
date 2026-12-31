@@ -24,7 +24,7 @@ import { AdminCategories, AdminProducts, AdminSellers } from './pages/admin/Cata
 import { AdminAccounts, AdminCustomers, AdminLogs, AdminMe } from './pages/admin/People'
 import { AdminCouponEvents, AdminCoupons, AdminTimeSales } from './pages/admin/Promotions'
 import { AdminChat, AdminInquiry } from './pages/admin/Inquiry'
-import { AdminWebhookEvents } from './pages/admin/Payments'
+import { AdminPaymentIssues, AdminWebhookEvents } from './pages/admin/Payments'
 
 const LOGIN = { customer: '/login', seller: '/seller/login', admin: '/admin/login' }
 
@@ -97,6 +97,7 @@ export default function App() {
         <Route path="coupons" element={manage(<AdminCoupons />)} />
         <Route path="coupon-events" element={manage(<AdminCouponEvents />)} />
         <Route path="time-sales" element={manage(<AdminTimeSales />)} />
+        <Route path="payment-issues" element={manage(<AdminPaymentIssues />)} />
         <Route path="webhook-events" element={manage(<AdminWebhookEvents />)} />
         <Route path="customers" element={<AdminCustomers />} />
         <Route path="conversations" element={<AdminInquiry />} />
