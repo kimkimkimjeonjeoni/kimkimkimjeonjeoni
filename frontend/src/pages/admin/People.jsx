@@ -99,7 +99,6 @@ export function AdminAccounts() {
   const a = open?.admin
   const save = (fn, message) => async (v) => {
     await fn(v)
-    setOpen(null)
     toast(message)
     admins.reload()
   }
@@ -138,7 +137,7 @@ export function AdminAccounts() {
           </>
         )}
       </Loaded>
-      {form && <Modal title={form[0]} onClose={() => setOpen(null)}><Form fields={form[1]} submit={form[2]} onSubmit={form[3]} initial={a} /></Modal>}
+      {form && <Modal title={form[0]} onClose={() => setOpen(null)}><Form fields={form[1]} submit={form[2]} onClose={() => setOpen(null)} onSubmit={form[3]} initial={a} /></Modal>}
       {open?.type === 'status' && (
         <Confirm
           title={a.status === 'ACTIVE' ? '관리자 비활성화' : '관리자 활성화'}

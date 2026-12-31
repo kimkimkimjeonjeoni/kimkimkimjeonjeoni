@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -50,8 +53,16 @@ import com.kimkimkimjeonjeoni.domain.order.dto.response.SellerOrderItemSummaryRe
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.facade.OrderFacade;
 import com.kimkimkimjeonjeoni.domain.order.facade.SellerOrderFacade;
+import com.kimkimkimjeonjeoni.domain.payment.component.PaymentIssueScheduler;
+import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueUpdateRequest;
+import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentIssueResponse;
+import com.kimkimkimjeonjeoni.domain.payment.entity.PaymentIssue;
+import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueStatus;
+import com.kimkimkimjeonjeoni.domain.payment.facade.PaymentIssueAdminFacade;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGateway;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayCancelInfo;
+import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayInfo;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentIssueService;
 import com.kimkimkimjeonjeoni.domain.product.entity.Product;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 
@@ -76,6 +87,12 @@ class ClaimRefundTest {
 	private SellerOrderFacade sellerOrderFacade;
 	@Autowired
 	private OrderExpirationProcessor orderExpirationProcessor;
+	@Autowired
+	private PaymentIssueScheduler paymentIssueScheduler;
+	@Autowired
+	private PaymentIssueService paymentIssueService;
+	@Autowired
+	private PaymentIssueAdminFacade paymentIssueAdminFacade;
 	@Autowired
 	private CustomerRepository customerRepository;
 	@Autowired
@@ -120,6 +137,7 @@ class ClaimRefundTest {
 
 	@AfterEach
 	void tearDown() {
+		jdbcTemplate.update("delete from payment_issues where order_id = ?", order.getOrderId());
 		jdbcTemplate.update("delete from refunds where claim_id in (select id from claims where customer_id = ?)",
 			customerId);
 		jdbcTemplate.update("delete from claim_items where claim_id in (select id from claims where customer_id = ?)",
@@ -149,16 +167,21 @@ class ClaimRefundTest {
 	}
 
 	@Test
-	@DisplayName("PortOne 응답을 받지 못하면 모두 롤백하고, 다시 취소하면 같은 내용으로 요청한다")
-	void cancel_retryAfterFailure_sendsSameRequest() {
-		givenCancelResult(PaymentGatewayCancelInfo.of(null, "REQUESTED"));
-		assertThatThrownBy(() -> createClaim(ClaimType.CANCEL, 1))
-			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
+	@DisplayName("PortOne 응답을 받지 못하면 모두 롤백해 다른 요청을 막고, 스케줄러가 같은 내용으로 다시 취소한다")
+	void cancel_unconfirmed_schedulerSendsSameRequest() {
+		cancelUnconfirmed(UUID.randomUUID());
 		assertState("PAID", "ORDERED", "PAID", 0L, 98);
+		assertThat(findIssue()).containsEntry("status", "OPEN").containsEntry("attempts", 1);
+		assertThatThrownBy(() -> createClaim(ClaimType.CANCEL, 1))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.REFUND_CHECKING);
+		assertThatThrownBy(this::prepareShipping)
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.REFUND_CHECKING);
 
+		givenPortOneCancelled(0L);
 		givenCancelResult(PaymentGatewayCancelInfo.of("cancel-id", "SUCCEEDED"));
-		createClaim(ClaimType.CANCEL, 1);
+		paymentIssueScheduler.retryUnconfirmedRefunds();
 		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
 
 		ArgumentCaptor<String> reason = ArgumentCaptor.forClass(String.class);
 		ArgumentCaptor<String> idempotencyKey = ArgumentCaptor.forClass(String.class);
@@ -167,6 +190,162 @@ class ClaimRefundTest {
 		assertThat(reason.getAllValues()).containsOnly(reason.getValue());
 		assertThat(idempotencyKey.getAllValues()).containsOnly(idempotencyKey.getValue());
 		assertThat(idempotencyKey.getValue()).hasSizeBetween(16, 256); // PortOne 규격
+	}
+
+	@Test
+	@DisplayName("응답만 받지 못하고 PortOne 에서 이미 취소됐으면 다시 취소하지 않고 그 취소를 기록한다")
+	void cancel_unconfirmedButCancelled_recordsWithoutCancelAgain() {
+		UUID key = UUID.randomUUID();
+		cancelUnconfirmed(key);
+
+		givenPortOneCancelled(10_000L);
+		paymentIssueScheduler.retryUnconfirmedRefunds();
+
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertThat(createClaim(key, ClaimType.CANCEL, 1).getStatus()).isEqualTo(ClaimStatus.COMPLETED);
+		assertThat(sumRefunds()).isEqualTo(10_000L);
+		then(paymentGateway).should(times(1)).cancelPayment(any(), anyLong(), anyLong(), any(), any());
+	}
+
+	@Test
+	@DisplayName("PortOne 이 거절하고 취소된 금액도 없으면 이슈를 닫아 배송과 새 취소를 막지 않는다")
+	void cancel_refused_closesIssue() {
+		cancelUnconfirmed(UUID.randomUUID());
+		givenPortOneCancelled(0L);
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
+		paymentIssueScheduler.retryUnconfirmedRefunds();
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertState("PAID", "ORDERED", "PAID", 0L, 98);
+
+		// 새 취소도 확인되지 않으면 앞선 요청이 아닌 새 요청으로 다시 시작한다
+		UUID newKey = UUID.randomUUID();
+		cancelUnconfirmed(newKey);
+		assertThat(findIssue()).containsEntry("status", "OPEN").containsEntry("attempts", 1);
+		assertThat((String)findIssue().get("request")).contains(newKey.toString());
+
+		paymentIssueService.closeRefused((String)findIssue().get("idempotencyKey"));
+		prepareShipping();
+	}
+
+	@Test
+	@DisplayName("PortOne 이 거절했어도 취소된 금액이 있으면 이슈를 닫지 않는다")
+	void cancel_refusedButCancelled_keepsIssueOpen() {
+		cancelUnconfirmed(UUID.randomUUID());
+		given(paymentGateway.findPayment(any())).willReturn(portOnePayment(0L), portOnePayment(10_000L));
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
+
+		paymentIssueScheduler.retryUnconfirmedRefunds();
+		assertThat(findIssue()).containsEntry("status", "OPEN").containsEntry("attempts", 2);
+
+		paymentIssueScheduler.retryUnconfirmedRefunds();
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+	}
+
+	@Test
+	@DisplayName("관리자는 PortOne 취소 금액이 우리 기록과 같을 때 이슈를 닫을 수 있고, 다르면 확인했다고 해야 닫을 수 있다")
+	void closeIssue_checksPortOneAmount() {
+		cancelUnconfirmed(UUID.randomUUID());
+		Long issueId = findIssueId();
+		assertThat(paymentIssueAdminFacade.findPaymentIssueList(PaymentIssueStatus.OPEN,
+			PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id"))).getContent())
+			.extracting("id").contains(issueId);
+
+		givenPortOneCancelled(5_000L); // 콘솔에서 다른 금액을 취소함
+		assertThatThrownBy(() -> closeIssue(issueId, false))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_ISSUE_UNSETTLED);
+		assertThat(findIssue()).containsEntry("status", "OPEN");
+
+		assertThat(closeIssue(issueId, true).getLastError()).isEqualTo("관리자 확인: 콘솔에서 확인함");
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertThatThrownBy(() -> closeIssue(issueId, true))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_ISSUE_ALREADY_CLOSED);
+		prepareShipping();
+	}
+
+	@Test
+	@DisplayName("PortOne 에서 취소되지 않은 것이 확인되면 관리자가 바로 닫을 수 있다")
+	void closeIssue_notCancelled_closes() {
+		cancelUnconfirmed(UUID.randomUUID());
+		givenPortOneCancelled(0L);
+
+		closeIssue(findIssueId(), false);
+
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		prepareShipping();
+	}
+
+	@Test
+	@DisplayName("자동 재시도를 다 쓴 이슈도 관리자가 다시 시도하면, 이미 된 취소를 기록하고 다시 취소하지 않는다")
+	void retryIssue_afterAutoAttemptsExhausted_recordsRefund() {
+		cancelUnconfirmed(UUID.randomUUID());
+		jdbcTemplate.update("update payment_issues set attempt_count = ? where order_id = ?",
+			PaymentIssue.MAX_AUTO_ATTEMPTS, order.getOrderId());
+		givenPortOneCancelled(10_000L);
+		paymentIssueScheduler.retryUnconfirmedRefunds();
+		assertThat(findIssue()).containsEntry("status", "OPEN");
+
+		assertThat(paymentIssueAdminFacade.retryPaymentIssue(findIssueId()).getStatus())
+			.isEqualTo(PaymentIssueStatus.RESOLVED);
+
+		assertState("PAID", "ORDERED", "PARTIALLY_CANCELLED", 10_000L, 99);
+		assertThat(sumRefunds()).isEqualTo(10_000L);
+		then(paymentGateway).should(times(1)).cancelPayment(any(), anyLong(), anyLong(), any(), any());
+	}
+
+	@Test
+	@DisplayName("다시 시도해도 확인하지 못하면 이슈를 열어 두고, PortOne 이 거절하면 닫는다")
+	void retryIssue_unconfirmedThenRefused() {
+		cancelUnconfirmed(UUID.randomUUID());
+		Long issueId = findIssueId();
+		givenPortOneCancelled(0L);
+		assertThatThrownBy(() -> paymentIssueAdminFacade.retryPaymentIssue(issueId))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_ISSUE_RETRY_FAILED);
+		assertThat(findIssue()).containsEntry("status", "OPEN").containsEntry("attempts", 2);
+
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
+		assertThatThrownBy(() -> paymentIssueAdminFacade.retryPaymentIssue(issueId))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_ISSUE_REFUSED);
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertState("PAID", "ORDERED", "PAID", 0L, 98);
+	}
+
+	@Test
+	@DisplayName("반품 환불을 확인하지 못했으면 거절할 수 없고, 다시 완료하면 한 번만 환불한다")
+	void completeReturn_unconfirmed_cannotReject() {
+		Long claimId = createInspectingReturn();
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "REQUESTED"));
+		assertThatThrownBy(() -> updateStatus(claimId, ClaimStatus.COMPLETED))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
+
+		assertThatThrownBy(() -> updateStatus(claimId, ClaimStatus.REJECTED))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.REFUND_CHECKING);
+
+		assertThatThrownBy(() -> paymentIssueAdminFacade.retryPaymentIssue(findIssueId()))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_ISSUE_NOT_RETRYABLE);
+
+		givenPortOneCancelled(10_000L);
+		assertThat(updateStatus(claimId, ClaimStatus.COMPLETED)).isEqualTo(ClaimStatus.COMPLETED);
+		assertThat(findIssue()).containsEntry("status", "RESOLVED");
+		assertThat(sumRefunds()).isEqualTo(10_000L);
+		then(paymentGateway).should(times(1)).cancelPayment(any(), anyLong(), anyLong(), any(), any());
+	}
+
+	@Test
+	@DisplayName("PortOne 이 반품 환불을 거절한 것이 확인되면 다시 거절할 수 있다")
+	void completeReturn_refused_canReject() {
+		Long claimId = createInspectingReturn();
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "REQUESTED"));
+		assertThatThrownBy(() -> updateStatus(claimId, ClaimStatus.COMPLETED))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
+
+		givenPortOneCancelled(0L);
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "FAILED"));
+		assertThatThrownBy(() -> updateStatus(claimId, ClaimStatus.COMPLETED))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.REFUND_FAILED);
+
+		assertThat(updateStatus(claimId, ClaimStatus.REJECTED)).isEqualTo(ClaimStatus.REJECTED);
 	}
 
 	@Test
@@ -305,6 +484,58 @@ class ClaimRefundTest {
 		given(paymentGateway.cancelPayment(any(), anyLong(), anyLong(), any(), any())).willReturn(cancelInfo);
 	}
 
+	private PaymentGatewayInfo portOnePayment(long cancelledAmount) {
+		return PaymentGatewayInfo.of(order.getPortonePaymentId(), cancelledAmount > 0 ? "PARTIAL_CANCELLED" : "PAID",
+			PAYMENT_AMOUNT, cancelledAmount, "KRW", "CARD", LocalDateTime.now(), cancelledAmount > 0
+				? List.of(PaymentGatewayInfo.Cancellation.of("portone-cancel-id", "SUCCEEDED", cancelledAmount))
+				: List.of());
+	}
+
+	private void givenPortOneCancelled(long cancelledAmount) {
+		given(paymentGateway.findPayment(any())).willReturn(portOnePayment(cancelledAmount));
+	}
+
+	private void cancelUnconfirmed(UUID idempotencyKey) {
+		givenCancelResult(PaymentGatewayCancelInfo.of(null, "REQUESTED"));
+		assertThatThrownBy(() -> createClaim(idempotencyKey, ClaimType.CANCEL, 1))
+			.extracting("errorCode").isEqualTo(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
+	}
+
+	private Long createInspectingReturn() {
+		jdbcTemplate.update("update order_items set status = 'DELIVERED', delivered_at = ? where id = ?",
+			LocalDateTime.now(), orderItemId);
+		Long claimId = createClaim(ClaimType.RETURN, 1).getClaimId();
+		updateStatus(claimId, ClaimStatus.APPROVED);
+		updateStatus(claimId, ClaimStatus.PICKING_UP);
+		updateStatus(claimId, ClaimStatus.INSPECTING);
+		return claimId;
+	}
+
+	private void prepareShipping() {
+		SellerOrderItemStatusUpdateRequest request = new SellerOrderItemStatusUpdateRequest();
+		ReflectionTestUtils.setField(request, "status", OrderItemStatus.PREPARING);
+		sellerOrderFacade.updateOrderItemStatus(SELLER_ID, orderItemId, request);
+	}
+
+	private Long findIssueId() {
+		return jdbcTemplate.queryForObject("select id from payment_issues where order_id = ?", Long.class,
+			order.getOrderId());
+	}
+
+	private PaymentIssueResponse closeIssue(Long issueId, boolean force) {
+		PaymentIssueUpdateRequest request = new PaymentIssueUpdateRequest();
+		ReflectionTestUtils.setField(request, "memo", "콘솔에서 확인함");
+		ReflectionTestUtils.setField(request, "force", force);
+		return paymentIssueAdminFacade.updatePaymentIssue(issueId, request);
+	}
+
+	// 가장 최근 이슈 (클레임마다 따로 생긴다)
+	private Map<String, Object> findIssue() {
+		return jdbcTemplate.queryForMap("""
+			select status, attempt_count as attempts, claim_request as request, idempotency_key as idempotencyKey
+			from payment_issues where order_id = ? order by id desc limit 1""", order.getOrderId());
+	}
+
 	private ClaimCreateResponse createClaim(ClaimType claimType, int quantity) {
 		return createClaim(UUID.randomUUID(), claimType, quantity);
 	}
@@ -321,10 +552,11 @@ class ClaimRefundTest {
 		return claimService.createClaim(customerId, idempotencyKey, request);
 	}
 
-	private void updateStatus(Long claimId, ClaimStatus status) {
+	private ClaimStatus updateStatus(Long claimId, ClaimStatus status) {
 		SellerClaimStatusUpdateRequest request = new SellerClaimStatusUpdateRequest();
 		ReflectionTestUtils.setField(request, "status", status);
-		sellerClaimService.updateClaimStatus(SELLER_ID, claimId, request);
+		ReflectionTestUtils.setField(request, "rejectReason", status == ClaimStatus.REJECTED ? "거절 사유" : null);
+		return sellerClaimService.updateClaimStatus(SELLER_ID, claimId, request).getStatus();
 	}
 
 	private OrderCreateRequest orderRequest(Long cartItemId) {

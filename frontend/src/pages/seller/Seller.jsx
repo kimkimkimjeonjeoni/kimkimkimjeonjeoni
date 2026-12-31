@@ -29,7 +29,6 @@ export function SellerProducts() {
 
   const save = (fn, message) => async (v) => {
     await fn(v)
-    setOpen(null)
     toast(message)
     products.reload()
   }
@@ -75,7 +74,7 @@ export function SellerProducts() {
       </Loaded>
       {form && (
         <Modal title={form[0]} onClose={() => setOpen(null)}>
-          <Form fields={form[1]} submit={form[2]} onSubmit={form[3]} initial={p} />
+          <Form fields={form[1]} submit={form[2]} onClose={() => setOpen(null)} onSubmit={form[3]} initial={p} />
         </Modal>
       )}
       {open?.type === 'remove' && (
@@ -167,7 +166,7 @@ export function SellerCoupons() {
       </Loaded>
       {open?.type === 'create' && (
         <Modal title="쿠폰 만들기" onClose={() => setOpen(null)}>
-          <Form grid fields={couponFields} submit="만들기" onSubmit={async (v) => { await sellerApi.post('/seller/coupons', v); setOpen(null); toast('쿠폰을 만들었어요.'); coupons.reload() }} />
+          <Form grid fields={couponFields} submit="만들기" onClose={() => setOpen(null)} onSubmit={async (v) => { await sellerApi.post('/seller/coupons', v); toast('쿠폰을 만들었어요.'); coupons.reload() }} />
         </Modal>
       )}
       {open?.type === 'detail' && <CouponDetail id={open.coupon.couponId} onClose={() => setOpen(null)} />}

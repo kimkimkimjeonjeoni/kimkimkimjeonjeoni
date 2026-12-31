@@ -180,9 +180,8 @@ function SellerClaimDetail({ id, onChanged }) {
               <Form
                 submit="거절하기"
                 fields={[{ name: 'rejectReason', label: '거절 사유', type: 'textarea', required: true, maxLength: 500, hint: '구매자에게 그대로 보여요.' }]}
-                onSubmit={async (v) => {
-                  if (await update({ status: 'REJECTED', rejectReason: v.rejectReason }, '요청을 거절했어요.')) setRejecting(false)
-                }}
+                onClose={() => setRejecting(false)}
+                onSubmit={(v) => update({ status: 'REJECTED', rejectReason: v.rejectReason }, '요청을 거절했어요.')}
               />
             </Modal>
           )}

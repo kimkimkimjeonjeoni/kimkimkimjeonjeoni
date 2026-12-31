@@ -47,6 +47,9 @@ import com.kimkimkimjeonjeoni.domain.order.enums.OrderStatus;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentIssueService;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 클레임 생성 테스트
@@ -73,6 +76,8 @@ class ClaimServiceTest {
 	private ClaimItemRepository claimItemRepository;
 	@Mock
 	private ClaimRefundProcessor claimRefundProcessor;
+	@Mock
+	private PaymentIssueService paymentIssueService;
 	@Captor
 	private ArgumentCaptor<Claim> claimCaptor;
 	@Captor
@@ -85,7 +90,8 @@ class ClaimServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		claimService = new ClaimService(new OrderService(orderRepository, orderItemRepository), claimRepository,
+		claimService = new ClaimService(JsonMapper.builder().build(),
+			new OrderService(orderRepository, orderItemRepository), paymentIssueService, claimRepository,
 			orderItemRepository, claimItemRepository, claimRefundProcessor);
 
 		order = BeanUtils.instantiateClass(Order.class);

@@ -47,7 +47,7 @@ export function AdminSellers() {
       {open && (
         <Modal title={open.title} onClose={() => setOpen(null)}>
           <p>{open.seller.ownerName}님에게 적용할 사유를 적어 주세요.</p>
-          <Form fields={[reason]} submit={open.title} onSubmit={async (v) => { await adminApi.post(`/admin/sellers/${open.seller.sellerId}/${open.action}`, v); setOpen(null); toast(open.done); sellers.reload() }} />
+          <Form fields={[reason]} submit={open.title} onClose={() => setOpen(null)} onSubmit={async (v) => { await adminApi.post(`/admin/sellers/${open.seller.sellerId}/${open.action}`, v); toast(open.done); sellers.reload() }} />
         </Modal>
       )}
     </div>
@@ -92,7 +92,7 @@ export function AdminProducts() {
       {rejecting && (
         <Modal title="상품 거절" onClose={() => setRejecting(null)}>
           <p>{rejecting.name} 상품을 거절하는 사유를 적어 주세요. 셀러에게 보여요.</p>
-          <Form fields={[reason]} submit="상품 거절" onSubmit={async (v) => { await adminApi.patch(`/admin/products/${rejecting.id}/reject`, { ...v, contentVersion: rejecting.contentVersion }); setRejecting(null); toast('상품을 거절했어요.'); products.reload() }} />
+          <Form fields={[reason]} submit="상품 거절" onClose={() => setRejecting(null)} onSubmit={async (v) => { await adminApi.patch(`/admin/products/${rejecting.id}/reject`, { ...v, contentVersion: rejecting.contentVersion }); toast('상품을 거절했어요.'); products.reload() }} />
         </Modal>
       )}
     </div>
@@ -110,7 +110,6 @@ export function AdminCategories() {
   const c = open?.category
   const save = async (fn) => {
     await fn()
-    setOpen(null)
     toast('저장했어요.')
     tree.reload()
   }
@@ -136,12 +135,12 @@ export function AdminCategories() {
       </Loaded>
       {open?.type === 'create' && (
         <Modal title="카테고리 만들기" onClose={() => setOpen(null)}>
-          <Form fields={[name, parent, order]} initial={{ sortOrder: 0 }} submit="만들기" onSubmit={(v) => save(() => adminApi.post('/admin/categories', v))} />
+          <Form fields={[name, parent, order]} initial={{ sortOrder: 0 }} submit="만들기" onClose={() => setOpen(null)} onSubmit={(v) => save(() => adminApi.post('/admin/categories', v))} />
         </Modal>
       )}
       {open?.type === 'edit' && (
         <Modal title="카테고리 고치기" onClose={() => setOpen(null)}>
-          <Form fields={[name, order]} initial={c} submit="저장하기" onSubmit={(v) => save(() => adminApi.patch(`/admin/categories/${c.id}`, v))} />
+          <Form fields={[name, order]} initial={c} submit="저장하기" onClose={() => setOpen(null)} onSubmit={(v) => save(() => adminApi.patch(`/admin/categories/${c.id}`, v))} />
         </Modal>
       )}
       {open?.type === 'remove' && (

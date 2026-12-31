@@ -13,7 +13,6 @@ export function AdminCoupons() {
   const coupons = useLoad(() => adminApi.get('/admin/coupons', { page }), [page])
   const c = open?.coupon
   const finish = (message) => {
-    setOpen(null)
     toast(message)
     coupons.reload()
   }
@@ -38,7 +37,7 @@ export function AdminCoupons() {
       </Loaded>
       {open?.type === 'create' && (
         <Modal title="쿠폰 만들기" onClose={() => setOpen(null)}>
-          <Form grid fields={couponFields} submit="만들기" onSubmit={async (v) => { await adminApi.post('/admin/coupons', v); finish('쿠폰을 만들었어요.') }} />
+          <Form grid fields={couponFields} submit="만들기" onClose={() => setOpen(null)} onSubmit={async (v) => { await adminApi.post('/admin/coupons', v); finish('쿠폰을 만들었어요.') }} />
         </Modal>
       )}
       {open?.type === 'edit' && (
@@ -49,6 +48,7 @@ export function AdminCoupons() {
             fields={couponFields.filter((f) => f.type !== 'checkbox').map((f) => ({ ...f, required: false, emptyAs: undefined }))}
             initial={{ name: c.name, totalQuantity: c.totalQuantity }}
             submit="저장하기"
+            onClose={() => setOpen(null)}
             onSubmit={async (v) => {
               const changed = Object.fromEntries(Object.entries(v).filter(([k, value]) => value !== null && value !== c[k]))
               await adminApi.patch(`/admin/coupons/${c.couponId}`, changed)
@@ -99,7 +99,7 @@ export function AdminCouponEvents() {
       </Loaded>
       {open && (
         <Modal title="선착순 쿠폰 만들기" onClose={() => setOpen(false)}>
-          <Form fields={fields} submit="만들기" onSubmit={async (v) => { await adminApi.post('/admin/coupon-events', v); setOpen(false); toast('이벤트를 만들었어요.'); events.reload() }} />
+          <Form fields={fields} submit="만들기" onClose={() => setOpen(false)} onSubmit={async (v) => { await adminApi.post('/admin/coupon-events', v); toast('이벤트를 만들었어요.'); events.reload() }} />
         </Modal>
       )}
     </div>
@@ -150,9 +150,9 @@ export function AdminTimeSales() {
               { name: 'endAt', label: '종료', type: 'datetime-local', required: true },
             ]}
             submit="만들기"
+            onClose={() => setOpen(null)}
             onSubmit={async (v) => {
               await adminApi.post('/admin/time-sales', { ...v, products: rows.map((r) => ({ productId: Number(r.productId), salePrice: Number(r.salePrice), limitQuantity: Number(r.limitQuantity) })) })
-              setOpen(null)
               toast('타임세일을 만들었어요.')
               sales.reload()
             }}

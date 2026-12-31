@@ -16,16 +16,20 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.claim.component.ClaimRefundProcessor;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
+import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimReplayRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimSearchRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimCreateResponse;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimDetailResponse;
@@ -44,15 +48,19 @@ import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
+import com.kimkimkimjeonjeoni.domain.payment.service.PaymentIssueService;
 
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ClaimService {
 
+	private final ObjectMapper objectMapper;
 	private final OrderService orderService;
+	private final PaymentIssueService paymentIssueService;
 	private final ClaimRepository claimRepository;
 	private final OrderItemRepository orderItemRepository;
 	private final ClaimItemRepository claimItemRepository;
@@ -79,61 +87,22 @@ public class ClaimService {
 	// 기능 : 클레임 생성 (주문 잠금)
 	@Transactional
 	public ClaimCreateResponse createClaim(Long customerId, UUID idempotencyKey, ClaimCreateRequest request) {
-		LocalDateTime now = LocalDateTime.now();
+		return create(customerId, idempotencyKey, request, false);
+	}
 
-		// 1. 주문 조회 + 잠금
-		Order order = orderService.findMyOrderForUpdate(customerId, request.getOrderId());
+	// 기능 : 결과를 확인하지 못한 취소 다시 실행
+	// 잠금을 기다리는 동안 바뀐 이슈를 읽도록 READ_COMMITTED 사용
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public ClaimCreateResponse replayClaim(Long issueId) {
+		// 1. 주문 잠금
+		orderService.findOrderForUpdate(paymentIssueService.findIssueOrderId(issueId));
 
-		// 2. 중복 요청이면 이미 만든 클레임을 그대로 반환
-		String requestHash = request.createHash();
-		Optional<Claim> duplicate = findDuplicateClaim(customerId, idempotencyKey, requestHash);
-		if (duplicate.isPresent()) {
-			return ClaimCreateResponse.from(duplicate.get());
-		}
+		// 2. 이슈 읽음
+		ClaimReplayRequest replayRequest = objectMapper.readValue(
+			paymentIssueService.findReplayRequest(issueId), ClaimReplayRequest.class);
 
-		// 3. 주문 + 주문 상품 검증
-		validateOrderClaimable(order);
-		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
-		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
-		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
-
-		// 4. 같은 브랜드 상품만 클레임 가능
-		Long brandId = findBrandId(orderItems);
-
-		// 5. 환불 금액 계산 (남은 상품을 모두 취소하면 배송비도 환불)
-		Map<Long, Long> itemRefundAmounts = calculateItemRefundAmounts(request.getClaimType(), request.getItems(),
-			orderItems);
-		long totalRefundAmount = sumAmounts(itemRefundAmounts)
-			+ calculateDeliveryFeeRefund(request.getClaimType(), request.getItems(), order, allOrderItems);
-
-		// 6. 클레임 저장
-		Claim claim = claimRepository.save(Claim.create(
-			order.getId(),
-			customerId,
-			brandId,
-			request.getClaimType(),
-			request.getClaimReasonType(),
-			request.getReason(),
-			findPickupAddress(request, order),
-			totalRefundAmount,
-			idempotencyKey.toString(),
-			requestHash));
-
-		// 7. 클레임 상품 저장
-		List<ClaimItem> claimItems = claimItemRepository.saveAll(request.getItems().stream()
-			.map(item -> ClaimItem.create(
-				claim.getId(),
-				item.getOrderItemId(),
-				item.getQuantity(),
-				itemRefundAmounts.get(item.getOrderItemId())))
-			.toList());
-
-		// 8. 취소는 요청 즉시 환불 완료
-		if (claim.getClaimType() == ClaimType.CANCEL) {
-			claimRefundProcessor.refund(order, claim, claimItems, now);
-		}
-
-		return ClaimCreateResponse.from(claim);
+		return create(replayRequest.getCustomerId(), UUID.fromString(replayRequest.getIdempotencyKey()),
+			replayRequest.getRequest(), true);
 	}
 
 	// 기능 : 클레임 목록 조회
@@ -248,6 +217,13 @@ public class ClaimService {
 		}
 	}
 
+	// 환불 결과를 확인 중인 주문
+	private void validateNoUnconfirmedRefund(Long orderId) {
+		if (paymentIssueService.hasUnconfirmedRefund(orderId)) {
+			throw new BusinessException(PaymentErrorCode.REFUND_CHECKING);
+		}
+	}
+
 	// 요청한 주문 상품이 모두 이 주문의 상품인지 확인
 	private Map<Long, OrderItem> findRequestedOrderItemMap(List<OrderItem> allOrderItems,
 		List<ClaimItemRequest> items) {
@@ -332,4 +308,80 @@ public class ClaimService {
 		return brandIds.iterator().next();
 	}
 
+	// 취소 환불
+	private void refundCancelClaim(Order order, Claim claim, List<ClaimItem> claimItems, Long customerId,
+		UUID idempotencyKey, ClaimCreateRequest request, LocalDateTime now) {
+		try {
+			claimRefundProcessor.refund(order, claim, claimItems, now);
+		} catch (RefundUnconfirmedException e) {
+			String claimRequest = objectMapper.writeValueAsString(
+				ClaimReplayRequest.of(customerId, idempotencyKey.toString(), request));
+			paymentIssueService.recordRefundUnconfirmed(order.getId(), e.getPortonePaymentId(), e.getAmount(),
+				e.getReason(), e.getIdempotencyKey(), claimRequest, "PortOne 취소 결과를 확인하지 못함");
+			throw e;
+		}
+	}
+
+	// 클레임 생성
+	private ClaimCreateResponse create(Long customerId, UUID idempotencyKey, ClaimCreateRequest request,
+		boolean replay) {
+		LocalDateTime now = LocalDateTime.now();
+
+		// 1. 주문 조회 + 잠금
+		Order order = orderService.findMyOrderForUpdate(customerId, request.getOrderId());
+
+		// 2. 중복 요청이면 이미 만든 클레임을 그대로 반환
+		String requestHash = request.createHash();
+		Optional<Claim> duplicate = findDuplicateClaim(customerId, idempotencyKey, requestHash);
+		if (duplicate.isPresent()) {
+			return ClaimCreateResponse.from(duplicate.get());
+		}
+
+		// 3. 주문 + 주문 상품 검증
+		validateOrderClaimable(order);
+		if (!replay) {
+			validateNoUnconfirmedRefund(order.getId());
+		}
+		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
+		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
+		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
+
+		// 4. 같은 브랜드 상품만 클레임 가능
+		Long brandId = findBrandId(orderItems);
+
+		// 5. 환불 금액 계산 (남은 상품을 모두 취소하면 배송비도 환불)
+		Map<Long, Long> itemRefundAmounts = calculateItemRefundAmounts(request.getClaimType(), request.getItems(),
+			orderItems);
+		long totalRefundAmount = sumAmounts(itemRefundAmounts)
+			+ calculateDeliveryFeeRefund(request.getClaimType(), request.getItems(), order, allOrderItems);
+
+		// 6. 클레임 저장
+		Claim claim = claimRepository.save(Claim.create(
+			order.getId(),
+			customerId,
+			brandId,
+			request.getClaimType(),
+			request.getClaimReasonType(),
+			request.getReason(),
+			findPickupAddress(request, order),
+			totalRefundAmount,
+			idempotencyKey.toString(),
+			requestHash));
+
+		// 7. 클레임 상품 저장
+		List<ClaimItem> claimItems = claimItemRepository.saveAll(request.getItems().stream()
+			.map(item -> ClaimItem.create(
+				claim.getId(),
+				item.getOrderItemId(),
+				item.getQuantity(),
+				itemRefundAmounts.get(item.getOrderItemId())))
+			.toList());
+
+		// 8. 취소는 요청 즉시 환불 완료
+		if (claim.getClaimType() == ClaimType.CANCEL) {
+			refundCancelClaim(order, claim, claimItems, customerId, idempotencyKey, request, now);
+		}
+
+		return ClaimCreateResponse.from(claim);
+	}
 }

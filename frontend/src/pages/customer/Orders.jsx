@@ -158,10 +158,10 @@ export function OrderDetail() {
             <Modal title={`${reviewing.product.productName} 리뷰`} onClose={() => setReviewing(null)}>
               <Form
                 submit="리뷰 올리기"
+                onClose={() => setReviewing(null)}
                 fields={[ratingField, reviewField]}
                 onSubmit={async (v) => {
                   await customerApi.post('/customer/reviews', { orderItemId: reviewing.orderItemId, ...v })
-                  setReviewing(null)
                   toast('리뷰를 올렸어요.')
                 }}
               />
