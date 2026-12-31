@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.admin.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.enums.UserRole;
+import com.kimkimkimjeonjeoni.common.event.AdminDeactivatedEvent;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AdminErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
@@ -48,6 +50,7 @@ public class AdminService {
 	private final CustomerRepository customerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final ApplicationEventPublisher eventPublisher;
 
 	// 관리자 계정 생성 (super)
 	@Transactional
@@ -185,6 +188,11 @@ public class AdminService {
 
 		// 6. dto 변환
 		AdminStatusUpdateResponse response = AdminStatusUpdateResponse.from(admin);
+
+		// 7. 비활성화 시 이벤트 발행
+		if (admin.getStatus() != AdminStatus.ACTIVE) {
+			eventPublisher.publishEvent(AdminDeactivatedEvent.from(admin.getId()));
+		}
 
 		return response;
 	}

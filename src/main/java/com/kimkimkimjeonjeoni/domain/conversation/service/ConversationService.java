@@ -1,11 +1,13 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kimkimkimjeonjeoni.common.event.AdminAccessRevokedEvent;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
@@ -29,6 +31,7 @@ public class ConversationService {
 	private final ConversationRepository conversationRepository;
 	private final ConversationFinder conversationFinder;
 	private final ConversationMessageAppender messageAppender;
+	private final ApplicationEventPublisher eventPublisher;
 
 	/**
 	 * 문의(채팅방) 생성
@@ -78,12 +81,13 @@ public class ConversationService {
 		return ConversationDetailResponse.from(conversation);
 	}
 
-	/** 관리자 담당 해제 TODO: 담당 해제 후 구독 취소 방법 */
+	/** 관리자 담당 해제 (세션 종료라 다른 구독들도 모두 취소되는 단점 존재) */
 	@Transactional
 	public void releaseAdmin(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, adminId,
 			SenderType.ADMIN);
 		conversation.releaseAdmin();
+		eventPublisher.publishEvent(AdminAccessRevokedEvent.from(adminId));
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
 	}
 
