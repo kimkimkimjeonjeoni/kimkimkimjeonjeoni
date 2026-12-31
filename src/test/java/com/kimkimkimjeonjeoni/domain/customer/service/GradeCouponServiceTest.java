@@ -2,6 +2,7 @@ package com.kimkimkimjeonjeoni.domain.customer.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.YearMonth;
 import java.util.Map;
 import java.util.UUID;
 
@@ -60,6 +61,10 @@ class GradeCouponServiceTest {
 		assertIssued(gold, 20);
 		assertThat(countCoupons(suspended)).isZero();
 		assertThat(countCoupons(withdrawn)).isZero();
+		// 월말 23:59:59.999999까지 유효해야 한다 (다음 달로 반올림되면 안 된다)
+		assertThat(jdbcTemplate.queryForObject(
+			"select date_format(expires_at, '%Y-%m-%d %H:%i:%s.%f') from customer_coupons where customer_id = ?",
+			String.class, welcome)).isEqualTo(YearMonth.now().atEndOfMonth() + " 23:59:59.999999");
 	}
 
 	private void assertIssued(Long customerId, int rate) {

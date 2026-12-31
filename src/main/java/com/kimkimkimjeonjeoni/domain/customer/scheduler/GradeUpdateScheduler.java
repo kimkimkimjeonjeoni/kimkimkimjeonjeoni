@@ -26,4 +26,10 @@ public class GradeUpdateScheduler {
 		gradeCouponService.issueMonthlyCoupons();
 	}
 
+	// 1일 지급이 실패했거나 서버가 꺼져 있던 달을 채운다 (이미 지급한 등급은 건너뜀)
+	@Scheduled(cron = "0 30 5 * * *", zone = "Asia/Seoul")
+	public void retryGradeCoupons() {
+		gradeCouponService.issueMonthlyCoupons();
+	}
+
 }

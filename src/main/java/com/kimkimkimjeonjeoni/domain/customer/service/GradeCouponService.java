@@ -38,8 +38,8 @@ public class GradeCouponService {
 		LocalDateTime now = LocalDateTime.now();
 		YearMonth month = YearMonth.from(now);
 		LocalDateTime startAt = month.atDay(1).atStartOfDay();
-		// LocalTime.MAX는 DB에서 반올림돼 다음 달 1일이 되므로 초 단위까지만 쓴다
-		LocalDateTime endAt = month.atEndOfMonth().atTime(LocalTime.of(23, 59, 59));
+		// LocalTime.MAX는 DB에서 반올림돼 다음 달 1일이 되므로 마이크로초까지만 쓴다
+		LocalDateTime endAt = month.atEndOfMonth().atTime(LocalTime.of(23, 59, 59, 999_999_000));
 
 		for (Grade grade : gradeRepository.findAllForUpdate()) {
 			if (isIssued(grade, month)) {
