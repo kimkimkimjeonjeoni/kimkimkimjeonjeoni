@@ -22,16 +22,19 @@ public interface OrderRepository extends JpaRepository<Order, Long>, OrderCustom
 
 	Optional<Order> findByIdAndCustomerId(Long orderId, Long customerId);
 
+	// 만료된 주문 조회
 	@Query("""
 		SELECT o.id FROM Order o
-		WHERE o.status = :status AND o.createdAt < :deadline
-		ORDER BY o.createdAt ASC
+		WHERE o.status = :status AND o.createdAt < :deadline AND o.id > :afterId
+		ORDER BY o.id ASC
 		""")
 	List<Long> findExpiredOrderIdList(
 		@Param("status")
 		OrderStatus status,
 		@Param("deadline")
 		LocalDateTime deadline,
+		@Param("afterId")
+		Long afterId,
 		Limit limit);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

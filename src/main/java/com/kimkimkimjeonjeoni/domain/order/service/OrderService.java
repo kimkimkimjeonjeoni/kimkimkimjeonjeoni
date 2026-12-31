@@ -71,8 +71,8 @@ public class OrderService {
 	}
 
 	// 기능 : 결제 시간 지난 주문 ID 목록 조회
-	public List<Long> findExpiredOrderIdList(LocalDateTime deadline, int limit) {
-		return orderRepository.findExpiredOrderIdList(OrderStatus.PENDING_PAYMENT, deadline, Limit.of(limit));
+	public List<Long> findExpiredOrderIdList(LocalDateTime deadline, Long afterId, int limit) {
+		return orderRepository.findExpiredOrderIdList(OrderStatus.PENDING_PAYMENT, deadline, afterId, Limit.of(limit));
 	}
 
 	// 기능 : 주문 상품별 수량 ( Map<상품 ID, 수량> )
