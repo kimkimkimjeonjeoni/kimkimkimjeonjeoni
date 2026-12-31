@@ -133,7 +133,6 @@ jobs:
 
       # 사용자가 들어오는 주소(CloudFront → ALB → 서버)로 확인한다. 실패해도 자동으로 되돌리지 않는다.
       - name: Health check
-        if: steps.diff.outputs.changed == 'true'
         run: |
           curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 10 \
             https://kkkjji.click/api/actuator/health | grep '"status":"UP"'
@@ -187,6 +186,8 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         working-directory: frontend/dist
         run: |
+          # 중간에 실패하면 다음 실행에서 다시 올리도록, 먼저 기록을 무효로 만든다.
+          echo deploying | aws s3 cp - "s3://$FRONTEND_BUCKET/version.txt"
           aws s3 sync . "s3://$FRONTEND_BUCKET" --exclude index.html \
             --cache-control "public,max-age=31536000,immutable"
           aws s3 cp index.html "s3://$FRONTEND_BUCKET/index.html" --cache-control no-cache
