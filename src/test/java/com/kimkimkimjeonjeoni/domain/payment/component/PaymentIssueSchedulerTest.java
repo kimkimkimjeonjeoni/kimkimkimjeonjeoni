@@ -17,7 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;

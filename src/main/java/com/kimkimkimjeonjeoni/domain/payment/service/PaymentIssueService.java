@@ -6,12 +6,14 @@ import java.util.List;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
+import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentIssueResponse;
 import com.kimkimkimjeonjeoni.domain.payment.entity.PaymentIssue;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueStatus;
@@ -25,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 @Transactional(readOnly = true)
 public class PaymentIssueService {
 
+	private final OrderService orderService;
 	private final PaymentIssueRepository paymentIssueRepository;
 
 	// 기능 : 자동 취소 실패 기록
@@ -93,9 +96,20 @@ public class PaymentIssueService {
 	}
 
 	// 기능 : 관리자가 이슈를 닫는다
-	@Transactional
-	public PaymentIssueResponse closeByAdmin(Long issueId, String memo) {
-		PaymentIssue issue = findOpenIssue(issueId);
+	// 잠금을 기다리는 동안 바뀐 이슈를 읽도록 READ_COMMITTED 사용
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public PaymentIssueResponse updateIssueResolved(Long issueId, long checkedVersion, String memo) {
+		paymentIssueRepository.findOrderIdById(issueId).ifPresent(orderService::findOrderForUpdate);
+		PaymentIssue issue = paymentIssueRepository.findByIdForUpdate(issueId)
+			.orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_NOT_FOUND));
+		if (!issue.isOpen()) {
+			throw new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_ALREADY_CLOSED);
+		}
+
+		// 확인한 뒤 재시도 등으로 이슈가 바뀌었으면 닫지 않는다 (그사이 환불됐을 수 있음)
+		if (issue.getVersion() != checkedVersion) {
+			throw new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_CHANGED);
+		}
 		issue.closeByAdmin(memo, LocalDateTime.now());
 		return PaymentIssueResponse.from(issue);
 	}
@@ -106,10 +120,10 @@ public class PaymentIssueService {
 			type, PaymentIssueStatus.OPEN, PaymentIssue.MAX_AUTO_ATTEMPTS, afterId, Limit.of(limit));
 	}
 
-	// 재시도 실패 기록 (그사이 닫힌 이슈는 다시 열지 않는다)
+	// 재시도 실패 기록 (이슈를 잠근 뒤 확인해, 그사이 닫힌 이슈는 다시 열지 않는다)
 	@Transactional
 	public void recordRetryFailure(Long issueId, String lastError) {
-		paymentIssueRepository.findById(issueId)
+		paymentIssueRepository.findByIdForUpdate(issueId)
 			.filter(PaymentIssue::isOpen)
 			.ifPresent(issue -> issue.recordFailure(lastError, LocalDateTime.now()));
 	}
@@ -130,5 +144,21 @@ public class PaymentIssueService {
 	public boolean hasOtherUnconfirmedRefund(Long orderId, String idempotencyKey) {
 		return paymentIssueRepository.existsByOrderIdAndTypeAndStatusAndIdempotencyKeyNot(
 			orderId, PaymentIssueType.REFUND_UNCONFIRMED, PaymentIssueStatus.OPEN, idempotencyKey);
+	}
+
+	// 기능 : 이슈의 주문 ID
+	public Long findIssueOrderId(Long issueId) {
+		return paymentIssueRepository.findOrderIdById(issueId)
+			.orElseThrow(() -> new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_NOT_RETRYABLE));
+	}
+
+	// 기능 : 다시 실행할 클레임 요청
+	@Transactional(propagation = Propagation.MANDATORY)
+	public String findReplayRequest(Long issueId) {
+		PaymentIssue issue = findOpenIssue(issueId);
+		if (issue.getClaimRequest() == null) {
+			throw new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_NOT_RETRYABLE);
+		}
+		return issue.getClaimRequest();
 	}
 }

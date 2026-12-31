@@ -30,7 +30,8 @@ public enum PaymentErrorCode implements ErrorCode {
 	PAYMENT_ISSUE_UNSETTLED("PAYMENT-020", "PortOne 의 취소 내역이 우리 기록과 맞지 않습니다. PortOne 콘솔에서 확인해 주세요.", 409),
 	PAYMENT_ISSUE_NOT_RETRYABLE("PAYMENT-021", "반품 환불은 판매자가 검수 완료를 다시 처리해야 합니다.", 409),
 	PAYMENT_ISSUE_RETRY_FAILED("PAYMENT-022", "이번에도 취소 결과를 확인하지 못했습니다. PortOne 콘솔에서 확인해 주세요.", 502),
-	PAYMENT_ISSUE_REFUSED("PAYMENT-023", "PortOne 이 취소를 거절했습니다. 환불되지 않았으며 이슈를 닫았습니다.", 409);
+	PAYMENT_ISSUE_REFUSED("PAYMENT-023", "PortOne 이 취소를 거절했습니다. 환불되지 않았으며 이슈를 닫았습니다.", 409),
+	PAYMENT_ISSUE_CHANGED("PAYMENT-024", "확인하는 동안 결제 이슈가 바뀌었습니다. 목록을 새로 고친 뒤 다시 확인해 주세요.", 409);
 
 	private final String code;
 	private final String message;

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.ApiResponse;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.adminlog.annotation.AdminLog;
-import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueCloseRequest;
+import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentIssueResponse;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueStatus;
 import com.kimkimkimjeonjeoni.domain.payment.facade.PaymentIssueAdminFacade;
@@ -41,7 +41,7 @@ public class PaymentIssueAdminController {
 		return ResponseEntity.ok(ApiResponse.ok(paymentIssueAdminFacade.findPaymentIssueList(status, pageable)));
 	}
 
-	@PostMapping("/{issueId}/retry")
+	@PostMapping("/{issueId}/retries")
 	@AdminLog(action = "PAYMENT_ISSUE_RETRY", targetType = "PAYMENT_ISSUE", targetIdParam = "issueId")
 	public ResponseEntity<ApiResponse<PaymentIssueResponse>> retryPaymentIssue(
 		@PathVariable
@@ -49,14 +49,14 @@ public class PaymentIssueAdminController {
 		return ResponseEntity.ok(ApiResponse.ok(paymentIssueAdminFacade.retryPaymentIssue(issueId)));
 	}
 
-	@PatchMapping("/{issueId}/close")
+	@PatchMapping("/{issueId}")
 	@AdminLog(action = "PAYMENT_ISSUE_CLOSE", targetType = "PAYMENT_ISSUE", targetIdParam = "issueId")
-	public ResponseEntity<ApiResponse<PaymentIssueResponse>> closePaymentIssue(
+	public ResponseEntity<ApiResponse<PaymentIssueResponse>> updatePaymentIssue(
 		@PathVariable
 		Long issueId,
 		@Valid
 		@RequestBody
-		PaymentIssueCloseRequest request) {
-		return ResponseEntity.ok(ApiResponse.ok(paymentIssueAdminFacade.closePaymentIssue(issueId, request)));
+		PaymentIssueUpdateRequest request) {
+		return ResponseEntity.ok(ApiResponse.ok(paymentIssueAdminFacade.updatePaymentIssue(issueId, request)));
 	}
 }

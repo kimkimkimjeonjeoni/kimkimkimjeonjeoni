@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.custom.AutoCancelUnrecordedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmer;
@@ -91,15 +92,16 @@ public class OrderExpirationScheduler {
 		Payment payment = paymentService.findPaymentByOrderId(orderId);
 		try {
 			return paymentConfirmer.confirm(payment.getPortonePaymentId()).isSuccess();
+		} catch (AutoCancelUnrecordedException e) {
+			throw e; // 결제 이슈 기록 실패 -> 결제 대기로 두고 다음 주기에 다시
 		} catch (BusinessException e) {
 			// 승인할 수 없는 결제의 취소를 확인하지 못함 -> 결제 이슈로 남았으므로 만료해서 재고와 쿠폰을 돌려준다
-			// (재시도는 관리자 화면에서만, 매분 다시 조회하지 않음)
 			if (e.getErrorCode() == PaymentErrorCode.PAYMENT_NOT_FOUND
 				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CANCEL_FAILED
 				|| e.getErrorCode() == PaymentErrorCode.PAYMENT_CHECK_REQUIRED) {
 				return false;
 			}
-			throw e; // PortOne 장애 -> 건너뜀 (다음 주기에 다시)
+			throw e; // PortOne 장애 -> 건너뜀
 		}
 	}
 }

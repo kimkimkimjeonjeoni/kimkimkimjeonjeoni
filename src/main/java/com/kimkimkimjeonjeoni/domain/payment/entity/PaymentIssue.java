@@ -18,6 +18,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -76,6 +77,10 @@ public class PaymentIssue {
 	private LocalDateTime lastAttemptedAt;
 
 	private LocalDateTime resolvedAt;
+
+	@Version
+	@Column(nullable = false)
+	private long version;
 
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)

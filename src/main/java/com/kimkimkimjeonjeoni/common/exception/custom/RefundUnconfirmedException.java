@@ -1,5 +1,6 @@
-package com.kimkimkimjeonjeoni.common.exception;
+package com.kimkimkimjeonjeoni.common.exception.custom;
 
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 
 import lombok.Getter;

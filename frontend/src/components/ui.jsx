@@ -47,6 +47,18 @@ export function useAction() {
   return [run, busy]
 }
 
+// 요청이 끝났을 때 이 창이 아직 떠 있는지 확인한다 (요청 중에 창을 닫을 수 있다)
+function useMounted() {
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  return mounted
+}
+
 export const Btn = ({ kind = '', className = '', ...props }) => (
   <button type="button" className={`btn ${kind} ${className}`} {...props} />
 )
@@ -152,12 +164,16 @@ export function Modal({ title, onClose, children }) {
 /*
  * 입력 칸 목록으로 폼을 만든다.
  * field: { name, label, type, options, required, hint, ...input 속성 }
- * 서버가 알려준 칸별 오류는 해당 칸 아래에 보여준다.
+ * 서버가 알려준 칸별 오류는 해당 칸 아래에 보여준다. 요청 중에 창을 닫았으면 알림으로 보여준다.
+ * onClose: 저장에 성공하면 부른다. 이 폼이 아직 떠 있을 때만 불러서, 그사이 새로 연 창은 닫지 않는다.
+ *          onSubmit이 false를 돌려주면 닫지 않는다.
  */
-export function Form({ fields, initial = {}, submit, onSubmit, grid, children }) {
+export function Form({ fields, initial = {}, submit, onSubmit, onClose, grid, children }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? (f.type === 'checkbox' ? false : '')])),
   )
+  const toast = useToast()
+  const mounted = useMounted()
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (name, value) => setValues((v) => ({ ...v, [name]: value }))
@@ -174,9 +190,11 @@ export function Form({ fields, initial = {}, submit, onSubmit, grid, children })
       else body[f.name] = f.type === 'number' || f.asNumber ? Number(v) : v
     }
     try {
-      await onSubmit(body)
+      const result = await onSubmit(body)
+      if (result !== false && mounted.current) onClose?.()
     } catch (err) {
-      setError(err)
+      if (mounted.current) setError(err)
+      else toast(`${submit} 실패: ${Object.values(err.fields || {})[0] || err.message}`, true)
     } finally {
       setBusy(false)
     }
@@ -223,11 +241,12 @@ export function Form({ fields, initial = {}, submit, onSubmit, grid, children })
 
 export function Confirm({ title, children, action, danger, onConfirm, onClose }) {
   const [run, busy] = useAction()
+  const mounted = useMounted()
   return (
     <Modal title={title} onClose={onClose}>
       <p>{children}</p>
       <div className="row">
-        <Btn kind={danger ? 'danger' : ''} disabled={busy} onClick={async () => (await run(onConfirm)) && onClose()}>{action}</Btn>
+        <Btn kind={danger ? 'danger' : ''} disabled={busy} onClick={async () => (await run(onConfirm)) && mounted.current && onClose()}>{action}</Btn>
         <Btn kind="plain" onClick={onClose}>취소</Btn>
       </div>
     </Modal>

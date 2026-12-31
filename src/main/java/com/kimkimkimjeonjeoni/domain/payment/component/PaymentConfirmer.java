@@ -3,6 +3,7 @@ package com.kimkimkimjeonjeoni.domain.payment.component;
 import org.springframework.stereotype.Component;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.custom.AutoCancelUnrecordedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGateway;
 import com.kimkimkimjeonjeoni.domain.payment.port.PaymentGatewayCancelInfo;
@@ -46,21 +47,24 @@ public class PaymentConfirmer {
 		if (partial ? !cancelInfo.isSucceeded() : !cancelInfo.isAccepted()) {
 			log.error("PortOne 자동 취소 미확인, 수동 확인 필요: portonePaymentId={}, amount={}, status={}, reason={}",
 				portonePaymentId, result.getCancelAmount(), cancelInfo.getStatus(), result.getCancelReason());
-			recordFailure(portonePaymentId, result, idempotencyKey, cancelInfo.getStatus());
-			throw new BusinessException(
-				partial ? PaymentErrorCode.PAYMENT_CHECK_REQUIRED : PaymentErrorCode.PAYMENT_CANCEL_FAILED);
+			PaymentErrorCode errorCode = partial ? PaymentErrorCode.PAYMENT_CHECK_REQUIRED
+				: PaymentErrorCode.PAYMENT_CANCEL_FAILED;
+			boolean recorded = recordFailure(portonePaymentId, result, idempotencyKey, cancelInfo.getStatus());
+			throw recorded ? new BusinessException(errorCode) : new AutoCancelUnrecordedException(errorCode);
 		}
-		paymentIssueService.resolve(idempotencyKey); // 앞서 실패했던 취소가 이번에 성공했으면 이슈를 닫는다
+		paymentIssueService.resolve(idempotencyKey);
 	}
 
 	// 기록에 실패해도 원래 오류(자동 취소 미확인)로 응답한다
-	private void recordFailure(String portonePaymentId, PaymentConfirmResult result, String idempotencyKey,
+	private boolean recordFailure(String portonePaymentId, PaymentConfirmResult result, String idempotencyKey,
 		String cancelStatus) {
 		try {
 			paymentIssueService.recordAutoCancelFailure(portonePaymentId, result.getCancelAmount(),
 				result.getCancelReason(), idempotencyKey, "PortOne 자동 취소 미확인: status=" + cancelStatus);
+			return true;
 		} catch (RuntimeException e) {
 			log.error("자동 취소 실패를 결제 이슈로 기록하지 못함: portonePaymentId={}", portonePaymentId, e);
+			return false;
 		}
 	}
 }

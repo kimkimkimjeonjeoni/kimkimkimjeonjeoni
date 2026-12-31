@@ -16,10 +16,11 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
@@ -90,8 +91,16 @@ public class ClaimService {
 	}
 
 	// 기능 : 결과를 확인하지 못한 취소 다시 실행
-	@Transactional
-	public ClaimCreateResponse replayClaim(ClaimReplayRequest replayRequest) {
+	// 잠금을 기다리는 동안 바뀐 이슈를 읽도록 READ_COMMITTED 사용
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public ClaimCreateResponse replayClaim(Long issueId) {
+		// 1. 주문 잠금
+		orderService.findOrderForUpdate(paymentIssueService.findIssueOrderId(issueId));
+
+		// 2. 이슈 읽음
+		ClaimReplayRequest replayRequest = objectMapper.readValue(
+			paymentIssueService.findReplayRequest(issueId), ClaimReplayRequest.class);
+
 		return create(replayRequest.getCustomerId(), UUID.fromString(replayRequest.getIdempotencyKey()),
 			replayRequest.getRequest(), true);
 	}

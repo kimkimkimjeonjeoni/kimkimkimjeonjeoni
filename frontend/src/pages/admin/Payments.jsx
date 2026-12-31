@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 import {adminApi} from '../../api/client'
 import {Btn, Form, Loaded, Modal, Pager, Table, Tabs, useAction, useToast} from '../../components/ui'
 import {dateTime, won} from '../../lib/format'
@@ -98,14 +98,22 @@ function PaymentIssues() {
   const [query, setQuery] = useState({page: 0, status: 'OPEN'})
   const [closing, setClosing] = useState(null)
   const issues = useLoad(() => adminApi.get('/admin/payment-issues', query), [JSON.stringify(query)])
+
+  // 이슈를 처리해 지금 페이지가 비었으면 남아 있는 마지막 페이지로 이동
+  useEffect(() => {
+    const d = issues.data
+    if (d && d.content.length === 0 && d.currentPage > 0) {
+      setQuery((q) => ({...q, page: Math.max(0, d.totalPages - 1)}))
+    }
+  }, [issues.data])
+
   // 실패해도 시도 횟수가 늘거나 이슈가 닫힐 수 있어 목록을 다시 불러온다
   const retry = async (issue) => {
-    await run(() => adminApi.post(`/admin/payment-issues/${issue.id}/retry`), '취소를 확인하고 이슈를 닫았어요.')
+    await run(() => adminApi.post(`/admin/payment-issues/${issue.id}/retries`), '취소를 확인하고 이슈를 닫았어요.')
     issues.reload()
   }
   const close = async (body) => {
-    await adminApi.patch(`/admin/payment-issues/${closing.id}/close`, body)
-    setClosing(null)
+    await adminApi.patch(`/admin/payment-issues/${closing.id}`, {...body, status: 'RESOLVED'})
     toast('이슈를 닫았어요.')
     issues.reload()
   }
@@ -151,7 +159,7 @@ function PaymentIssues() {
             <dt>금액</dt><dd>{won(closing.amount)}</dd>
           </dl>
           <p className="note">PortOne 콘솔에서 취소 내역을 먼저 확인해 주세요. 이슈를 닫아도 환불되거나 환불 기록이 바뀌지 않아요.</p>
-          <Form fields={CLOSE_FIELDS} submit="이슈 닫기" onSubmit={close}/>
+          <Form fields={CLOSE_FIELDS} submit="이슈 닫기" onClose={() => setClosing(null)} onSubmit={close}/>
         </Modal>
       )}
     </section>

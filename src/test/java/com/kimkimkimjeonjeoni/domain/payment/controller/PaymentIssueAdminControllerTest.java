@@ -60,14 +60,16 @@ class PaymentIssueAdminControllerTest {
 	@Test
 	@DisplayName("처리 내용을 적으면 이슈를 닫고, force 를 보내지 않으면 PortOne 확인을 거친다")
 	void closePaymentIssue_returns200() throws Exception {
-		mockMvc.perform(close("{\"memo\": \"확인함\"}", AdminRole.OPERATOR)).andExpect(status().isOk());
+		mockMvc.perform(close("{\"status\": \"RESOLVED\", \"memo\": \"확인함\"}", AdminRole.OPERATOR))
+			.andExpect(status().isOk());
 
 		then(paymentIssueAdminFacade).should()
-			.closePaymentIssue(eq(10L), argThat(request -> "확인함".equals(request.getMemo()) && !request.isForce()));
+			.updatePaymentIssue(eq(10L), argThat(request -> "확인함".equals(request.getMemo()) && !request.isForce()));
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"{}", "{\"memo\": \" \", \"force\": true}"})
+	@ValueSource(strings = {"{\"status\": \"RESOLVED\"}",
+		"{\"status\": \"RESOLVED\", \"memo\": \" \", \"force\": true}"})
 	@DisplayName("처리 내용이 없으면 400을 반환한다")
 	void closePaymentIssue_withoutMemo_returns400(String body) throws Exception {
 		mockMvc.perform(close(body, AdminRole.OPERATOR)).andExpect(status().isBadRequest());
@@ -78,11 +80,11 @@ class PaymentIssueAdminControllerTest {
 	@Test
 	@DisplayName("운영 관리자는 이슈를 다시 시도할 수 있고, CS 관리자는 할 수 없다 (403)")
 	void retryPaymentIssue_onlyOperator() throws Exception {
-		mockMvc.perform(post("/admin/payment-issues/10/retry").with(loginAs(AdminRole.CS)))
+		mockMvc.perform(post("/admin/payment-issues/10/retries").with(loginAs(AdminRole.CS)))
 			.andExpect(status().isForbidden());
 		then(paymentIssueAdminFacade).shouldHaveNoInteractions();
 
-		mockMvc.perform(post("/admin/payment-issues/10/retry").with(loginAs(AdminRole.OPERATOR)))
+		mockMvc.perform(post("/admin/payment-issues/10/retries").with(loginAs(AdminRole.OPERATOR)))
 			.andExpect(status().isOk());
 		then(paymentIssueAdminFacade).should().retryPaymentIssue(10L);
 	}
@@ -90,13 +92,14 @@ class PaymentIssueAdminControllerTest {
 	@Test
 	@DisplayName("CS 관리자는 이슈를 닫을 수 없다 (403)")
 	void closePaymentIssue_byCsAdmin_returns403() throws Exception {
-		mockMvc.perform(close("{\"memo\": \"확인함\"}", AdminRole.CS)).andExpect(status().isForbidden());
+		mockMvc.perform(close("{\"status\": \"RESOLVED\", \"memo\": \"확인함\"}", AdminRole.CS))
+			.andExpect(status().isForbidden());
 
 		then(paymentIssueAdminFacade).shouldHaveNoInteractions();
 	}
 
 	private RequestBuilder close(String body, AdminRole role) {
-		return patch("/admin/payment-issues/10/close").with(loginAs(role))
+		return patch("/admin/payment-issues/10").with(loginAs(role))
 			.contentType(MediaType.APPLICATION_JSON).content(body);
 	}
 

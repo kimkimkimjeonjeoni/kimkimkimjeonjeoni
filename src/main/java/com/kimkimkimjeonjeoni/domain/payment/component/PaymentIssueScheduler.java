@@ -10,9 +10,8 @@ import org.springframework.stereotype.Component;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
-import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimReplayRequest;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.payment.entity.PaymentIssue;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueType;
@@ -77,7 +76,7 @@ public class PaymentIssueScheduler {
 			return true; // 목록을 조회한 뒤 관리자가 닫음
 		}
 		try {
-			claimService.replayClaim(objectMapper.readValue(issue.getClaimRequest(), ClaimReplayRequest.class));
+			claimService.replayClaim(issue.getId());
 			log.info("결과 미확인 환불 복구: issueId={}", issue.getId());
 		} catch (RefundUnconfirmedException e) {
 			log.warn("결과 미확인 환불 재시도도 확인 실패: issueId={}", issue.getId()); // 이슈에 이미 기록됨
@@ -85,6 +84,9 @@ public class PaymentIssueScheduler {
 			if (e.getErrorCode() == PaymentErrorCode.PAYMENT_GATEWAY_ERROR) {
 				log.warn("PortOne 장애로 결제 이슈를 확인하지 못함: issueId={}", issue.getId());
 				return false;
+			}
+			if (e.getErrorCode() == PaymentErrorCode.PAYMENT_ISSUE_ALREADY_CLOSED) {
+				return true; // 관리자 종료
 			}
 			log.warn("결제 이슈 재시도 실패: issueId={}, code={}", issue.getId(), e.getErrorCode().getCode());
 			paymentIssueService.recordRetryFailure(issue.getId(), e.getMessage());

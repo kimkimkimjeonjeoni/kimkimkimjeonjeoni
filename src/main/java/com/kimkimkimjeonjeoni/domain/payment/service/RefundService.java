@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Payment;
 import com.kimkimkimjeonjeoni.domain.payment.entity.Refund;
@@ -30,7 +30,7 @@ public class RefundService {
 
 	// 기능 : 결제 부분 환불
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void refund(Long orderId, Long claimId, long amount, String reason, LocalDateTime now) {
+	public void refund(Long orderId, Long claimId, String claimKey, long amount, String reason, LocalDateTime now) {
 		if (amount == 0) {
 			return;
 		}
@@ -46,7 +46,7 @@ public class RefundService {
 
 		// 3. 결제에 반영하고 DB 에 먼저 보냄
 		long cancelledBefore = payment.getCancelledAmount();
-		String idempotencyKey = createIdempotencyKey(payment, amount);
+		String idempotencyKey = createIdempotencyKey(payment, amount, claimKey);
 		if (paymentIssueService.hasOtherUnconfirmedRefund(orderId, idempotencyKey)) {
 			throw new BusinessException(PaymentErrorCode.REFUND_CHECKING);
 		}
@@ -116,7 +116,8 @@ public class RefundService {
 		return refused;
 	}
 
-	private String createIdempotencyKey(Payment payment, long amount) {
-		return "refund-" + payment.getPortonePaymentId() + "-" + payment.getCancelledAmount() + "-" + amount;
+	private String createIdempotencyKey(Payment payment, long amount, String claimKey) {
+		return "refund-" + payment.getPortonePaymentId() + "-" + payment.getCancelledAmount() + "-" + amount
+			+ "-" + claimKey;
 	}
 }

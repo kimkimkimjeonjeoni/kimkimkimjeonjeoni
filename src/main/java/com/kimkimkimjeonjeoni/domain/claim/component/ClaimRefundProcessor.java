@@ -89,8 +89,9 @@ public class ClaimRefundProcessor {
 			}
 		}
 
-		// 7. PortOne 부분 취소 + 결제/환불 기록 (환불한 뒤 롤백되지 않도록 마지막에 처리, 실패하면 예외 -> 모두 롤백)
-		refundService.refund(order.getId(), claim.getId(), claim.getRefundAmount(), refundReason(claim), now);
+		// 7. PortOne 부분 취소 + 결제/환불 기록
+		refundService.refund(order.getId(), claim.getId(), claim.getIdempotencyKey(), claim.getRefundAmount(),
+			refundReason(claim), now);
 	}
 
 	// ============================== Helper ===================================

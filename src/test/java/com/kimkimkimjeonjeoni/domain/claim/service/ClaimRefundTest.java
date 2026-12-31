@@ -54,7 +54,7 @@ import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
 import com.kimkimkimjeonjeoni.domain.order.facade.OrderFacade;
 import com.kimkimkimjeonjeoni.domain.order.facade.SellerOrderFacade;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentIssueScheduler;
-import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueCloseRequest;
+import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentIssueResponse;
 import com.kimkimkimjeonjeoni.domain.payment.entity.PaymentIssue;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueStatus;
@@ -523,16 +523,17 @@ class ClaimRefundTest {
 	}
 
 	private PaymentIssueResponse closeIssue(Long issueId, boolean force) {
-		PaymentIssueCloseRequest request = new PaymentIssueCloseRequest();
+		PaymentIssueUpdateRequest request = new PaymentIssueUpdateRequest();
 		ReflectionTestUtils.setField(request, "memo", "콘솔에서 확인함");
 		ReflectionTestUtils.setField(request, "force", force);
-		return paymentIssueAdminFacade.closePaymentIssue(issueId, request);
+		return paymentIssueAdminFacade.updatePaymentIssue(issueId, request);
 	}
 
+	// 가장 최근 이슈 (클레임마다 따로 생긴다)
 	private Map<String, Object> findIssue() {
 		return jdbcTemplate.queryForMap("""
 			select status, attempt_count as attempts, claim_request as request, idempotency_key as idempotencyKey
-			from payment_issues where order_id = ?""", order.getOrderId());
+			from payment_issues where order_id = ? order by id desc limit 1""", order.getOrderId());
 	}
 
 	private ClaimCreateResponse createClaim(ClaimType claimType, int quantity) {

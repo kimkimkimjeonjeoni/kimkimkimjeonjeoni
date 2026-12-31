@@ -115,9 +115,9 @@ export function MyProfile() {
                 key={open}
                 submit="저장하기"
                 fields={EDIT[open][1]}
+                onClose={() => setOpen(null)}
                 onSubmit={async (v) => {
                   await customerApi.patch(`/customer/me/${open}`, v)
-                  setOpen(null)
                   if (open === 'password') return leave('비밀번호를 바꿨어요. 다시 로그인해 주세요.')
                   toast('저장했어요.')
                   me.reload()
@@ -174,7 +174,7 @@ export function MyReviews() {
       </Loaded>
       {editing && (
         <Modal title="리뷰 고치기" onClose={() => setEditing(null)}>
-          <Form submit="저장하기" initial={editing} fields={[ratingField, reviewField]} onSubmit={async (v) => { await customerApi.patch(`/customer/reviews/${editing.id}`, v); setEditing(null); toast('리뷰를 고쳤어요.'); reviews.reload() }} />
+          <Form submit="저장하기" onClose={() => setEditing(null)} initial={editing} fields={[ratingField, reviewField]} onSubmit={async (v) => { await customerApi.patch(`/customer/reviews/${editing.id}`, v); toast('리뷰를 고쳤어요.'); reviews.reload() }} />
         </Modal>
       )}
       {removing && (

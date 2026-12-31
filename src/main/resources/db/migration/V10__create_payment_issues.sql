@@ -16,6 +16,7 @@ create table payment_issues
     resolved_at         datetime(6)  null,
     created_at          datetime(6)  not null,
     updated_at          datetime(6)  not null,
+    version             bigint       not null default 0,
     constraint uk_payment_issue_idempotency_key unique (idempotency_key)
 );
 

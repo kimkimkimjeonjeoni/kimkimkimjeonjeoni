@@ -4,14 +4,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
-import com.kimkimkimjeonjeoni.common.exception.RefundUnconfirmedException;
+import com.kimkimkimjeonjeoni.common.exception.custom.RefundUnconfirmedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
-import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimReplayRequest;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmResult;
 import com.kimkimkimjeonjeoni.domain.payment.component.PaymentConfirmer;
-import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueCloseRequest;
+import com.kimkimkimjeonjeoni.domain.payment.dto.request.PaymentIssueUpdateRequest;
 import com.kimkimkimjeonjeoni.domain.payment.dto.response.PaymentIssueResponse;
 import com.kimkimkimjeonjeoni.domain.payment.entity.PaymentIssue;
 import com.kimkimkimjeonjeoni.domain.payment.enums.PaymentIssueStatus;
@@ -41,13 +40,16 @@ public class PaymentIssueAdminFacade {
 		return paymentIssueService.findPaymentIssueList(status, pageable);
 	}
 
-	// 기능 : 결제 이슈 닫기
-	public PaymentIssueResponse closePaymentIssue(Long issueId, PaymentIssueCloseRequest request) {
+	// 기능 : 결제 이슈 상태 변경 (닫기)
+	public PaymentIssueResponse updatePaymentIssue(Long issueId, PaymentIssueUpdateRequest request) {
 		PaymentIssue issue = paymentIssueService.findOpenIssue(issueId);
+		long checkedVersion = issue.getVersion(); // 이 시점 이후 바뀌면 닫지 않음
+
+		// PortOne 조회는 잠금 밖에서 (바뀌었는지는 잠근 뒤 버전으로 확인)
 		if (!request.isForce() && !isSettled(issue)) {
 			throw new BusinessException(PaymentErrorCode.PAYMENT_ISSUE_UNSETTLED);
 		}
-		return paymentIssueService.closeByAdmin(issueId, request.getMemo());
+		return paymentIssueService.updateIssueResolved(issueId, checkedVersion, request.getMemo());
 	}
 
 	// 기능 : 결제 이슈 다시 시도 (자동 재시도 횟수를 다 쓴 이슈도 가능)
@@ -79,14 +81,15 @@ public class PaymentIssueAdminFacade {
 		paymentIssueService.resolve(issue.getIdempotencyKey());
 	}
 
-	// 처음 요청 그대로 다시 실행한다 (PortOne 에서 이미 취소됐으면 그 취소를 기록만 함)
+	// 처음 요청 그대로 다시 실행
 	private void retryRefund(PaymentIssue issue) {
 		try {
-			claimService.replayClaim(objectMapper.readValue(issue.getClaimRequest(), ClaimReplayRequest.class));
+			claimService.replayClaim(issue.getId());
 		} catch (RefundUnconfirmedException e) {
 			throw e; // 이슈에 이미 기록됨
 		} catch (BusinessException e) {
-			if (e.getErrorCode() != PaymentErrorCode.PAYMENT_GATEWAY_ERROR) {
+			if (e.getErrorCode() != PaymentErrorCode.PAYMENT_GATEWAY_ERROR
+				&& e.getErrorCode() != PaymentErrorCode.PAYMENT_ISSUE_ALREADY_CLOSED) {
 				paymentIssueService.recordRetryFailure(issue.getId(), e.getMessage());
 			}
 			throw e;
