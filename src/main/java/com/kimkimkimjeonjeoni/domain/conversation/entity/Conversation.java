@@ -142,7 +142,7 @@ public class Conversation {
 	}
 
 	private Long lastReadMessageIdOf(SenderType reader) {
-		return switch(reader) {
+		return switch (reader) {
 			case ADMIN -> adminLastReadMessageId;
 			case CUSTOMER -> customerLastReadMessageId;
 			case SYSTEM -> throw invalidSender(reader);
