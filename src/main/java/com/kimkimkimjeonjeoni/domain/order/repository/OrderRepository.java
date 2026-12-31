@@ -22,6 +22,8 @@ public interface OrderRepository extends JpaRepository<Order, Long>, OrderCustom
 
 	Optional<Order> findByIdAndCustomerId(Long orderId, Long customerId);
 
+	boolean existsByIdAndCustomerId(Long orderId, Long customerId);
+
 	@Query("""
 		SELECT o.id FROM Order o
 		WHERE o.status = :status AND o.createdAt < :deadline

@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.common.security.AuthUser;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationCreateRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.CustomerConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.message.ConversationMessageResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationMessageService;
@@ -46,6 +48,14 @@ public class ConversationController {
 		ConversationCreateRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(
 			conversationService.createConversation(authUser.getId(), request));
+	}
+
+	@GetMapping("/unread-count")
+	public ResponseEntity<CustomerConversationCountResponse> countUnread(
+		@AuthenticationPrincipal
+		AuthUser authUser) {
+		return ResponseEntity.ok().body(
+			conversationService.countCustomerUnread(authUser.getId()));
 	}
 
 	@GetMapping("/{conversationId}")
@@ -83,5 +93,30 @@ public class ConversationController {
 		return ResponseEntity.ok().body(
 			messageService.findConversationMessageList(conversationId, authUser.getId(), SenderType.CUSTOMER,
 				request));
+	}
+
+	@PostMapping("/{conversationId}/read")
+	public ResponseEntity<Void> readConversation(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId,
+		@Valid
+		@RequestBody
+		ConversationReadRequest request) {
+		conversationService.readConversation(conversationId, authUser.getId(), SenderType.CUSTOMER, request);
+		return ResponseEntity.noContent().build();
+	}
+
+	@PostMapping("/{conversationId}/leave")
+	public ResponseEntity<Void> leaveConversation(
+		@AuthenticationPrincipal
+		AuthUser authUser,
+		@Positive(message = CONVERSATION_ID_POSITIVE)
+		@PathVariable
+		Long conversationId) {
+		conversationService.leaveConversation(conversationId, authUser.getId());
+		return ResponseEntity.noContent().build();
 	}
 }
