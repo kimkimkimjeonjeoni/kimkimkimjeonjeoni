@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
 import { ProductGrid } from '../../components/ProductCard'
-import { Loaded, Pager, Tabs } from '../../components/ui'
+import { Loaded, Pager } from '../../components/ui'
 import { flatCategories, num } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 
@@ -26,16 +26,25 @@ export default function Products() {
 
   const all = flatCategories(categories.data)
   const picked = all.find((c) => String(c.id) === q.categoryId)
-  const title = q.keyword ? `‘${q.keyword}’ 검색 결과` : picked?.name || '전체 상품'
+  // 소분류를 골라도 제목과 탭은 맨 위 카테고리 기준으로 유지한다
+  const has = (c) => flatCategories([c]).some((x) => String(x.id) === q.categoryId)
+  const root = (categories.data || []).find(has)
+  const tabs = [[root?.id ?? '', '전체'], ...(root ? root.children || [] : categories.data || []).map((c) => [c.id, c.name, has(c)])]
+  const title = q.keyword ? `‘${q.keyword}’ 검색 결과` : root?.name || picked?.name || '전체 상품'
 
   return (
     <div className="stack">
-      <div className="row between">
+      <div className="cat-head">
         <h1>{title}</h1>
-        {list.data && <span className="muted">{num(list.data.totalElements)}개</span>}
+        {list.data && <strong>{num(list.data.totalElements)}개 상품</strong>}
       </div>
-      {!q.keyword && picked?.children?.length > 0 && (
-        <Tabs options={picked.children.map((c) => [String(c.id), c.name])} value={q.categoryId} onChange={(categoryId) => update({ categoryId })} />
+      {!q.keyword && (
+        <nav className="cat-tabs" aria-label="세부 분류">
+          {tabs.map(([id, name, active], i) => {
+            const on = i === 0 ? !tabs.some((t) => t[2]) : active
+            return <button key={id} type="button" aria-pressed={on} onClick={() => update({ categoryId: String(id) })}>{name}</button>
+          })}
+        </nav>
       )}
       {q.keyword && (
         <form
@@ -65,7 +74,9 @@ export default function Products() {
           <button className="btn" style={{ alignSelf: 'end' }}>조건 적용</button>
         </form>
       )}
-      <Tabs options={SORTS} value={sort} onChange={(v) => update({ sort: v })} />
+      <select className="sort" aria-label="정렬" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+        {SORTS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+      </select>
       <Loaded state={list} empty={q.keyword ? '맞는 상품이 없어요. 다른 검색어나 조건으로 찾아보세요.' : '아직 판매 중인 상품이 없어요.'}>
         {(d) => (
           <>

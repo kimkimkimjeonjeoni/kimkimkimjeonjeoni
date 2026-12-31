@@ -25,6 +25,7 @@ export function Login({ role }) {
       />
       {role === 'customer' && <p>아직 회원이 아니신가요? <Link to="/signup">회원가입</Link></p>}
       {role === 'seller' && <p>입점하고 싶으신가요? <Link to="/seller/signup">셀러 신청</Link></p>}
+      {role === 'seller' && <p><Link to="/seller/password">비밀번호를 잊으셨나요?</Link></p>}
     </div>
   )
 }

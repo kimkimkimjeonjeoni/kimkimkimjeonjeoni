@@ -11,7 +11,7 @@
   --good: #17734f; /* 완료, 승인 */
 
   /* 글꼴 */
-  --font-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-sign: var(--font-body);
 
   /* 글자 크기 */

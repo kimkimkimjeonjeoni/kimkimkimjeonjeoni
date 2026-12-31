@@ -33,10 +33,13 @@ function BrandCoupons({ brandId }) {
   const { pathname } = useLocation()
   const [run, busy] = useAction()
   const coupons = useLoad(() => customerApi.get(`/brands/${brandId}/coupons`), [brandId])
+  // shortcut: 새로고침하면 사라진다. 쿠폰 목록 API가 발급 여부를 주면 그 값을 쓴다
+  const [issued, setIssued] = useState([])
 
   const issue = async (couponId) => {
     if (!session) return navigate('/login', { state: { from: pathname } })
-    await run(() => customerApi.post('/customer/user-coupons', { couponId }), '쿠폰을 받았어요. 주문서에서 쓸 수 있어요.')
+    const ok = await run(() => customerApi.post('/customer/user-coupons', { couponId }), '쿠폰을 받았어요. 주문서에서 쓸 수 있어요.')
+    if (ok) setIssued((ids) => [...ids, couponId])
     coupons.reload()
   }
 
@@ -49,7 +52,7 @@ function BrandCoupons({ brandId }) {
             {list.map((c) => (
               <Coupon key={c.couponId} coupon={c}>
                 <p className="small muted">{dateTime(c.validEndAt)}까지 사용, {num(c.remainingQuantity)}장 남음</p>
-                <Btn disabled={busy} onClick={() => issue(c.couponId)}>쿠폰 받기</Btn>
+                <Btn disabled={busy || (session && issued.includes(c.couponId))} onClick={() => issue(c.couponId)}>{session && issued.includes(c.couponId) ? '발급 완료' : '쿠폰 받기'}</Btn>
               </Coupon>
             ))}
           </ul>
