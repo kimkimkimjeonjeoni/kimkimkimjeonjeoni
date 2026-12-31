@@ -26,13 +26,15 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @Table(name = "payment_issues",
-	uniqueConstraints = @UniqueConstraint(name = "uk_payment_issue_payment_type",
-		columnNames = {"portone_payment_id", "type"}),
-	indexes = @Index(name = "idx_payment_issue_status", columnList = "status, id"))
+	uniqueConstraints = @UniqueConstraint(name = "uk_payment_issue_idempotency_key", columnNames = "idempotency_key"),
+	indexes = {
+		@Index(name = "idx_payment_issue_status", columnList = "status, id"),
+		@Index(name = "idx_payment_issue_order", columnList = "order_id, status")})
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PaymentIssue {
 
-	private static final int MAX_AUTO_ATTEMPTS = 5;
+	public static final int MAX_AUTO_ATTEMPTS = 5;
+	private static final int MAX_ERROR_LENGTH = 500;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -49,6 +51,9 @@ public class PaymentIssue {
 	@Column(name = "portone_payment_id", nullable = false, length = 100)
 	private String portonePaymentId;
 
+	@Column(name = "order_id")
+	private Long orderId;
+
 	@Column(nullable = false)
 	private long amount;
 
@@ -57,6 +62,9 @@ public class PaymentIssue {
 
 	@Column(nullable = false, length = 256)
 	private String idempotencyKey;
+
+	@Column(columnDefinition = "TEXT")
+	private String claimRequest;
 
 	@Column(nullable = false)
 	private int attemptCount;
@@ -78,16 +86,18 @@ public class PaymentIssue {
 	private LocalDateTime updatedAt;
 
 	@Builder(access = AccessLevel.PRIVATE)
-	private PaymentIssue(PaymentIssueType type, String portonePaymentId, long amount, String reason,
-		String idempotencyKey, String lastError, LocalDateTime now) {
+	private PaymentIssue(PaymentIssueType type, Long orderId, String portonePaymentId, long amount, String reason,
+		String idempotencyKey, String claimRequest, String lastError, LocalDateTime now) {
 		this.type = type;
 		this.status = PaymentIssueStatus.OPEN;
+		this.orderId = orderId;
 		this.portonePaymentId = portonePaymentId;
 		this.amount = amount;
 		this.reason = reason;
 		this.idempotencyKey = idempotencyKey;
+		this.claimRequest = claimRequest;
 		this.attemptCount = 1;
-		this.lastError = lastError;
+		this.lastError = truncate(lastError);
 		this.lastAttemptedAt = now;
 	}
 
@@ -104,11 +114,26 @@ public class PaymentIssue {
 			.build();
 	}
 
+	public static PaymentIssue refundUnconfirmed(Long orderId, String portonePaymentId, long amount, String reason,
+		String idempotencyKey, String claimRequest, String lastError, LocalDateTime now) {
+		return PaymentIssue.builder()
+			.type(PaymentIssueType.REFUND_UNCONFIRMED)
+			.orderId(orderId)
+			.portonePaymentId(portonePaymentId)
+			.amount(amount)
+			.reason(reason)
+			.idempotencyKey(idempotencyKey)
+			.claimRequest(claimRequest)
+			.lastError(lastError)
+			.now(now)
+			.build();
+	}
+
 	// 다시 실패
 	public void recordFailure(String lastError, LocalDateTime now) {
 		this.status = PaymentIssueStatus.OPEN;
 		this.attemptCount++;
-		this.lastError = lastError;
+		this.lastError = truncate(lastError);
 		this.lastAttemptedAt = now;
 		this.resolvedAt = null;
 	}
@@ -120,5 +145,14 @@ public class PaymentIssue {
 
 	public boolean isAutoRetryable() {
 		return status == PaymentIssueStatus.OPEN && attemptCount < MAX_AUTO_ATTEMPTS;
+	}
+
+	// ================================= Helper =======================================
+
+	private static String truncate(String error) {
+		if (error == null || error.length() <= MAX_ERROR_LENGTH) {
+			return error;
+		}
+		return error.substring(0, MAX_ERROR_LENGTH);
 	}
 }
