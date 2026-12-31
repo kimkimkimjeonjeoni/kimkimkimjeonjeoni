@@ -1,0 +1,20 @@
+-- 결제 이슈: 사람이 확인해야 하는 결제 문제
+create table payment_issues
+(
+    id                  bigint auto_increment primary key,
+    type                varchar(30)  not null,
+    status              varchar(20)  not null,
+    portone_payment_id  varchar(100) not null,
+    amount              bigint       not null,
+    reason              varchar(200) not null,
+    idempotency_key     varchar(256) not null,
+    attempt_count       int          not null,
+    last_error          varchar(500) null,
+    last_attempted_at   datetime(6)  not null,
+    resolved_at         datetime(6)  null,
+    created_at          datetime(6)  not null,
+    updated_at          datetime(6)  not null,
+    constraint uk_payment_issue_payment_type unique (portone_payment_id, type)
+);
+
+create index idx_payment_issue_status on payment_issues (status, id);
