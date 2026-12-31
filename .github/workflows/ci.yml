@@ -122,9 +122,21 @@ jobs:
           name: test-report
           path: build/reports/tests/test/
 
+  # 이미지가 만들어지는지만 확인한다. (올리지 않음)
+  docker:
+    # 서버(t4g)가 ARM이라 배포와 같은 환경에서 빌드한다.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build .
+
   # main에 머지되고 위 검사를 모두 통과했을 때만 배포한다.
   deploy:
-    needs: [ checkstyle, test ]
+    needs: [ checkstyle, test, docker ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
