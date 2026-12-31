@@ -22,8 +22,10 @@ export function Banner() {
   const move = (direction) => {
     const el = track.current
     const max = el.scrollWidth - el.clientWidth
-    const next = el.scrollLeft + direction * el.clientWidth
-    el.scrollLeft = next > max + 5 ? 0 : next < -5 ? max : next
+    const now = el.scrollLeft
+    const next = Math.min(Math.max(now + direction * el.clientWidth, 0), max)
+    // 이미 끝에 있을 때만 반대편으로 돈다
+    el.scrollLeft = direction > 0 && now >= max - 5 ? 0 : direction < 0 && now <= 5 ? max : next
   }
 
   return (

@@ -12,6 +12,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* 어두운 영역은 기본 포커스 색이 배경에 묻힌다 */
+.side :focus-visible, .foot :focus-visible { outline-color: var(--paper); box-shadow: none; }
+
 /* 배치 */
 .wrap { width: min(100% - 32px, var(--page)); margin-inline: auto; }
 .main { padding-block: var(--s6) var(--s7); min-height: 65vh; }
@@ -140,7 +143,7 @@ td .sub { display: block; font-size: var(--text-s); color: var(--ink-soft); }
 .side nav { display: grid; gap: 2px; }
 .side nav a { text-decoration: none; padding: 8px 10px; border-radius: var(--round-control); }
 .side nav a:hover { background: #333; }
-.side nav a.active { background: var(--tag); color: var(--ink); font-weight: 600; }
+.side nav a.active { background: var(--paper); color: var(--ink); font-weight: 600; }
 .side .btn.plain { color: var(--paper); border-color: var(--paper); }
 .side .btn.plain:hover { background: #333; }
 .desk-main { padding: var(--s6) var(--s5) var(--s7); }
