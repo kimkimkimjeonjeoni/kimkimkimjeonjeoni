@@ -43,6 +43,25 @@ const SHOPS = [
   ] },
 ]
 
+// 상품 사진 (Unsplash 무료 사진)
+const PHOTOS = {
+    '두꺼운 면 반팔 티셔츠': '1581655353564-df123a1eb820',
+    '브이넥 울 가디건': '1683315565563-f72590773805',
+    '밴딩 와이드 팬츠': '1687825515654-23620796760c',
+    '두 겹 캔버스 에코백': '1574365569389-a10d488ca3fb',
+    '매일 신는 러닝화': '1709258228137-19a8c193be39',
+    '소가죽 더비 슈즈': '1603191659812-ee978eeeef76',
+    '노트북 수납 백팩': '1553062407-98eeb64c6a62',
+    '끈 없는 슬립온': '1513654233834-19416b6eed13',
+    '무쇠 프라이팬 24cm': '1579805625996-db7b60587362',
+    '도톰한 머그잔 2개 세트': '1766848482243-4379ac576b1d',
+    '줄 없는 공책 3권': '1710625040193-79a7728d7677',
+    '황동 책갈피': '1669650853522-fe5a4b89a119',
+    '린넨 셔츠': '1713881587420-113c1c43e28a',
+}
+// 위아래로 긴 사진은 아래쪽에 맞춰 자른다
+const BOTTOM = ['두꺼운 면 반팔 티셔츠', '밴딩 와이드 팬츠', '무쇠 프라이팬 24cm']
+const photoUrl = (name) => `https://images.unsplash.com/photo-${PHOTOS[name]}?w=600&h=600&fit=crop${BOTTOM.includes(name) ? '&crop=bottom' : ''}`
 const admin = await login('admin', 'super')
 if ((await call('GET', '/customer/categories')).length > 0) {
   console.log('이미 카테고리가 있어서 넣지 않았어요. 백엔드를 다시 켠 뒤 실행해 주세요.')
@@ -71,7 +90,7 @@ for (const shop of SHOPS) {
   await call('POST', '/seller/brands', { token: seller, body: { name: shop.brand } })
   for (const [category, name, price, stock] of shop.products) {
     const { id } = await call('POST', '/seller/products', { token: seller, body: {
-      categoryId: categoryIds[category], name, price, stock, description: `${shop.brand}의 ${name}입니다.`, thumbnailUrl: null,
+      categoryId: categoryIds[category], name, price, stock, description: `${shop.brand}의 ${name}입니다.`, thumbnailUrl: photoUrl(name),
     } })
     productIds.push(id)
   }
@@ -82,7 +101,7 @@ for (const p of (await call('GET', '/admin/products?status=PENDING&size=100', { 
 
 // 심사 화면에 보일 대기 중인 상품과 셀러
 const seller1 = await login('seller', 'seller1')
-await call('POST', '/seller/products', { token: seller1, body: { categoryId: categoryIds.상의, name: '린넨 셔츠', price: 49000, stock: 50, description: '심사를 기다리는 상품입니다.', thumbnailUrl: null } })
+await call('POST', '/seller/products', { token: seller1, body: { categoryId: categoryIds.상의, name: '린넨 셔츠', price: 49000, stock: 50, description: '심사를 기다리는 상품입니다.', thumbnailUrl: photoUrl('린넨 셔츠') } })
 await call('POST', '/seller/auth/signup', { body: { loginId: 'seller4', password: PASSWORD, email: 'seller4@example.com', businessNumber: '444-44-44444', ownerName: '박네찌', ownerPhone: '010-0000-0000', businessAddress: '부산시 어딘가 2' } })
 
 const coupon = (over) => ({
