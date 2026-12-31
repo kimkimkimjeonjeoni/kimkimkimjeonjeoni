@@ -70,6 +70,11 @@ export function Status({ value, label }) {
 
 export const Price = ({ value, big }) => <span className={`tag ${big ? 'big' : ''}`}>{won(value)}</span>
 
+// 타임세일 배지: 정가 대비 할인율 (내림: 실제보다 크게 보이지 않도록, 100을 먼저 곱해 소수 오차를 막는다)
+export const TimeSaleBadge = ({ regular, sale }) => (
+  <span className="time-sale-badge">타임세일 {Math.floor(((regular - sale) * 100) / regular)}%</span>
+)
+
 export function Photo({ src, name = '', thumb }) {
   const [broken, setBroken] = useState(false)
   useEffect(() => setBroken(false), [src])

@@ -10,7 +10,7 @@ permissions:
 
 # 배포가 겹치지 않도록 한 번에 하나씩 실행한다.
 concurrency:
-  group: deploy-staging
+  group: deploy-prod
   cancel-in-progress: false
 
 env:
@@ -18,18 +18,24 @@ env:
   ECR_REPOSITORY: kkkjji-app
   ASG_NAME: kkkjji-asg
   # 새 서버가 켜질 때 읽는 이미지 버전
-  IMAGE_TAG_PARAMETER: /kimkimkimjeonjeoni/staging/IMAGE_TAG
+  IMAGE_TAG_PARAMETER: /kimkimkimjeonjeoni/prod/IMAGE_TAG
+  # 화면 파일을 올리는 곳과 그 앞의 CloudFront
+  FRONTEND_BUCKET: kkkjji-frontend
+  DISTRIBUTION_ID: E32TT0GVBW7RFP
 
 jobs:
-  staging:
+  prod:
     # 서버(t4g)가 ARM이라 이미지도 ARM에서 빌드한다.
     runs-on: ubuntu-24.04-arm
-    environment: staging
+    environment: prod
     timeout-minutes: 55
 
     steps:
+      # 배포된 커밋과 비교하려고 전체 이력을 받는다.
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
@@ -37,11 +43,25 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      # 지금 배포된 버전 이후 백엔드가 바뀌었을 때만 배포한다. 비교할 수 없으면 배포한다.
+      - name: Check backend changes
+        id: diff
+        run: |
+          DEPLOYED=$(aws ssm get-parameter --name "$IMAGE_TAG_PARAMETER" \
+            --query Parameter.Value --output text)
+          if git diff --quiet "$DEPLOYED" HEAD -- src build.gradle settings.gradle gradle gradlew Dockerfile; then
+            echo "백엔드 변경 없음 ($DEPLOYED 이후)"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Login to ECR
+        if: steps.diff.outputs.changed == 'true'
         id: ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
       - name: Build and push image
+        if: steps.diff.outputs.changed == 'true'
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
@@ -59,7 +79,8 @@ jobs:
           docker push "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
 
       # 새 서버를 먼저 켜고, 정상일 때만 기존 서버를 끈다.
-      - name: Deploy to staging
+      - name: Deploy to prod
+        if: steps.diff.outputs.changed == 'true'
         run: |
           PREVIOUS_TAG=$(aws ssm get-parameter --name "$IMAGE_TAG_PARAMETER" \
             --query Parameter.Value --output text)
@@ -109,3 +130,66 @@ jobs:
 
           echo "30분 안에 끝나지 않았습니다."
           restore
+
+      # 사용자가 들어오는 주소(CloudFront → ALB → 서버)로 확인한다. 실패해도 자동으로 되돌리지 않는다.
+      - name: Health check
+        run: |
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors --max-time 10 \
+            https://kkkjji.click/api/actuator/health | grep '"status":"UP"'
+
+  # 백엔드가 실패하면 실행되지 않는다. 새 화면이 아직 없는 API를 부르지 않게 한다.
+  frontend:
+    needs: prod
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 마지막으로 올린 커밋을 version.txt에 적어 두고 비교한다.
+      - name: Check frontend changes
+        id: diff
+        run: |
+          DEPLOYED=$(aws s3 cp "s3://$FRONTEND_BUCKET/version.txt" - 2>/dev/null || true)
+          if [ -n "$DEPLOYED" ] && git diff --quiet "$DEPLOYED" HEAD -- frontend; then
+            echo "화면 변경 없음 ($DEPLOYED 이후)"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build
+        if: steps.diff.outputs.changed == 'true'
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      # 파일 이름에 해시가 붙는 자원을 먼저 올리고 index.html을 마지막에 바꾼다.
+      # 열려 있는 화면이 깨지지 않도록 이전 자원은 지우지 않는다.
+      - name: Upload and invalidate
+        if: steps.diff.outputs.changed == 'true'
+        working-directory: frontend/dist
+        run: |
+          # 중간에 실패하면 다음 실행에서 다시 올리도록, 먼저 기록을 무효로 만든다.
+          echo deploying | aws s3 cp - "s3://$FRONTEND_BUCKET/version.txt"
+          aws s3 sync . "s3://$FRONTEND_BUCKET" --exclude index.html \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp index.html "s3://$FRONTEND_BUCKET/index.html" --cache-control no-cache
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*' > /dev/null
+          echo "$GITHUB_SHA" | aws s3 cp - "s3://$FRONTEND_BUCKET/version.txt"

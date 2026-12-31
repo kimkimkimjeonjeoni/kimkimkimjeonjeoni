@@ -4,7 +4,7 @@ public enum ConversationStatus {
 	WAITING {
 		@Override
 		public boolean canTransitTo(ConversationStatus conversationStatus) {
-			return conversationStatus == IN_PROGRESS;
+			return (conversationStatus == IN_PROGRESS || conversationStatus == CLOSED);
 		}
 	},
 	IN_PROGRESS {

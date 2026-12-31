@@ -1,4 +1,4 @@
-package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation;
+package com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request;
 
 import static com.kimkimkimjeonjeoni.domain.conversation.dto.ValidationMessage.*;
 
@@ -28,7 +28,7 @@ public class AdminConversationSearchCond {
 	private final LocalDateTime to; // 다음날 0시 (미만 비교)
 	private final String customerKeyword; // 이름, 이메일
 
-	@Min(value = 0, message = "page는 {value} 이상이어야 합니다.")
+	@Min(value = 0, message = PAGE_MIN)
 	private final int page;
 
 	@Positive(message = SIZE_POSITIVE)

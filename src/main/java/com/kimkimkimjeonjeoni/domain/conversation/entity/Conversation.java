@@ -1,6 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.conversation.entity;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -99,7 +100,7 @@ public class Conversation {
 		boolean isParticipant = switch (sender) {
 			case ADMIN -> isAssignedTo(userId);
 			case CUSTOMER -> isOwnedBy(userId) && this.customerLeftAt == null;
-			case SYSTEM -> false;
+			case SYSTEM -> throw invalidSender(sender);
 		};
 
 		if (!isParticipant) {
@@ -128,20 +129,36 @@ public class Conversation {
 		this.lastMessageCreatedAt = createdAt;
 	}
 
-	// 마지막 메시지까지 읽음 처리
-	public void read(SenderType sender) {
-		switch (sender) {
-			case ADMIN -> adminLastReadMessageId = lastMessageId;
-			case CUSTOMER -> customerLastReadMessageId = lastMessageId;
+	// 읽음 포인터가 앞으로 바뀐 경우에만 해당 포인터 반환
+	public Optional<Long> read(SenderType reader, Long messageId) {
+		Long readUntil = Math.min(messageId, this.lastMessageId); // 마지막 메시지를 넘어가지 않음
+		Long current = lastReadMessageIdOf(reader);
+
+		if (current != null && readUntil <= current) {
+			return Optional.empty();
+		}
+		updateLastReadMessageId(reader, readUntil);
+		return Optional.of(readUntil);
+	}
+
+	private Long lastReadMessageIdOf(SenderType reader) {
+		return switch (reader) {
+			case ADMIN -> adminLastReadMessageId;
+			case CUSTOMER -> customerLastReadMessageId;
+			case SYSTEM -> throw invalidSender(reader);
+		};
+	}
+
+	private void updateLastReadMessageId(SenderType reader, Long messageId) {
+		switch (reader) {
+			case ADMIN -> adminLastReadMessageId = messageId;
+			case CUSTOMER -> customerLastReadMessageId = messageId;
+			case SYSTEM -> throw invalidSender(reader);
 		}
 	}
 
-	public boolean hasUnread(SenderType sender) {
-		return switch (sender) {
-			case ADMIN -> isUnread(adminLastReadMessageId);
-			case CUSTOMER -> isUnread(customerLastReadMessageId);
-			case SYSTEM -> false;
-		};
+	public boolean hasUnread(SenderType reader) {
+		return isUnread(lastReadMessageIdOf(reader));
 	}
 
 	private boolean isUnread(Long lastReadMessageId) {
@@ -164,10 +181,24 @@ public class Conversation {
 		this.closedAt = LocalDateTime.now();
 	}
 
+	public void leave() {
+		LocalDateTime now = LocalDateTime.now();
+		if (this.status != ConversationStatus.CLOSED) {
+			transitTo(ConversationStatus.CLOSED);
+			this.closedAt = now;
+		}
+		this.customerLeftAt = now;
+	}
+
 	private void transitTo(ConversationStatus next) {
 		if (!this.status.canTransitTo(next)) {
 			throw new BusinessException(ConversationErrorCode.CONVERSATION_STATUS_NOT_CHANGEABLE);
 		}
 		this.status = next;
+	}
+
+	// 고객/관리자만 가능한 기능에 다른 SenderType이 들어온 경우 (서버 호출 오류)
+	private static IllegalArgumentException invalidSender(SenderType sender) {
+		return new IllegalArgumentException("사용자가 아닙니다. senderType=" + sender);
 	}
 }

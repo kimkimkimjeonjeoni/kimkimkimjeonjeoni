@@ -1,5 +1,7 @@
 package com.kimkimkimjeonjeoni.domain.conversation.service;
 
+import java.util.Optional;
+
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -8,18 +10,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.event.AdminAccessRevokedEvent;
+import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.common.response.SliceResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.dto.CursorRequest;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.AdminConversationSearchCond;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationCreateRequest;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationDetailResponse;
-import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.ConversationSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.AdminConversationSearchCond;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationCreateRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.request.ConversationReadRequest;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.AdminConversationCountResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationDetailResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationReadResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.ConversationSummaryResponse;
+import com.kimkimkimjeonjeoni.domain.conversation.dto.conversation.response.CustomerConversationCountResponse;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
 import com.kimkimkimjeonjeoni.domain.conversation.entity.ConversationMessage;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.ConversationStatus;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
 import com.kimkimkimjeonjeoni.domain.conversation.enums.SystemMessage;
+import com.kimkimkimjeonjeoni.domain.conversation.event.ConversationReadEvent;
 import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -29,6 +40,7 @@ import lombok.RequiredArgsConstructor;
 public class ConversationService {
 
 	private final ConversationRepository conversationRepository;
+	private final OrderRepository orderRepository;
 	private final ConversationFinder conversationFinder;
 	private final ConversationMessageAppender messageAppender;
 	private final ApplicationEventPublisher eventPublisher;
@@ -42,6 +54,12 @@ public class ConversationService {
 	 */
 	@Transactional
 	public ConversationDetailResponse createConversation(Long customerId, ConversationCreateRequest request) {
+
+		if (request.getOrderId() != null
+			&& !orderRepository.existsByIdAndCustomerId(request.getOrderId(), customerId)) {
+			throw new BusinessException(OrderErrorCode.ORDER_NOT_FOUND);
+		}
+
 		Conversation conversation = conversationRepository.save(
 			Conversation.create(customerId, request.getOrderId(), request.getInquiryType()));
 
@@ -72,12 +90,26 @@ public class ConversationService {
 		return PageResponse.from(page.map(ConversationSummaryResponse::forAdmin));
 	}
 
+	/** 고객 안 읽은 문의 수 조회 */
+	public CustomerConversationCountResponse countCustomerUnread(Long customerId) {
+		return CustomerConversationCountResponse.from(
+			conversationRepository.countCustomerUnread(customerId));
+	}
+
+	/** 관리자 상담 수 조회 (대기, 내 담당, 내 담당 중 안 읽음) */
+	public AdminConversationCountResponse countAdminConversations(Long adminId) {
+		return AdminConversationCountResponse.of(
+			conversationRepository.countByStatus(ConversationStatus.WAITING),
+			conversationRepository.countByAdminIdAndStatus(adminId, ConversationStatus.IN_PROGRESS),
+			conversationRepository.countAdminUnread(adminId, ConversationStatus.IN_PROGRESS));
+	}
+
 	/** 관리자 할당. 동시 배정은 비관적 락 조회로 방지 */
 	@Transactional
 	public ConversationDetailResponse assignAdmin(Long conversationId, Long adminId) {
 		Conversation conversation = conversationFinder.findForUpdate(conversationId);
 		conversation.assignAdmin(adminId);
-		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_ASSIGNED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.ADMIN_ASSIGNED);
 		return ConversationDetailResponse.from(conversation);
 	}
 
@@ -88,7 +120,7 @@ public class ConversationService {
 			SenderType.ADMIN);
 		conversation.releaseAdmin();
 		eventPublisher.publishEvent(AdminAccessRevokedEvent.from(adminId));
-		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_RELEASED);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.ADMIN_RELEASED);
 	}
 
 	/** 상담 종료 */
@@ -98,5 +130,27 @@ public class ConversationService {
 			SenderType.ADMIN);
 		conversation.close();
 		messageAppender.appendSystemMessage(conversation, SystemMessage.CONVERSATION_CLOSED);
+	}
+
+	/** 읽음 처리. 읽은 위치가 바뀐 경우에만 이벤트 발행 */
+	@Transactional
+	public void readConversation(Long conversationId, Long userId, SenderType sender, ConversationReadRequest request) {
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, userId, sender);
+		Optional<Long> lastReadMessageId = conversation.read(sender, request.getLastReadMessageId());
+
+		if (lastReadMessageId.isEmpty()) {
+			return;
+		}
+		ConversationReadResponse response = ConversationReadResponse.of(sender, lastReadMessageId.get());
+		eventPublisher.publishEvent(ConversationReadEvent.of(conversationId, response));
+	}
+
+	/** 문의 퇴장 (고객) */
+	@Transactional
+	public void leaveConversation(Long conversationId, Long customerId) {
+		Conversation conversation = conversationFinder.findParticipatingForUpdate(conversationId, customerId,
+			SenderType.CUSTOMER);
+		messageAppender.appendSystemMessage(conversation, SystemMessage.CUSTOMER_LEFT);
+		conversation.leave();
 	}
 }

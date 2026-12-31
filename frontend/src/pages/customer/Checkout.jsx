@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { Btn, Empty, Form, Loaded, Photo, useAction, useToast } from '../../components/ui'
+import { Btn, Empty, Form, Loaded, Photo, TimeSaleBadge, useAction, useToast } from '../../components/ui'
 import { phone } from '../../lib/fields'
 import { won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
@@ -198,7 +198,7 @@ function OrderLine({ item, busy, onPickCoupon }) {
             <>
               <s className="was">{won(item.regularAmount)}</s>
               <span className="tag left">{won(item.productAmount)}</span>
-              <span className="time-sale-badge">타임세일 {discountRate(item)}%</span>
+              <TimeSaleBadge regular={item.regularAmount} sale={item.productAmount} />
             </>
           ) : (
             <span className="price">{won(item.productAmount)}</span>
@@ -215,8 +215,6 @@ function OrderLine({ item, busy, onPickCoupon }) {
   )
 }
 
-// 정가 대비 할인율 (내림: 실제보다 크게 보이지 않도록, 100을 먼저 곱해 소수 오차를 막는다)
-const discountRate = (item) => Math.floor(((item.regularAmount - item.productAmount) * 100) / item.regularAmount)
 
 // 쿠폰 선택: 쓸 수 있는 쿠폰은 할인 금액과 함께, 쓸 수 없는 쿠폰은 이유와 함께 흐리게(선택 불가)
 function CouponSelect({ label, value, options, disabled, onChange }) {
