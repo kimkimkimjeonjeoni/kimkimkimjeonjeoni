@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { Btn, Loaded, Pager, Photo, Price, Status, useAction } from '../../components/ui'
+import { Btn, Loaded, Pager, Photo, Price, Status, TimeSaleBadge, useAction } from '../../components/ui'
 import { date, num, won } from '../../lib/format'
 import { useLoad, useSession } from '../../lib/hooks'
 
@@ -70,8 +70,11 @@ function Detail({ product, brand }) {
         {brand && <Link to={`/brands/${brand.brandId}`}>{brand.name}</Link>}
         <h1>{product.name}</h1>
         {onTimeSale && <s className="was">{won(product.price)}</s>}
-        <Price value={onTimeSale ? product.salePrice : product.price} big />
-        {onTimeSale && !saleSoldOut && <span className="small">타임세일 {num(product.saleRemainingQuantity)}개 남음</span>}
+        <div className="row">
+          <Price value={onTimeSale ? product.salePrice : product.price} big />
+          {onTimeSale && <TimeSaleBadge regular={product.price} sale={product.salePrice} />}
+        </div>
+        {onTimeSale && !saleSoldOut && <span className="small">{num(product.saleRemainingQuantity)}개 남음</span>}
         {product.description && <p className="pre">{product.description}</p>}
         {cannotBuy ? <Status label={product.soldOut ? '품절된 상품이에요' : '타임세일 수량이 모두 팔렸어요'} /> : <Quantity value={quantity} onChange={setQuantity} />}
         <div className="row">
