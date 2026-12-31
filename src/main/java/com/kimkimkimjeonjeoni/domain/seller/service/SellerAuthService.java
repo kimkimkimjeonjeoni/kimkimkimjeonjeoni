@@ -8,6 +8,8 @@ import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.SellerErrorCode;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptPolicy;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
@@ -31,6 +33,7 @@ public class SellerAuthService {
 
 	private final SellerRepository sellerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final LoginAttemptRepository loginAttemptRepository;
 	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
@@ -66,6 +69,9 @@ public class SellerAuthService {
 	// 셀러 로그인
 	public SellerLoginResponse login(SellerLoginRequest request) {
 
+		// +) 로그인 횟수 count
+		loginAttemptRepository.validateAttempt(LoginAttemptPolicy.SELLER, request.getLoginId());
+
 		// 1. 해당하는 id가 있는지 확인 -> 없으면 에러
 		Seller seller = sellerRepository.findByLoginId(request.getLoginId())
 			.orElse(null);
@@ -79,6 +85,9 @@ public class SellerAuthService {
 		if (!passwordEncoder.matches(request.getPassword(), seller.getPassword())) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
+
+		// +) 로그인 성공 시 횟수 0으로 초기화
+		loginAttemptRepository.remove(LoginAttemptPolicy.SELLER, request.getLoginId());
 
 		// 3. password 일치 -> 승인된 셀러인지 확인 (승인 대기, 반려, 정지 상태는 로그인 불가)
 		if (seller.getStatus() != SellerStatus.APPROVED) {

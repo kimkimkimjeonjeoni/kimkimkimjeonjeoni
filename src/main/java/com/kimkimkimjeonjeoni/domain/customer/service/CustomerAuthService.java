@@ -7,6 +7,8 @@ import com.kimkimkimjeonjeoni.common.enums.UserRole;
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.AuthErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CustomerErrorCode;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptPolicy;
+import com.kimkimkimjeonjeoni.common.security.LoginAttemptRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.JwtUtil;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenRepository;
 import com.kimkimkimjeonjeoni.common.security.jwt.RefreshTokenValidator;
@@ -31,6 +33,7 @@ public class CustomerAuthService {
 	// 속성
 	private final CustomerRepository customerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final LoginAttemptRepository loginAttemptRepository;
 	private final RefreshTokenValidator refreshTokenValidator;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
@@ -76,6 +79,9 @@ public class CustomerAuthService {
 	// 회원 로그인
 	public CustomerLoginResponse login(CustomerLoginRequest request) {
 
+		// +) 로그인 횟수 count
+		loginAttemptRepository.validateAttempt(LoginAttemptPolicy.CUSTOMER, request.getLoginId());
+
 		// 1. 해당하는 id가 있는지 확인 (탈퇴한 회원 제외) -> 없으면 에러
 		Customer customer = customerRepository.findByLoginIdAndDeletedAtIsNull(request.getLoginId())
 			.orElse(null);
@@ -89,6 +95,9 @@ public class CustomerAuthService {
 		if (!passwordEncoder.matches(request.getPassword(), customer.getPassword())) {
 			throw new BusinessException(AuthErrorCode.INVALID_CREDENTIALS);
 		}
+
+		// +) 로그인 횟수 count 초기화
+		loginAttemptRepository.remove(LoginAttemptPolicy.CUSTOMER, request.getLoginId());
 
 		// + customer 상태 조회 (상태 suspend -> 로그인 불가)
 		validateNotSuspended(customer);
