@@ -156,7 +156,7 @@ public class OrderFacade {
 		Set<Long> activeClaimOrderItemIds = claimService.findActiveClaimOrderItemIds(
 			orderItems.stream().map(OrderItem::getId).toList());
 
-		return OrderDetailResponse.of(order, orderItems, payment, activeClaimOrderItemIds);
+		return OrderDetailResponse.of(order, orderItems, payment, activeClaimOrderItemIds, LocalDateTime.now());
 	}
 
 	// 기능 : 주문 상품 확정

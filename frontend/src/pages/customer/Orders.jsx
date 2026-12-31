@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
+import { CANCEL_ENABLED } from '../../components/Claim'
 import { Btn, Confirm, Form, Loaded, Modal, Pager, Photo, Status, Tabs, useToast } from '../../components/ui'
 import { dateTime, won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
@@ -101,12 +102,16 @@ export function OrderDetail() {
                 <div className="grow">
                   <p className="small muted">{i.product.brandName}</p>
                   <Link to={`/products/${i.product.productId}`}>{i.product.productName}</Link>
-                  <p>{won(i.paymentAmount)} <span className="muted">({i.quantity}개)</span></p>
+                  <p>
+                    {won(i.paymentAmount)} <span className="muted">({i.quantity}개{i.remainingQuantity < i.quantity && `, 환불 후 남은 수량 ${i.remainingQuantity}개`})</span>
+                  </p>
                   {/* 결제 전 주문은 아직 배송 단계가 없다 */}
                   {o.paidAt && <ItemSteps status={i.status} />}
                 </div>
                 <Status value={i.status} />
+                {CANCEL_ENABLED && i.cancellable && <Link className="btn plain mini" to={`/my/orders/${id}/claim?type=CANCEL&item=${i.orderItemId}`}>취소</Link>}
                 {i.confirmable && <Btn kind="mini" onClick={() => setConfirming(i)}>구매 확정</Btn>}
+                {i.returnable && <Link className="btn plain mini" to={`/my/orders/${id}/claim?item=${i.orderItemId}`}>반품 · 교환</Link>}
                 {i.status === 'CONFIRMED' && <Btn kind="plain mini" onClick={() => setReviewing(i)}>리뷰 쓰기</Btn>}
               </div>
             ))}
@@ -130,7 +135,10 @@ export function OrderDetail() {
               </p>
             </div>
           </section>
-          <Link to={`/my/inquiry?orderId=${id}`}>이 주문 문의하기</Link>
+          <div className="row">
+            <Link to={`/my/inquiry?orderId=${id}`}>이 주문 문의하기</Link>
+            <Link to="/my/claims">취소/반품 내역 보기</Link>
+          </div>
           {confirming && (
             <Confirm
               title="구매 확정"

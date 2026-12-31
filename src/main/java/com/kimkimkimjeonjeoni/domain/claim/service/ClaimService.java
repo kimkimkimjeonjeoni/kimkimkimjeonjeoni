@@ -1,5 +1,6 @@
 package com.kimkimkimjeonjeoni.domain.claim.service;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
@@ -11,15 +12,24 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ClaimErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
+import com.kimkimkimjeonjeoni.common.response.PageResponse;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimCreateRequest;
+import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimEstimateRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimItemRequest;
+import com.kimkimkimjeonjeoni.domain.claim.dto.request.ClaimSearchRequest;
 import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimCreateResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimDetailResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimEstimateResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimItemResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimListResponse;
+import com.kimkimkimjeonjeoni.domain.claim.dto.response.ClaimWithdrawResponse;
 import com.kimkimkimjeonjeoni.domain.claim.entity.Claim;
 import com.kimkimkimjeonjeoni.domain.claim.entity.ClaimItem;
 import com.kimkimkimjeonjeoni.domain.claim.enums.ClaimStatus;
@@ -29,6 +39,7 @@ import com.kimkimkimjeonjeoni.domain.claim.repository.ClaimRepository;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
 import com.kimkimkimjeonjeoni.domain.order.entity.OrderItem;
 import com.kimkimkimjeonjeoni.domain.order.enums.OrderItemStatus;
+import com.kimkimkimjeonjeoni.domain.order.repository.OrderItemRepository;
 import com.kimkimkimjeonjeoni.domain.order.service.OrderService;
 
 import lombok.RequiredArgsConstructor;
@@ -40,6 +51,7 @@ public class ClaimService {
 
 	private final OrderService orderService;
 	private final ClaimRepository claimRepository;
+	private final OrderItemRepository orderItemRepository;
 	private final ClaimItemRepository claimItemRepository;
 
 	// 진행 중인 클레임
@@ -63,6 +75,7 @@ public class ClaimService {
 	// 기능 : 클레임 생성 (주문 잠금)
 	@Transactional
 	public ClaimCreateResponse createClaim(Long customerId, ClaimCreateRequest request) {
+		LocalDateTime now = LocalDateTime.now();
 
 		// 1. 주문 조회 + 검증
 		Order order = orderService.findMyOrderForUpdate(customerId, request.getOrderId());
@@ -71,17 +84,16 @@ public class ClaimService {
 		// 2. 주문 상품 조회 + 검증
 		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
 		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
-		validateOrderItemsClaimable(request, orderItems);
+		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
 
 		// 3. 같은 브랜드 상품만 클레임 가능
 		Long brandId = findBrandId(orderItems);
 
 		// 4. 환불 금액 계산 (남은 상품을 모두 취소하면 배송비도 환불)
-		Map<Long, Long> itemRefundAmounts = calculateItemRefundAmounts(request, orderItems);
-		long totalRefundAmount = itemRefundAmounts.values().stream().mapToLong(Long::longValue).sum();
-		if (isWholeOrderCancelled(request, allOrderItems)) {
-			totalRefundAmount += order.getDeliveryFee();
-		}
+		Map<Long, Long> itemRefundAmounts = calculateItemRefundAmounts(request.getClaimType(), request.getItems(),
+			orderItems);
+		long totalRefundAmount = sumAmounts(itemRefundAmounts)
+			+ calculateDeliveryFeeRefund(request.getClaimType(), request.getItems(), order, allOrderItems);
 
 		// 5. 클레임 저장
 		Claim claim = claimRepository.save(Claim.create(
@@ -91,7 +103,7 @@ public class ClaimService {
 			request.getClaimType(),
 			request.getClaimReasonType(),
 			request.getReason(),
-			request.getPickupAddress(),
+			findPickupAddress(request, order),
 			totalRefundAmount));
 
 		// 6. 클레임 상품 저장
@@ -106,7 +118,82 @@ public class ClaimService {
 		return ClaimCreateResponse.from(claim);
 	}
 
+	// 기능 : 클레임 목록 조회
+	public PageResponse<ClaimListResponse> findClaimList(Long customerId, ClaimSearchRequest request) {
+		Page<Claim> claims = claimRepository.findAllByCustomerId(customerId, request.toPageable());
+
+		List<Long> claimIds = claims.stream().map(Claim::getId).toList();
+		Map<Long, List<ClaimItemResponse>> itemsByClaimId = findItemsByClaimId(claimIds);
+
+		return PageResponse.from(
+			claims,
+			claim -> ClaimListResponse.of(claim, itemsByClaimId.getOrDefault(claim.getId(), List.of())));
+	}
+
+	// 기능 : 클레임 상세 조회
+	public ClaimDetailResponse findClaim(Long customerId, Long claimId) {
+		Claim claim = claimRepository.findByIdAndCustomerId(claimId, customerId)
+			.orElseThrow(() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+
+		String orderNumber = orderService.findOrder(claim.getOrderId()).getOrderNumber();
+		List<ClaimItemResponse> items = findItemsByClaimId(List.of(claimId)).getOrDefault(claimId, List.of());
+
+		return ClaimDetailResponse.of(claim, orderNumber, items);
+	}
+
+	// 기능 : 클레임 예상 환불 금액 조회
+	public ClaimEstimateResponse findClaimEstimate(Long customerId, ClaimEstimateRequest request) {
+		LocalDateTime now = LocalDateTime.now();
+
+		// 1. 사유 검증 + 주문 조회 + 클레임 가능한지 검증
+		Claim.validateExchangeReason(request.getClaimType(), request.getClaimReasonType());
+		Order order = orderService.findMyOrder(customerId, request.getOrderId());
+		validateOrderClaimable(order);
+
+		// 2. 주문 상품 조회 + 검증
+		List<OrderItem> allOrderItems = orderService.findOrderItemList(order.getId());
+		Map<Long, OrderItem> orderItems = findRequestedOrderItemMap(allOrderItems, request.getItems());
+		validateOrderItemsClaimable(request.getClaimType(), request.getItems(), orderItems, now);
+
+		// 3. 같은 브랜드 상품인지 검증
+		findBrandId(orderItems);
+
+		// 4. 금액 계산
+		long productAmount = request.getItems()
+			.stream()
+			.mapToLong(item -> orderItems.get(item.getOrderItemId()).getProduct().getUnitPrice() * item.getQuantity())
+			.sum();
+		long itemRefundAmount = sumAmounts(
+			calculateItemRefundAmounts(request.getClaimType(), request.getItems(), orderItems));
+		long discountAmount = request.getClaimType() == ClaimType.EXCHANGE ? 0 : productAmount - itemRefundAmount;
+		long deliveryFeeRefund = calculateDeliveryFeeRefund(request.getClaimType(), request.getItems(), order,
+			allOrderItems);
+		long shippingFee = Claim.calculateShippingFee(request.getClaimType(), request.getClaimReasonType());
+		long refundAmount = Claim.calculateRefundAmount(request.getClaimType(), itemRefundAmount + deliveryFeeRefund,
+			shippingFee);
+
+		return ClaimEstimateResponse.of(productAmount, discountAmount, shippingFee, deliveryFeeRefund, refundAmount);
+	}
+
+	// 기능 : 클레임 철회
+	@Transactional
+	public ClaimWithdrawResponse withdrawClaim(Long customerId, Long claimId) {
+		Claim claim = claimRepository.findByIdAndCustomerIdForUpdate(claimId, customerId).orElseThrow(
+			() -> new BusinessException(ClaimErrorCode.CLAIM_NOT_FOUND));
+		claim.withdraw();
+		return ClaimWithdrawResponse.from(claim);
+	}
+
 	// ====================== Helper ================================
+
+	// 수거지를 입력하지 않으면 주문 배송지로 (취소는 수거 없음)
+	private String findPickupAddress(ClaimCreateRequest request, Order order) {
+		String pickupAddress = request.getPickupAddress();
+		if (request.getClaimType().isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
+			return order.getDeliveryInfo().getAddress();
+		}
+		return pickupAddress;
+	}
 
 	// 결제 완료된 주문만 클레임 가능
 	private void validateOrderClaimable(Order order) {
@@ -116,11 +203,12 @@ public class ClaimService {
 	}
 
 	// 상품마다 클레임 가능한지 검증
-	private void validateOrderItemsClaimable(ClaimCreateRequest request, Map<Long, OrderItem> orderItems) {
+	private void validateOrderItemsClaimable(ClaimType claimType, List<ClaimItemRequest> items,
+		Map<Long, OrderItem> orderItems, LocalDateTime now) {
 		Set<Long> activeClaimItemIds = findActiveClaimOrderItemIds(orderItems.keySet());
-		for (ClaimItemRequest item : request.getItems()) {
+		for (ClaimItemRequest item : items) {
 			OrderItem orderItem = orderItems.get(item.getOrderItemId());
-			if (!isClaimable(request.getClaimType(), orderItem)) {
+			if (!isClaimable(claimType, orderItem, now)) {
 				throw new BusinessException(ClaimErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
 			}
 			if (activeClaimItemIds.contains(orderItem.getId())) {
@@ -151,28 +239,58 @@ public class ClaimService {
 		return requested;
 	}
 
+	// 클레임 상품과 주문 상품을 각각 IN 한 번으로 조회
+	private Map<Long, List<ClaimItemResponse>> findItemsByClaimId(List<Long> claimIds) {
+		if (claimIds.isEmpty()) {
+			return Map.of();
+		}
+		List<ClaimItem> claimItems = claimItemRepository.findAllByClaimIdInOrderByIdAsc(claimIds);
+
+		List<Long> orderItemIds = claimItems.stream().map(ClaimItem::getOrderItemId).distinct().toList();
+		Map<Long, OrderItem> orderItemById = orderItemRepository.findAllById(orderItemIds).stream()
+			.collect(Collectors.toMap(OrderItem::getId, Function.identity()));
+
+		return claimItems.stream()
+			.collect(Collectors.groupingBy(ClaimItem::getClaimId,
+				Collectors.mapping(
+					claimItem -> ClaimItemResponse.of(claimItem, orderItemById.get(claimItem.getOrderItemId())),
+					Collectors.toList())));
+	}
+
 	// 상품별 환불 금액 ( Map<주문 상품 ID, 금액>, 교환은 환불 없음 )
-	private Map<Long, Long> calculateItemRefundAmounts(ClaimCreateRequest request, Map<Long, OrderItem> orderItems) {
-		return request.getItems().stream()
+	private Map<Long, Long> calculateItemRefundAmounts(ClaimType claimType, List<ClaimItemRequest> items,
+		Map<Long, OrderItem> orderItems) {
+		return items.stream()
 			.collect(Collectors.toMap(ClaimItemRequest::getOrderItemId,
-				item -> request.getClaimType() == ClaimType.EXCHANGE ? 0L
+				item -> claimType == ClaimType.EXCHANGE ? 0L
 					: orderItems.get(item.getOrderItemId()).calculateRefundAmount(item.getQuantity())));
 	}
 
-	// 이번 취소로 주문의 모든 상품이 취소되는지
-	private boolean isWholeOrderCancelled(ClaimCreateRequest request, List<OrderItem> allOrderItems) {
-		if (request.getClaimType() != ClaimType.CANCEL) {
+	private long sumAmounts(Map<Long, Long> amounts) {
+		return amounts.values().stream().mapToLong(Long::longValue).sum();
+	}
+
+	// 남은 상품을 모두 취소하면 배송비도 환불
+	private long calculateDeliveryFeeRefund(ClaimType claimType, List<ClaimItemRequest> items, Order order,
+		List<OrderItem> allOrderItems) {
+		return isWholeOrderCancelled(claimType, items, allOrderItems) ? order.getDeliveryFee() : 0;
+	}
+
+	// 이번 취소로 주문의 모든 상품이 취소되는지 (반품된 상품은 이미 배송됐으므로 제외)
+	private boolean isWholeOrderCancelled(ClaimType claimType, List<ClaimItemRequest> items,
+		List<OrderItem> allOrderItems) {
+		if (claimType != ClaimType.CANCEL) {
 			return false;
 		}
-		Map<Long, Integer> quantities = request.getItems().stream()
+		Map<Long, Integer> quantities = items.stream()
 			.collect(Collectors.toMap(ClaimItemRequest::getOrderItemId, ClaimItemRequest::getQuantity));
 		return allOrderItems.stream()
 			.allMatch(orderItem -> orderItem.getStatus() == OrderItemStatus.CANCELLED
 				|| Objects.equals(quantities.get(orderItem.getId()), orderItem.getRemainingQuantity()));
 	}
 
-	private boolean isClaimable(ClaimType claimType, OrderItem orderItem) {
-		return claimType == ClaimType.CANCEL ? orderItem.isCancellable() : orderItem.isReturnable();
+	private boolean isClaimable(ClaimType claimType, OrderItem orderItem, LocalDateTime now) {
+		return claimType == ClaimType.CANCEL ? orderItem.isCancellable() : orderItem.isReturnable(now);
 	}
 
 	// 클레임 하나는 한 브랜드의 상품만 처리

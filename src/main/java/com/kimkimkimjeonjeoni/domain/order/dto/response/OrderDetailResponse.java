@@ -43,7 +43,7 @@ public class OrderDetailResponse {
 	private final long refundedAmount;
 
 	public static OrderDetailResponse of(Order order, List<OrderItem> orderItems, Payment payment,
-		Set<Long> activeClaimOrderItemIds) {
+		Set<Long> activeClaimOrderItemIds, LocalDateTime now) {
 		return new OrderDetailResponse(
 			order.getId(),
 			order.getOrderNumber(),
@@ -51,7 +51,8 @@ public class OrderDetailResponse {
 			order.getStatus(),
 			OrderDeliveryResponse.from(order.getDeliveryInfo()),
 			orderItems.stream()
-				.map(item -> OrderDetailItemResponse.of(item, order, activeClaimOrderItemIds.contains(item.getId())))
+				.map(item -> OrderDetailItemResponse.of(item, order, activeClaimOrderItemIds.contains(item.getId()),
+					now))
 				.toList(),
 			order.getTotalProductAmount(),
 			order.getTotalSellerDiscountAmount(),

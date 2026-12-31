@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-@JsonPropertyOrder({"claimId", "claimNumber", "claimType", "claimReasonType", "claimStatus",
+@JsonPropertyOrder({"claimId", "claimNumber", "claimType", "claimReasonType", "status",
 	"refundAmount"})
 public class ClaimCreateResponse {
 
@@ -20,7 +20,7 @@ public class ClaimCreateResponse {
 	private final String claimNumber;
 	private final ClaimType claimType;
 	private final ClaimReasonType claimReasonType;
-	private final ClaimStatus claimStatus;
+	private final ClaimStatus status;
 	private final long refundAmount;
 
 	public static ClaimCreateResponse from(Claim claim) {

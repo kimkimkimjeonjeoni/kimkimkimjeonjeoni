@@ -145,10 +145,10 @@ public class OrderItem {
 		return isConfirmable() && deliveredAt != null && deliveredAt.isBefore(deadline);
 	}
 
-	public boolean isReturnable() {
+	public boolean isReturnable(LocalDateTime now) {
 		return status.canTransitionTo(OrderItemStatus.RETURNED)
 			&& deliveredAt != null
-			&& deliveredAt.isAfter(LocalDateTime.now().minusDays(RETURN_PERIOD_DAYS));
+			&& deliveredAt.isAfter(now.minusDays(RETURN_PERIOD_DAYS));
 	}
 
 	// 주문 상품 구매 확정 (배송 완료, 이후 반품 불가)
