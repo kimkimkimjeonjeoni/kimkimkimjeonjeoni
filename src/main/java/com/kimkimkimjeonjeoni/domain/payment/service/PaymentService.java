@@ -37,16 +37,24 @@ public class PaymentService {
 			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
 	}
 
-	// 결제 조회 (확인/웹훅)
+	// 기능 : 결제 조회 (확인/웹훅)
 	public Payment findPayment(String portonePaymentId) {
 		return paymentRepository.findByPortonePaymentId(portonePaymentId).orElseThrow(
 			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
 	}
 
-	// 결제 조회 (비관적 락)
+	// 기능 : 결제 조회 (비관적 락)
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Payment findPaymentForUpdate(String portonePaymentId) {
 		return paymentRepository.findByPortonePaymentIdForUpdate(portonePaymentId).orElseThrow(
 			() -> new BusinessException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+	}
+
+	// 기능 : PortOne 의 취소 금액이 우리 기록보다 큰지
+	@Transactional
+	public boolean hasUnknownCancel(String portonePaymentId, long portOneCancelledAmount) {
+		Payment payment = findPaymentForUpdate(portonePaymentId);
+		return portOneCancelledAmount > payment.getCancelledAmount();
+
 	}
 }

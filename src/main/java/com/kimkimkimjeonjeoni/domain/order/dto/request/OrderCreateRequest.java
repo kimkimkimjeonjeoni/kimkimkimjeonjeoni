@@ -1,13 +1,11 @@
 package com.kimkimkimjeonjeoni.domain.order.dto.request;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+
+import com.kimkimkimjeonjeoni.common.util.HashUtil;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -72,12 +70,7 @@ public class OrderCreateRequest {
 			.toList();
 		String content = Arrays.asList(sortedCartItemIds, sortedSellerCoupons, platformCouponId, expectedPaymentAmount,
 			receiverName, receiverPhone, deliveryAddress, deliveryRequest).toString();
-		try {
-			return HexFormat.of().formatHex(
-				MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8)));
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
+		return HashUtil.sha256(content);
 	}
 
 	public List<OrderSellerCouponUpdateRequest> getSellerCoupons() {

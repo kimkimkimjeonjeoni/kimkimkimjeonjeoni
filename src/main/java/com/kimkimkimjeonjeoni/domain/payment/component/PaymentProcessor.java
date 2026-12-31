@@ -3,7 +3,7 @@ package com.kimkimkimjeonjeoni.domain.payment.component;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.kimkimkimjeonjeoni.common.exception.BusinessException;
+import com.kimkimkimjeonjeoni.common.exception.custom.AutoCancelUnrecordedException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.PaymentErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.order.entity.Order;
@@ -49,7 +49,8 @@ public class PaymentProcessor {
 		// 4. PortOne에서 일부만 취소된 결제 -> 남은 금액 취소
 		if (portOnePayment.isPartialCancelled()) {
 			if (!portOnePayment.hasRemainingAmount()) {
-				throw new BusinessException(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
+				// 취소할 금액을 알 수 없어 결제 이슈로 남기지 못함 -> 스케줄러가 주문을 만료하지 않고 다음 주기에 다시 확인
+				throw new AutoCancelUnrecordedException(PaymentErrorCode.PAYMENT_CHECK_REQUIRED);
 			}
 			payment.markFailed();
 			return PaymentConfirmResult.cancelRequired(PaymentErrorCode.PAYMENT_PARTIALLY_CANCELLED,

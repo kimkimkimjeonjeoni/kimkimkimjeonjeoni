@@ -16,15 +16,16 @@ public class OrderItemCalculation {
 	private final Long sellerCouponId;
 	private final long sellerDiscountAmount;
 	private final long platformDiscountAmount;
+	private final Long timeSaleProductId;
 
 	public static OrderItemCalculation of(CartItemInfo cartItem, ProductOrderInfo product, Long sellerCouponId,
-		long sellerDiscountAmount) {
-		return new OrderItemCalculation(cartItem, product, sellerCouponId, sellerDiscountAmount, 0);
+		long sellerDiscountAmount, Long timeSaleProductId) {
+		return new OrderItemCalculation(cartItem, product, sellerCouponId, sellerDiscountAmount, 0, timeSaleProductId);
 	}
 
 	public OrderItemCalculation withPlatformDiscount(long platformDiscountAmount) {
 		return new OrderItemCalculation(cartItem, product, sellerCouponId, sellerDiscountAmount,
-			platformDiscountAmount);
+			platformDiscountAmount, timeSaleProductId);
 	}
 
 	public int getQuantity() {
@@ -43,4 +44,7 @@ public class OrderItemCalculation {
 		return sellerDiscountAmount + platformDiscountAmount;
 	}
 
+	public boolean isTimeSale() {
+		return timeSaleProductId != null;
+	}
 }

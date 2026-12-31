@@ -14,7 +14,7 @@ const MENU = {
     ['coupons', '쿠폰', MANAGE],
     ['coupon-events', '선착순 쿠폰', MANAGE],
     ['time-sales', '타임세일', MANAGE],
-    ['webhook-events', '결제 웹훅', MANAGE],
+    ['payments', '결제 점검', MANAGE],
     ['customers', '회원'],
     ['conversations', '문의 상담'],
     ['accounts', '관리자 계정', ['SUPER']],

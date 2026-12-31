@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { Btn, Loaded, Pager, Photo, Price, Status, useAction } from '../../components/ui'
-import { date } from '../../lib/format'
+import { Btn, Loaded, Pager, Photo, Price, Status, TimeSaleBadge, useAction } from '../../components/ui'
+import { date, num, won } from '../../lib/format'
 import { useLoad, useSession } from '../../lib/hooks'
 
 export const Quantity = ({ value, onChange, disabled }) => (
@@ -38,6 +38,10 @@ function Detail({ product, brand }) {
   const [quantity, setQuantity] = useState(1)
   const [like, setLike] = useState({ liked: false, likeCount: product.likeCount })
 
+  const onTimeSale = product.salePrice !== null
+  const saleSoldOut = onTimeSale && product.saleRemainingQuantity <= 0
+  const cannotBuy = product.soldOut || saleSoldOut
+
   const needLogin = () => {
     if (session) return false
     navigate('/login', { state: { from: pathname } })
@@ -65,14 +69,19 @@ function Detail({ product, brand }) {
       <div className="stack" style={{ justifyItems: 'start' }}>
         {brand && <Link to={`/brands/${brand.brandId}`}>{brand.name}</Link>}
         <h1>{product.name}</h1>
-        <Price value={product.price} big />
-        {product.description && <p className="pre">{product.description}</p>}
-        {product.soldOut ? <Status label="품절된 상품이에요" /> : <Quantity value={quantity} onChange={setQuantity} />}
+        {onTimeSale && <s className="was">{won(product.price)}</s>}
         <div className="row">
-          <Btn disabled={busy || product.soldOut} onClick={() => needLogin() || run(addToCart, '장바구니에 담았어요.')}>장바구니 담기</Btn>
+          <Price value={onTimeSale ? product.salePrice : product.price} big />
+          {onTimeSale && <TimeSaleBadge regular={product.price} sale={product.salePrice} />}
+        </div>
+        {onTimeSale && !saleSoldOut && <span className="small">{num(product.saleRemainingQuantity)}개 남음</span>}
+        {product.description && <p className="pre">{product.description}</p>}
+        {cannotBuy ? <Status label={product.soldOut ? '품절된 상품이에요' : '타임세일 수량이 모두 팔렸어요'} /> : <Quantity value={quantity} onChange={setQuantity} />}
+        <div className="row">
+          <Btn disabled={busy || cannotBuy} onClick={() => needLogin() || run(addToCart, '장바구니에 담았어요.')}>장바구니 담기</Btn>
           <Btn
             kind="plain"
-            disabled={busy || product.soldOut}
+            disabled={busy || cannotBuy}
             onClick={async () => {
               if (needLogin()) return
               const item = await run(addToCart)

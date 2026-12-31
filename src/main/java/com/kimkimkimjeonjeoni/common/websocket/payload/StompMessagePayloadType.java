@@ -12,5 +12,6 @@ public enum StompMessagePayloadType {
 	ACK_FAIL,
 
 	// Conversation
-	CONVERSATION_NEW_MESSAGE;
+	CONVERSATION_NEW_MESSAGE,
+	CONVERSATION_READ;
 }

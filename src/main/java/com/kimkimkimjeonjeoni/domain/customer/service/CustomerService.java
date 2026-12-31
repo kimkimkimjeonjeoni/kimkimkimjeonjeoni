@@ -67,7 +67,7 @@ public class CustomerService {
 	public void updatePassword(AuthUser authUser, CustomerPasswordUpdateRequest request) {
 
 		// 1. 존재하는 id 인지 (탈퇴한 회원 조회 x)
-		Customer customer = findActiveCustomer(authUser.getId());
+		Customer customer = findActiveCustomerForUpdate(authUser.getId());
 
 		// 2. 비밀번호 일치하는 지 확인 (원문, 해시 순)
 		if (!passwordEncoder.matches(request.getCurrentPassword(), customer.getPassword())) {
@@ -127,13 +127,36 @@ public class CustomerService {
 
 	}
 
+	// 프로필 사진 변경
+	@Transactional
+	public String updateProfileImageUrl(Long customerId, String newUrl) {
+
+		// 1. 존재하는 회원인지 (락 걸고 조회 -> 동시 프로필 사진 변경 시 s3에 안 지워지는 파일이 남을 수 있음)
+		Customer customer = findActiveCustomerForUpdate(customerId);
+
+		// 2. 기존 프로필 사진 url
+		String oldUrl = customer.getProfileImageUrl();
+
+		// 3. 프로필 사진 url 변경
+		customer.updateProfileImageUrl(newUrl);
+
+		// 4. 기존 프로필 사진 url 반환
+		return oldUrl;
+	}
+
+	// 회원 잠금 조회 (비관적 락, 탈퇴 회원 제외)
+	private Customer findActiveCustomerForUpdate(Long customerId) {
+		return customerRepository.findActiveByIdForUpdate(customerId)
+			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
+	}
+
 	// 주문용 회원 정보 조회
 	public CustomerOrderInfo findCustomerOrderInfo(Long customerId) {
 		return CustomerOrderInfo.from(findActiveCustomer(customerId));
 	}
 
 	// 회원 검증
-	private Customer findActiveCustomer(Long customerId) {
+	public Customer findActiveCustomer(Long customerId) {
 		return customerRepository.findByIdAndDeletedAtIsNull(customerId)
 			.orElseThrow(() -> new BusinessException(CustomerErrorCode.CUSTOMER_NOT_FOUND));
 	}

@@ -31,6 +31,7 @@ import com.kimkimkimjeonjeoni.common.exception.errorcode.CartErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.CouponErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.OrderErrorCode;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ProductErrorCode;
+import com.kimkimkimjeonjeoni.common.exception.errorcode.TimeSaleErrorCode;
 import com.kimkimkimjeonjeoni.domain.cart.dto.info.CartItemInfo;
 import com.kimkimkimjeonjeoni.domain.cart.service.CartService;
 import com.kimkimkimjeonjeoni.domain.claim.service.ClaimService;
@@ -44,6 +45,7 @@ import com.kimkimkimjeonjeoni.domain.coupon.service.OrderCouponService;
 import com.kimkimkimjeonjeoni.domain.customer.dto.info.CustomerOrderInfo;
 import com.kimkimkimjeonjeoni.domain.customer.entity.Customer;
 import com.kimkimkimjeonjeoni.domain.customer.service.CustomerService;
+import com.kimkimkimjeonjeoni.domain.customer.service.PurchaseService;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponOptionLoader;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderCouponResolver;
 import com.kimkimkimjeonjeoni.domain.order.component.OrderTargetLoader;
@@ -67,6 +69,9 @@ import com.kimkimkimjeonjeoni.domain.product.dto.info.ProductOrderInfo;
 import com.kimkimkimjeonjeoni.domain.product.repository.ProductRepository;
 import com.kimkimkimjeonjeoni.domain.product.service.CustomerProductService;
 import com.kimkimkimjeonjeoni.domain.product.service.ProductStockService;
+import com.kimkimkimjeonjeoni.domain.timesale.dto.info.TimeSaleOrderInfo;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleService;
+import com.kimkimkimjeonjeoni.domain.timesale.service.TimeSaleStockService;
 
 import jakarta.persistence.EntityManager;
 
@@ -92,6 +97,8 @@ class OrderFacadeTest {
 	@Mock
 	private CustomerService customerService;
 	@Mock
+	private PurchaseService purchaseService;
+	@Mock
 	private CartService cartService;
 	@Mock
 	private CustomerProductService productService;
@@ -109,6 +116,10 @@ class OrderFacadeTest {
 	private ApplicationEventPublisher eventPublisher;
 	@Mock
 	private EntityManager entityManager;
+	@Mock
+	private TimeSaleService timeSaleService;
+	@Mock
+	private TimeSaleStockService timeSaleStockService;
 
 	private final List<CartItemInfo> cartItems = new ArrayList<>();
 	private final Map<Long, ProductOrderInfo> products = new HashMap<>();
@@ -122,7 +133,8 @@ class OrderFacadeTest {
 		ReflectionTestUtils.setField(couponService, "entityManager", entityManager);
 		orderFacade = new OrderFacade(claimService, new OrderService(orderRepository, orderItemRepository),
 			new PaymentService(paymentRepository), new ProductStockService(productRepository, eventPublisher),
-			couponService, cartService, customerService, new OrderTargetLoader(cartService, productService),
+			couponService, cartService, customerService, purchaseService, timeSaleStockService,
+			new OrderTargetLoader(cartService, productService, timeSaleService),
 			new OrderCouponResolver(couponService), new OrderCalculator(),
 			new OrderCouponOptionLoader(couponService, new OrderCouponResolver(couponService)));
 
@@ -465,6 +477,66 @@ class OrderFacadeTest {
 			.matches(OrderCouponOptionResponse::isUsable);
 		assertThat(after.getPlatformCouponId()).isEqualTo(platformCouponId);
 		assertThat(after.getItems().get(0).getSellerCouponId()).isNull();
+	}
+
+	@Test
+	@DisplayName("미리보기: 타임세일 가격은 상품 가격보다 낮을 때만 적용한다")
+	void preview_timeSalePrice_isAppliedOnlyWhenCheaper() {
+		// given
+		addItem(1L, null);
+		addItem(2L, null);
+		long salePrice = PRICE - 5_000;
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, salePrice, 10),
+			2L, new TimeSaleOrderInfo(12L, 2L, PRICE + 5_000, 10)));
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getProductAmount)
+			.containsExactly(salePrice, PRICE);
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::isTimeSale).containsExactly(true, false);
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getRegularAmount)
+			.containsExactly(PRICE, null);
+	}
+
+	@Test
+	@DisplayName("타임세일 남은 수량이 부족하면 선택 미리보기와 주문 생성에서 예외가 발생한다")
+	void previewAndCreate_timeSaleQuantityNotEnough_throws() {
+		// given : 남은 수량 1개, 주문 수량 2개
+		addItem(1L, null, 100, 2);
+		long salePrice = PRICE - 5_000;
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, salePrice, 1)));
+		OrderPreviewRequest previewRequest = previewRequest();
+		ReflectionTestUtils.setField(previewRequest, "cartItemIds", List.of(1L));
+		OrderCreateRequest createRequest = createRequest(salePrice * 2 + DELIVERY_FEE);
+
+		// when & then
+		assertErrorCode(() -> orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest),
+			TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		assertErrorCode(() -> orderFacade.createOrder(CUSTOMER_ID, IDEMPOTENCY_KEY, createRequest),
+			TimeSaleErrorCode.TIME_SALE_SOLD_OUT);
+		then(orderRepository).should(never()).save(any());
+	}
+
+	@Test
+	@DisplayName("미리보기: 전체 주문이면 타임세일 남은 수량이 부족한 상품만 제외한다")
+	void preview_wholeCartWithTimeSaleQuantityNotEnough_excludesIt() {
+		// given : 1번 상품은 남은 수량 1개, 주문 수량 2개
+		addItem(1L, null, 100, 2);
+		addItem(2L, null);
+		given(timeSaleService.findInProgressTimeSaleMap(any(), any())).willReturn(Map.of(
+			1L, new TimeSaleOrderInfo(11L, 1L, PRICE - 5_000, 1)));
+
+		// when
+		OrderPreviewResponse response = orderFacade.findOrderPreview(CUSTOMER_ID, previewRequest());
+
+		// then
+		assertThat(response.getItems()).extracting(OrderPreviewItemResponse::getCartItemId).containsExactly(2L);
+		assertThat(response.getExcludedCartItemIds()).containsExactly(1L);
+		assertThat(response.getTotalProductAmount()).isEqualTo(PRICE);
 	}
 
 	@Test

@@ -99,7 +99,7 @@ public class SecurityConfig {
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/coupons/**", "/admin/coupon-events/**", "/admin/time-sales/**",
 					"/admin/categories/**", "/admin/products/**", "/admin/sellers/**",
-					"/admin/webhook-events/**")
+					"/admin/webhook-events/**", "/admin/payment-issues/**")
 				.hasAnyRole("SUPER", "OPERATOR")
 				.requestMatchers("/admin/**").hasRole("ADMIN")
 				.requestMatchers("/customer/**").hasRole("CUSTOMER")

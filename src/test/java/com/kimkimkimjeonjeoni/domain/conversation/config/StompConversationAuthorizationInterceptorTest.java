@@ -5,7 +5,6 @@ import static org.junit.jupiter.params.provider.Arguments.*;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,9 +24,8 @@ import com.kimkimkimjeonjeoni.common.exception.BusinessException;
 import com.kimkimkimjeonjeoni.common.exception.errorcode.ConversationErrorCode;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketAuthUser;
 import com.kimkimkimjeonjeoni.common.websocket.security.WebSocketUserType;
-import com.kimkimkimjeonjeoni.domain.conversation.entity.Conversation;
-import com.kimkimkimjeonjeoni.domain.conversation.enums.InquiryType;
-import com.kimkimkimjeonjeoni.domain.conversation.repository.ConversationRepository;
+import com.kimkimkimjeonjeoni.domain.conversation.enums.SenderType;
+import com.kimkimkimjeonjeoni.domain.conversation.service.ConversationFinder;
 
 @ExtendWith(MockitoExtension.class)
 class StompConversationAuthorizationInterceptorTest {
@@ -45,14 +43,14 @@ class StompConversationAuthorizationInterceptorTest {
 		argumentSet("채팅방 구독", StompCommand.SUBSCRIBE, "/topic/conversations/" + CONVERSATION_ID));
 
 	@Mock
-	private ConversationRepository conversationRepository;
+	private ConversationFinder conversationFinder;
 
 	// 테스트 대상
 	private StompConversationAuthorizationInterceptor interceptor;
 
 	@BeforeEach
 	void setUp() {
-		interceptor = new StompConversationAuthorizationInterceptor(conversationRepository);
+		interceptor = new StompConversationAuthorizationInterceptor(conversationFinder);
 	}
 
 	@DisplayName("문의 인가가 필요한 요청이 아닐 경우 채팅방 조회 없이 통과한다")
@@ -60,7 +58,7 @@ class StompConversationAuthorizationInterceptorTest {
 	void allowNoConversationRequest() {
 		Message<byte[]> message = message(StompCommand.SUBSCRIBE, "/user/queue/ack", CUSTOMER);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-		verifyNoInteractions(conversationRepository);
+		verifyNoInteractions(conversationFinder);
 	}
 
 	@DisplayName("채팅방 전송(SEND)은 서비스에서 인가하므로 채팅방 조회 없이 통과한다")
@@ -69,14 +67,14 @@ class StompConversationAuthorizationInterceptorTest {
 		Message<byte[]> message = message(StompCommand.SEND, "/app/conversations/" + CONVERSATION_ID + "/messages",
 			OTHER_CUSTOMER);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-		verifyNoInteractions(conversationRepository);
+		verifyNoInteractions(conversationFinder);
 	}
 
 	@DisplayName("존재하지 않는 채팅방일 경우 예외를 던진다")
 	@ParameterizedTest
 	@FieldSource("CONVERSATION_AUTHOR_REQUESTS")
 	void throwWhenConversationNotFound(StompCommand command, String destination) {
-		when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.empty());
+		givenAuthorizationFails(CUSTOMER, SenderType.CUSTOMER, ConversationErrorCode.CONVERSATION_NOT_FOUND);
 		Message<byte[]> message = message(command, destination, CUSTOMER);
 
 		assertThatThrownBy(() -> interceptor.preSend(message, null))
@@ -91,19 +89,20 @@ class StompConversationAuthorizationInterceptorTest {
 	@ParameterizedTest
 	@FieldSource("CONVERSATION_AUTHOR_REQUESTS")
 	void allowOwner(StompCommand command, String destination) {
-		givenConversation();
 		Message<byte[]> message = message(command, destination, CUSTOMER);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
-
+		verify(conversationFinder)
+			.findParticipating(CONVERSATION_ID, CUSTOMER.getId(), SenderType.CUSTOMER);
 	}
 
 	@DisplayName("배정된 관리자일 경우 통과한다")
 	@ParameterizedTest
 	@FieldSource("CONVERSATION_AUTHOR_REQUESTS")
 	void allowAssignedAdmin(StompCommand command, String destination) {
-		givenConversation();
 		Message<byte[]> message = message(command, destination, ADMIN);
 		assertThat(interceptor.preSend(message, null)).isSameAs(message);
+		verify(conversationFinder)
+			.findParticipating(CONVERSATION_ID, ADMIN.getId(), SenderType.ADMIN);
 	}
 
 	// ------------ 채팅방 참여자 아님 ----------------
@@ -112,7 +111,7 @@ class StompConversationAuthorizationInterceptorTest {
 	@ParameterizedTest
 	@FieldSource("CONVERSATION_AUTHOR_REQUESTS")
 	void throwWhenNotOwner(StompCommand command, String destination) {
-		givenConversation();
+		givenAuthorizationFails(OTHER_CUSTOMER, SenderType.CUSTOMER, ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 		Message<byte[]> message = message(command, destination, OTHER_CUSTOMER);
 
 		assertThatThrownBy(() -> interceptor.preSend(message, null))
@@ -125,7 +124,7 @@ class StompConversationAuthorizationInterceptorTest {
 	@ParameterizedTest
 	@FieldSource("CONVERSATION_AUTHOR_REQUESTS")
 	void throwWhenNotAssignedAdmin(StompCommand command, String destination) {
-		givenConversation();
+		givenAuthorizationFails(OTHER_ADMIN, SenderType.ADMIN, ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 		Message<byte[]> message = message(command, destination, OTHER_ADMIN);
 
 		assertThatThrownBy(() -> interceptor.preSend(message, null))
@@ -134,11 +133,10 @@ class StompConversationAuthorizationInterceptorTest {
 			.isEqualTo(ConversationErrorCode.CONVERSATION_ACCESS_DENIED);
 	}
 
-	// 인터셉터에서 레포지토리 조회시 반환할 채팅방 설정 (CUSTOMER, ADMIN 할당된 채팅방)
-	private void givenConversation() {
-		Conversation conversation = Conversation.create(CUSTOMER.getId(), null, InquiryType.ETC);
-		conversation.assignAdmin(ADMIN.getId());
-		when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.of(conversation));
+	// Finder 인가 실패 설정 (해당 사용자·타입으로 조회 시 예외)
+	private void givenAuthorizationFails(WebSocketAuthUser user, SenderType sender, ConversationErrorCode errorCode) {
+		when(conversationFinder.findParticipating(CONVERSATION_ID, user.getId(), sender))
+			.thenThrow(new BusinessException(errorCode));
 	}
 
 	// 인증 객체를 담은 메시지 생성 (사전에 인증 인터셉터 통과)

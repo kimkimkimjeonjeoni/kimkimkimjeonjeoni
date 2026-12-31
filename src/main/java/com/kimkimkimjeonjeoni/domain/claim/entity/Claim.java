@@ -21,6 +21,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -32,7 +33,8 @@ import lombok.NoArgsConstructor;
 	@Index(name = "idx_clm_order_id", columnList = "order_id"),
 	@Index(name = "idx_clm_customer_created", columnList = "customer_id, created_at"),
 	@Index(name = "idx_clm_brand_created", columnList = "brand_id, created_at")
-})
+}, uniqueConstraints = @UniqueConstraint(
+	name = "uk_clm_customer_idempotency_key", columnNames = {"customer_id", "idempotency_key"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
 
@@ -73,9 +75,18 @@ public class Claim {
 	private String rejectReason;
 
 	@Column(nullable = false)
+	private long refundAmount; // 고객에게 돌려줄 금액 (반품 배송비 차감 후)
+
+	@Column(nullable = false)
 	private long shippingFee;
 
 	private String pickupAddress;
+
+	@Column(name = "idempotency_key", updatable = false, length = 36)
+	private String idempotencyKey;
+
+	@Column(name = "request_hash", updatable = false, length = 64)
+	private String requestHash;
 
 	private LocalDateTime completedAt;
 
@@ -89,7 +100,8 @@ public class Claim {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Claim(String claimNumber, Long orderId, Long customerId, Long brandId, ClaimType claimType,
-		ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimReasonType claimReasonType, String reason, String pickupAddress, long totalRefundAmount,
+		String idempotencyKey, String requestHash) {
 		this.claimNumber = claimNumber;
 		this.orderId = orderId;
 		this.customerId = customerId;
@@ -99,12 +111,16 @@ public class Claim {
 		this.claimReasonType = claimReasonType;
 		this.reason = reason;
 		this.pickupAddress = pickupAddress;
+		this.idempotencyKey = idempotencyKey;
+		this.requestHash = requestHash;
 		validate();
-		this.shippingFee = calculateShippingFee();
+		this.shippingFee = calculateShippingFee(claimType, claimReasonType);
+		this.refundAmount = calculateRefundAmount(claimType, totalRefundAmount, shippingFee);
 	}
 
 	public static Claim create(Long orderId, Long customerId, Long brandId,
-		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress) {
+		ClaimType claimType, ClaimReasonType claimReasonType, String reason, String pickupAddress,
+		long totalRefundAmount, String idempotencyKey, String requestHash) {
 		return Claim.builder()
 			.claimNumber(NumberGenUtil.generateClaimNumber())
 			.orderId(orderId)
@@ -114,10 +130,18 @@ public class Claim {
 			.claimReasonType(claimReasonType)
 			.reason(reason)
 			.pickupAddress(pickupAddress)
+			.totalRefundAmount(totalRefundAmount)
+			.idempotencyKey(idempotencyKey)
+			.requestHash(requestHash)
 			.build();
 	}
 
-	// 클레임 완료 처리 (
+	// 같은 내용의 요청으로 만든 클레임인지
+	public boolean isCreatedBy(String requestHash) {
+		return requestHash.equals(this.requestHash);
+	}
+
+	// 클레임 완료 처리
 	public void complete(LocalDateTime now) {
 		ClaimStatus required = claimType == ClaimType.CANCEL ? ClaimStatus.REQUESTED : ClaimStatus.INSPECTING;
 		if (status != required) {
@@ -127,23 +151,67 @@ public class Claim {
 		this.completedAt = now;
 	}
 
-	// ================================== Helper =========================================
+	// 셀러의 반품·교환 처리 단계 변경 (취소는 셀러 승인 없이 완료되므로 바꿀 수 없다)
+	public void updateStatusBySeller(ClaimStatus target, String rejectReason) {
+		if (claimType == ClaimType.CANCEL || !status.canTransitionTo(target)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		if (target == ClaimStatus.REJECTED) {
+			if (rejectReason == null || rejectReason.isBlank()) {
+				throw new BusinessException(ClaimErrorCode.REJECT_REASON_REQUIRED);
+			}
+			this.rejectReason = rejectReason;
+		}
+		this.status = target;
+	}
 
-	private long calculateShippingFee() {
+	// 클레임 철회 (셀러가 처리하기 전에만 가능)
+	public void withdraw() {
+		if (!status.canTransitionTo(ClaimStatus.WITHDRAWN)) {
+			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM_STATUS);
+		}
+		this.status = ClaimStatus.WITHDRAWN;
+	}
+
+	// 교환은 판매자 귀책 사유만 가능
+	public static void validateExchangeReason(ClaimType claimType, ClaimReasonType claimReasonType) {
+		if (claimType == ClaimType.EXCHANGE && claimReasonType.isBuyerFault()) {
+			throw new BusinessException(ClaimErrorCode.EXCHANGE_REASON_NOT_ALLOWED);
+		}
+	}
+
+	// 반품 배송비
+	public static long calculateShippingFee(ClaimType claimType, ClaimReasonType claimReasonType) {
 		if (claimType == ClaimType.CANCEL || !claimReasonType.isBuyerFault()) {
 			return 0; // 취소 + 판매자 귀책은 배송비 무료
 		}
 		return RETURN_SHIPPING_FEE;
 	}
 
+	// 환불 금액 = 상품 환불액 (+ 전체 취소면 배송비) - 반품 배송비
+	public static long calculateRefundAmount(ClaimType claimType, long totalRefundAmount, long shippingFee) {
+		if (claimType == ClaimType.EXCHANGE) {
+			return 0;
+		}
+		return Math.max(totalRefundAmount - shippingFee, 0);
+	}
+
+	public boolean isRefundable() {
+		return status != ClaimStatus.REJECTED && status != ClaimStatus.WITHDRAWN;
+	}
+
+	// ================================== Helper =========================================
+
 	private void validate() {
 		if (claimNumber == null || orderId == null || customerId == null || brandId == null
-			|| claimType == null || claimReasonType == null) {
+			|| claimType == null || claimReasonType == null || idempotencyKey == null || requestHash == null) {
 			throw new BusinessException(ClaimErrorCode.INVALID_CLAIM);
 		}
 		if (claimType.isPickupRequired() && (pickupAddress == null || pickupAddress.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.PICKUP_ADDRESS_REQUIRED);
 		}
+
+		validateExchangeReason(claimType, claimReasonType);
 
 		if (claimReasonType.isReasonRequired() && (reason == null || reason.isBlank())) {
 			throw new BusinessException(ClaimErrorCode.CLAIM_REASON_REQUIRED);

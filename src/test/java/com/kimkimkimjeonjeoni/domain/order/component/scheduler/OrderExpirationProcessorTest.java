@@ -194,12 +194,12 @@ class OrderExpirationProcessorTest {
 	@DisplayName("결제 시간이 지난 주문만 만료 대상으로 조회한다")
 	void findExpiredOrderIdList_returnsOnlyOverdueOrders() {
 		LocalDateTime deadline = LocalDateTime.now().minusMinutes(30);
-		assertThat(orderService.findExpiredOrderIdList(deadline, 100)).doesNotContain(orderId);
+		assertThat(orderService.findExpiredOrderIdList(deadline, 0L, 100)).doesNotContain(orderId);
 
 		// 오래된 주문을 DB에 남기지 않도록 커밋하지 않고 확인한다
 		transactionTemplate.executeWithoutResult(status -> {
 			jdbcTemplate.update("update orders set created_at = '2000-01-01' where id = ?", orderId);
-			assertThat(orderService.findExpiredOrderIdList(deadline, 100)).contains(orderId);
+			assertThat(orderService.findExpiredOrderIdList(deadline, 0L, 100)).contains(orderId);
 			status.setRollbackOnly();
 		});
 	}

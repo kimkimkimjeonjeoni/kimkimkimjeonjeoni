@@ -10,7 +10,7 @@ a { color: inherit; }
 img { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--tag); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* 배치 */
 .wrap { width: min(100% - 32px, var(--page)); margin-inline: auto; }
@@ -124,6 +124,10 @@ th, td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertic
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.date { white-space: nowrap; font-size: var(--text-s); }
 td .row { flex-wrap: nowrap; }
+td .row.end { justify-content: flex-end; }
+td.nowrap { white-space: nowrap; }
+td.text { min-width: 220px; font-size: var(--text-s); }
+td .sub { display: block; font-size: var(--text-s); color: var(--ink-soft); }
 
 /* 관리 화면 */
 .desk { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
@@ -135,6 +139,10 @@ td .row { flex-wrap: nowrap; }
 .side .btn.plain { color: var(--paper); border-color: var(--paper); }
 .side .btn.plain:hover { background: #244c45; }
 .desk-main { padding: var(--s6) var(--s5) var(--s7); }
+
+/* 구역 제목: 왼쪽 제목과 설명, 오른쪽 필터 */
+.section-head { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); justify-content: space-between; align-items: flex-end; }
+.section-head > div:first-child { display: grid; gap: var(--s1); }
 
 /* 탭, 페이지 이동 */
 .tabs { display: flex; gap: var(--s1); flex-wrap: wrap; }
@@ -186,3 +194,22 @@ dialog::backdrop { background: rgb(23 58 52 / 0.55); }
 .steps li.done { color: var(--ink); }
 .steps li.current .seg { background: linear-gradient(90deg, var(--good), var(--tag)); opacity: 1; box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.25); }
 .steps li.current { color: var(--ink); font-weight: 600; }
+
+/* 주문 상품 가격 줄: 일반 상품과 타임세일 상품이 같은 줄 높이 · 같은 글꼴을 쓴다 */
+.price-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s1); min-height: 32px; }
+.price-row .price, .price-row .was { font-family: var(--font-sign); font-size: 1.0625rem; line-height: 1; }
+.price-row .was { color: var(--ink-soft); text-decoration-thickness: 2px; }
+.price-row .tag { font-size: 1.0625rem; }
+.count { font-size: var(--text-s); color: var(--ink-soft); }
+
+/* 왼쪽을 가리키는 가격표 */
+.tag.left { padding: 7px 10px 7px 24px; background: radial-gradient(circle at 13px 50%, var(--paper) 3px, var(--tag) 3.5px); clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%); }
+
+/* 타임세일 배지: 빨간 바탕 + 깜빡이는 점 (움직임 줄이기 설정이면 위쪽 공통 규칙이 멈춤) */
+.time-sale-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--alert); color: var(--paper); font-size: var(--text-s); font-weight: 700; letter-spacing: 0.02em; }
+.time-sale-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--paper); animation: time-sale-blink 1.4s ease-in-out infinite; }
+@keyframes time-sale-blink { 50% { opacity: 0.25; } }
+
+/* 클레임: 유형 표시(검은 바탕), 상품 선택 체크박스 */
+.status.claim-type { background: var(--ink); color: var(--paper); }
+.claim-check { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
