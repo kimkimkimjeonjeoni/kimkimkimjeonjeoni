@@ -1,18 +1,18 @@
 /* 디자인을 바꿀 때는 이 파일의 값부터 바꾸세요. 모든 화면이 여기 값을 씁니다. */
 :root {
   /* 색 */
-  --ink: #173a34; /* 글자, 기본 버튼 */
-  --ink-soft: #56706a; /* 보조 글자 */
+  --ink: #111111; /* 글자, 기본 버튼 */
+  --ink-soft: #767676; /* 보조 글자 */
   --paper: #ffffff; /* 바탕 */
-  --shelf: #e9f1ee; /* 구역 바탕 */
-  --line: #c9d8d3; /* 테두리 */
-  --tag: #ffd43b; /* 가격표 노랑 */
-  --alert: #c2321f; /* 오류, 삭제 */
+  --shelf: #f5f5f5; /* 구역 바탕 */
+  --line: #e5e5e5; /* 테두리 */
+  --tag: #111111; /* 가격 강조 */
+  --alert: #e5232b; /* 오류, 삭제 */
   --good: #17734f; /* 완료, 승인 */
 
   /* 글꼴 */
   --font-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  --font-sign: 'Do Hyeon', 'IBM Plex Sans KR', sans-serif;
+  --font-sign: var(--font-body);
 
   /* 글자 크기 */
   --text-s: 0.8125rem;
@@ -31,8 +31,8 @@
   --s7: 64px;
 
   /* 모서리 */
-  --round-control: 6px;
-  --round-panel: 10px;
+  --round-control: 0px;
+  --round-panel: 0px;
 
   --page: 1160px;
 }
