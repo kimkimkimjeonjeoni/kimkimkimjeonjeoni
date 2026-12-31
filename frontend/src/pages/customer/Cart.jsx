@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { customerApi } from '../../api/client'
-import { Btn, Confirm, Empty, Loaded, Photo, Status, useAction } from '../../components/ui'
+import { Btn, Confirm, Empty, Loaded, Photo, Status, TimeSaleBadge, useAction } from '../../components/ui'
 import { won } from '../../lib/format'
 import { useLoad } from '../../lib/hooks'
 import { Quantity } from './ProductDetail'
@@ -41,7 +41,17 @@ export default function Cart() {
                     <Photo src={i.thumbnailUrl} name={i.productName} thumb />
                     <div className="grow">
                       <Link to={`/products/${i.productId}`}>{i.productName}</Link>
-                      <p>{won(i.price * i.quantity)}</p>
+                      <div className="price-row">
+                        {i.timeSale ? (
+                          <>
+                            <s className="was">{won(i.regularPrice * i.quantity)}</s>
+                            <span className="tag left">{won(i.price * i.quantity)}</span>
+                            <TimeSaleBadge regular={i.regularPrice} sale={i.price} />
+                          </>
+                        ) : (
+                          <span className="price">{won(i.price * i.quantity)}</span>
+                        )}
+                      </div>
                       {!canOrder(i) && <Status value="REJECTED" label={!i.onSale ? '판매가 끝났어요' : i.soldOut ? '품절' : '재고가 부족해요'} />}
                     </div>
                     <Quantity value={i.quantity} disabled={busy} onChange={(quantity) => change(() => customerApi.patch(`/customer/cart/items/${i.cartItemId}`, { quantity }))} />
